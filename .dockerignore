@@ -1,0 +1,13 @@
+*
+!package*.json
+!tsconfig.json
+!vite.config.ts
+!src
+!web
+!migrations
+!tests
+!playwright.config.ts
+!ml
+!scripts/*.ts
+secrets
+scrapers
