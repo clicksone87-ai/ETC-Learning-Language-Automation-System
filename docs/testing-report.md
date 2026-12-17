@@ -157,3 +157,11 @@ Found during live runs: a TEFL.com job advert qualified as a lead; the classifie
 LLM writers: Gemini (gemini-3.1-flash-lite), Groq (openai/gpt-oss-20b) and OpenRouter (z-ai/glm-5.3:free) returned valid JSON. Mistral returned 402 (free Experiment plan not activated); it is supported but not in CONFIRMED_FREE_PROVIDERS. Cloudflare R2 answered "enable R2 in the dashboard"; scripts/backup.ps1 uploads when it is enabled and keeps the local copy either way. YouTube is disabled and its adapter removed at the owner's request.
 
 scripts/test.ps1 16 of 16 (new: reader cap and fallback test, fixtures for all 13 sources).
+
+## Facebook account and age rule · 17 December 2026 (evening)
+
+Owner rule: social posts at most 24 hours old, everything else at most 7 days. `fresh()` in src/adapters.ts drops older items before classification. A social post without a date is dropped. An undated web result is kept only from APIs that already filter to the past week server-side (Serper/Google, SearXNG, DuckDuckGo, SerpApi google/duckduckgo, SearchApi, Tavily, Exa, Firecrawl, You.com). Queries also ask for the window: Bluesky `since`, Hacker News and Stack Exchange last 24 h, Apify LinkedIn `24h`, Apify X `since_time`, SearXNG `time_range=week`. SerpApi no longer rotates to Bing and Yahoo (no dates, no week filter). Crawl4AI search is disabled (migration 010) because its results never carry dates; it remains a page reader. Classifier stale cutoff 60 → 7 days. Applied to existing leads: 23 of 30 qualified leads were too old and are no longer shown; 7 remain.
+
+Facebook (owner's own account, cookies in secrets/facebook.json): post search returned 25 posts, 2 under 24 h, 1 qualified ("Need online teacher for English", posted that morning). Group search found 72 English-learning groups; all 72 readable; 66 had a post in the last 24 h and are in FACEBOOK_GROUPS. The scrapers read 10 groups per hourly run in rotation, 10 posts each (live: 50 posts, 26 under 24 h). facebook-gql-scraper discovers Facebook query ids once (about 3 minutes) and caches them on the new scraper-state volume. A single unreadable post or group is now skipped instead of failing the run.
+
+scripts/test.ps1 17 of 17 (new age-rule test), scripts/browser-test.ps1 1 of 1, scripts/audit.ps1 pass.
