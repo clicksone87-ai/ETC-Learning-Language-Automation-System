@@ -1,5 +1,17 @@
 # ETC takeover
 
+## Latest · 17 December 2026 · 19:10 PKT · Codex coordinator
+
+Local main contains f7de1f7 (nine agent pairs), d4bd1db (core, scraper, migration and privacy fixes) and 7de7d87 (quota and source health dialog, inspected baselines). This checkpoint is committed alongside the evidence. Use git log -1 and git status --short --branch to confirm the documentation commit before resuming. No push. No active editing specialists or QA jobs.
+
+Final build and 39/39 Node checks passed. The 3/3 browser journeys include the quota view, profile permission and grant revocation. Three focused axe scans had no findings. Six Instagram tests and both pip checks passed. npm audit and repository group checks passed. Isolated Docker restart, four hash checks, restore through 013 and classifier smoke passed. [Execution record](docs/testing-report.md), [89 requirements and 33 gates](docs/requirements-traceability.md), [24-hour measurement](docs/benchmark-report.md).
+
+**Next work requires external conditions.** Keep the pilot unchanged until an authorized live maintenance window. Its worker is still on 010, with the previous billing and permission logic. Before release, establish vendor-side hard free limits, select only confirmed sources, take a protected local backup and confirm the intended upgrade. The candidate rechecks legacy inferred channels and pauses unconfirmed metered routes. The Gmail field is a placeholder. A valid owner-managed app password must be provisioned securely to repeat the read-only login. Do not put credentials in chat, Git or handoff. Do not create a real mailbox draft without authorization. Reddit/X account checks and intermittently failing source routes remain unresolved.
+
+After an approved upgrade, measure new dated/fresh counters and obtain independent human labels across languages. Zero confirmed in the measured day. Treat advanced generative training and management screens as a separate milestone. No new login, sending, paid services or excluded runtime.
+
+## Milestone history
+
 ## 17 December 2026 · 18:30 PKT · Codex coordinator
 
 Started on main at 5482fa8 with only the untracked ZIP. Inspected its 20 entries, validated all nine TOML and Markdown pairs for matching names, descriptions, instructions and tool scope, installed 18 definitions and docs/etc-agent-workflow.md, skipped SETUP.md and ignored the ZIP. Added takeover links in AGENTS.md, CLAUDE.md and PROGRESS.md.
@@ -23,3 +35,9 @@ Added 012 usage reservations and Compose environment limits. Initial recovery bu
 Both independent reviews completed. Added 013 to protect legacy permissions and both contact fingerprints, isolated synthetic writes and excluded enriched text from grants. etc-dashboard added permission capture. Coordinator addressed etc-verification findings on alias suppression, review job duplication and as-of reporting. The revised replay retains four of ten and flags five of 248 age-eligible unique records overall. Zero reviewer confirmations. Earlier replay counts are superseded.
 
 Isolated recovery on 012 passed startup, restart, manifest checks and separate restore. After 013 browser passed three journeys, then Compose passed 38 tests. Audit passed 31/20/25 and zero npm findings. Synthetic offline training passed. Gemini metadata, Groq model list and OpenRouter account/model endpoints responded 200. Gmail password contains a configuration label. Added a guard and worker-only mailbox status. Next run final regression, screenshot review, recovery and Git scan. No specialist edits pending.
+
+## 17 December · 19:05 PKT · main at d4bd1db
+
+Implementation committed. Candidate recovery on 013 passed, including one restored SYNTHETIC opportunity, six knowledge rows and 2,159 queries. Final Node suite passed 39/39, browser 3/3, model smoke and audit passed. Compared and inspected changed overview copy at all three widths. New baselines and reports pending final Git checkpoint. All editing specialists stopped.
+
+Current release evidence lives in docs/testing-report.md, docs/benchmark-report.md and docs/requirements-traceability.md. Starting estimate 27/33, candidate 31/33 with earlier generation evidence. Do not infer that five replay matches are human-confirmed leads. No credential changes or publishing.

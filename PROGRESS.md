@@ -1,8 +1,18 @@
-# ETC delivery progress
+# ETC delivery progress · 17 December 2026
 
-On TAKE OVER start with [the workflow](docs/etc-agent-workflow.md) and [the latest checkpoint](HANDOFF.md). Prior entries are dated historical observations.
+On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
 
-17 December 2026, Codex takeover. Installed nine matching project agent pairs. Live database reports migrations 001–010. Independent revalidation in progress.
+## Candidate on main
+
+- f7de1f7 installed nine validated pairs and shared handoff instructions. d4bd1db integrated the fixes and additive migrations 011–013. 7de7d87 added source health and four local provider quota counters per provider through the worker status button. The running pilot remains on 010.
+- [All 89 requirements](docs/requirements-traceability.md) are classified. The evidence-based estimate at takeover is 27/33 (81.8%). The local candidate meets 31/33 (93.9%) counting dated live provider evidence. Real-world non-demand rejection and billing safeguards remain partial.
+- Instagram detail checks recovered three dates from 24 candidates and none were fresh. The shared scraper and separate Facebook fallback both pass pip check. Legacy inferred contacts need evidence. Approved corrections control Gmail saving.
+- [Executed checks](docs/testing-report.md) include Node 24 install and build, 39/39 isolated checks, three browser journeys including the operations dialog, six scraper fixtures, audited repository groups 31/20/25, zero npm findings, model smoke and separate restart and restore. Independent reviews led to fixes for suppression aliases, stale drafts, inferred permission, duplicate jobs and cohort reporting.
+- [Measured cohort](docs/benchmark-report.md) has 915 unique records, ten stored qualifications at cutoff and zero reviewer confirmations. Five of 248 age-eligible records match the revised rules. There is no evidence of 500 qualified leads per day.
+
+## Blockers and remaining work
+
+Gmail rejected a placeholder configuration. Live IMAP saving remains unverified. Reddit session, X account and community IDs are unavailable. Some public routes are empty or degraded. Mistral and R2 remain unverified. Confirm free-only vendor scope, a valid owner-managed mailbox credential and change authorization before any live cutover. No login, paid activation, new discovery switch, offsite upload, remote draft or automatic sending was introduced. Advanced generative training remains separate.
 
 ## History from 15 December 2026
 ## DONE
@@ -17,17 +27,3 @@ Built and ran the local stack. All 13 isolated tests passed. Chromium checks pas
 17 December: dashboard shows qualified leads only and updates live (Postgres NOTIFY on qualified lead or new draft, /api/live event stream, toast). Owner authorized their GitHub scrapers with their own accounts: new scrapers container (scrapers/: ddgs DuckDuckGo, omkarcloud instagram hashtags and X communities, facebook-gql-scraper search/groups with kevinzg fallback, reddipy, proxidize x-scraper via Playwright; pinned). Google via Serper or ScrapingBee keys, else SearXNG. Migration 007. 15/15 tests, browser pass. DuckDuckGo and Instagram hashtags verified live without login; Facebook, Reddit session and X login paths untested (no credentials yet).
 17 December (afternoon): owner keys added to .env.local. 13 new sources live and verified through the worker: Exa, SerpApi (google/bing/duckduckgo/yahoo by hour), SearchApi, You.com, Jina, Firecrawl, Crawl4AI, context.dev, Hacker News, Stack Exchange ELL, Apify Facebook/LinkedIn/X. Monthly run caps per source under each free allowance (migrations 008, 009); Apify also stops at $4.50 of the $5 credit. Page readers (src/reader.ts: trafilatura → Jina → ScrapingAnt → Scrapfly → Crawl4AI → context.dev → Firecrawl) read short search snippets, capped in api_usage. Gemini/Groq/OpenRouter writers on; Mistral supported. Job adverts now rejected. YouTube removed. R2 offsite copy in scripts/backup.ps1. 20 more owner repos recorded with dispositions. 16/16 tests, browser (overview baselines regenerated and inspected), audit pass.
 17 December (evening): owner rule applied, social posts at most 24 h old, everything else at most 7 days (fresh() in adapters, migration 010). Facebook live with the owner's cookies: post search plus 66 active English-learning groups, 10 per hourly run. 17/17 tests, browser, audit pass.
-## BLOCKED OWNER INPUT (current)
-Still needed: GMAIL_APP_PASSWORD (if not yet valid), REDDIT_SESSION cookie, X login, X communities, REDDIT_SESSION. Mistral: activate the free Experiment plan in the Mistral console, then add mistral to CONFIRMED_FREE_PROVIDERS. Cloudflare: enable R2 in the dashboard and create the private bucket etc-backups. Expiring: Facebook cookies, reddit_session, ScrapingBee trial, Serper (2,500 once), SearchApi (100 once), Exa ($10 once), Jina (10M tokens once), the 7-day Crawl4AI pass key if the email was not verified. Scrapfly allows extra paid usage on its project setting: set a budget limit of 0 in the Scrapfly dashboard. Keys were pasted in chat: rotate any that should stay private.
-## HANDOFF (Claude Code ⇄ Codex)
-The owner switches between Claude Code and Codex when either nears its usage limit. Whoever picks up: read this file, then docs/requirements-traceability.md, then continue NEXT. Verify with scripts/test.ps1, scripts/browser-test.ps1 and scripts/audit.ps1 (run through Bash or without output redirection; Windows PowerShell 5.1 turns Docker progress into errors when redirected). Docker Desktop's WSL data folder is E:\DockerDesktopWSL. Do not re-add a login.
-## IN PROGRESS
-The local pilot is available on loopback. Production validation has not started.
-## BLOCKED OWNER INPUT
-Live platform and model tests require approved accounts, allowed source scope, billing-disabled keys and an owner-approved pilot. No external sending or paid services enabled.
-## BLOCKED EXTERNAL
-Platform app review, quota and feed access are unverified. Some company deep links returned 404. No supported NVIDIA device was detected. No daily opportunity volume has been measured.
-## FAILED
-Earlier build, query, worker and browser failures were corrected. See docs/testing-report.md. No unresolved failures in the executed final suites. This does not establish live source or generative model readiness.
-## NEXT
-With owner-approved input, compare actual source yield, review false positives by language and validate service translations. Evaluate multilingual embedding matching, optional restricted CRM integration and a licensed generative adapter on suitable hardware. See docs/requirements-traceability.md for every open boundary.

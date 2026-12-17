@@ -4,10 +4,10 @@ The implemented CPU model selects a tone for a verified message. It is a nearest
 
 ## Workflow
 
-1. Review a draft. Open Training review from the record. Choose preferred tone, quality and a non-identifying permission basis. Approval for training is independent of communication approval.
+1. Review a draft. Use the local example API action for the reviewed draft. Choose preferred tone, quality and a non-identifying permission basis. Approval for training is independent of communication approval.
 2. Exportable features are limited to the controlled labels. Free text, contact details, names, raw posts, message bodies and permission notes are excluded from the training vector. An approved draft, explicit permission and quality of at least four are required. Synthetic provenance is kept in the review table.
 3. Create a named dataset. Rows are deduplicated by a feature and tone digest, then assigned by digest order within each class. Three of every five go to train, one to validation and one to test. This is a snapshot of example membership. Deleting the underlying record cascades to its example and membership, so reissue the snapshot after erasure.
-4. Enable training locally and select Train. Each class needs at least five eligible examples. Check job logs, checkpoint, held-out results and baseline before manual deployment. The registry stores the artifact in PostgreSQL. Training completion never activates a model.
+4. When locally authorized, enable training and submit the train API action. Each class needs at least five eligible examples. Check job logs, checkpoint, held-out results and baseline before manual deployment. The registry stores the artifact in PostgreSQL. Training completion never activates a model.
 5. For offline experimentation, download the dataset into models/dataset.json and run the following command. The training container has no network. Its JSON export does not auto-import into the registry.
 
 ```powershell

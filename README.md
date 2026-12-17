@@ -12,16 +12,18 @@ Run in this directory with Docker Desktop running in Linux container mode.
 .\scripts\start.ps1
 ```
 
-Open [the local dashboard](http://localhost:4317). There is no login: the port only listens on this computer, and the server refuses requests from other sites. Keep .env.local out of Git. No email address or external API key is required. If PowerShell blocks the scripts, use the locally approved script policy for your machine.
+Open [the local dashboard](http://localhost:4317). Access relies on loopback and Host, Origin and JSON header checks. There is no login. Anyone with access to this workstation can use the dashboard. Keep .env.local private.
 
-The dashboard has six tabs: Overview, Leads, WhatsApp, Social DMs, Gmail drafts and Contacted. Click a lead to see the post, the contacts it shared, a pre-written message per contact, a Not contacted / Contacted switch and Delete. Mastodon, Lemmy, Bluesky, Hacker News, Stack Exchange, DuckDuckGo and Instagram hashtags run with no account. Search APIs (Tavily, Exa, SerpApi, SearchApi, You.com, Jina, Firecrawl, Crawl4AI, context.dev, Serper) and Apify (Facebook, LinkedIn, X posts) run on free allowances with a monthly cap each (migrations/008.sql, 009.sql). Keys go in .env.local (names in .env.example); then run start.ps1. YouTube is excluded.
+### Review a request
 
-Older review flow (API only):
+1. The six tabs are Overview, Leads, WhatsApp, Social DMs, Gmail drafts and Contacted. Check the original evidence, reasons, age and service. Flag false positives and assign a service only if it fits.
+2. Confirm permission for the specific contact. Profile links, search snippets and legacy auto-grants require evidence. Suppression overrides permission.
+3. Edit and approve each local message. Only an approved real email can be copied to Gmail Drafts via IMAP. WhatsApp, social and Gmail links require approval. No automatic delivery exists. Record actual manual contact. Removal suppresses the references and preserves contacted history.
+4. Open the worker status in the header for source health and AI quotas. Imports, advanced CRM actions and model management use the local API. Use synthetic fixtures only in etc_test.
 
-1. Open **Import evidence**. Paste a permitted request and its URL. For a test, tick **Synthetic test record** and use “I need an English teacher to prepare for a job interview.”
-2. Review the original, match, confidence and score. Only assign a service that applies. Unverified general English demand can stay in Review.
-3. For authorized conversations, record the specific channel, contact reference and evidence of permission. For a synthetic test use only a made-up reference. Generate a draft and check it against the original.
-4. Approval records a decision. External delivery is absent. Log a completed real manual contact separately. Suppression revokes permission.
+### Discovery and cost
+
+New installations start with discovery off. Existing settings are preserved. Worldwide collection uses 24 hours for social posts and seven days for other sources. Undated social posts stay excluded. [Source rules](docs/source-connectors.md) describe dated evidence and the limited exceptions for undated records. Metered sources require CONFIRMED_FREE_SOURCES and billing-disabled accounts. Cloud variants require AI_FREE_ONLY and CONFIRMED_FREE_PROVIDERS. Offline rules work without a subscription. YouTube remains excluded.
 
 ### Operations
 

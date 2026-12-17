@@ -1,3 +1,7 @@
+# Register update · 17 December 2026
+
+All 31 owner entries, 20 assistant-researched entries and 25 additional entries remain in their original groups. The dated rows describe the evaluation at the time. Facebook search and groups subsequently ran with owner access. The legacy fallback now has an isolated dependency tree, with live fallback compatibility unverified. Instagram ranked posts lack dates on the measured page. A bounded public detail lookup verified three timestamps. SearXNG runs internally. Crawl4AI search and YouTube are disabled. See [connector state](source-connectors.md) and [run evidence](testing-report.md) for current availability. No upstream license was reclassified.
+
 # Repository evaluation · 15 December 2026
 
 The three inventories below preserve the submitted URLs, including the UKPLab redirect. Evidence includes GitHub repository API metadata, repository pages and tag feeds. Open counts include pull requests. Last push is a maintenance signal and can include automated changes. Tags are recent samples, not certified stable releases. The GitHub pages linked per row provide upstream details. Recheck actual commits and dependency trees before adopting anything.

@@ -1,121 +1,123 @@
-# Requirement inventory
+# Requirement inventory · 17 December 2026
 
-IDs use the supplied specification line numbers. The status and evidence crosswalk below governs the checklist.
+The original IDs and acceptance wording are preserved. Each requirement has one status for the local candidate. A verified fixture proves only that fixture. Browser evidence applies to Chromium. See [execution evidence](testing-report.md), [actual yield](benchmark-report.md) and [handoff](../HANDOFF.md).
 
-- R217 Target people who explicitly need English
-- R218 Worldwide target market
-- R219 All non-native / other-language speakers
-- R220 All verified Evolving the Conversation services
-- R221 Professional/corporate needs prioritized
-- R222 General English only when actually offered
-- R223 Inspect company website
-- R224 Facebook highest-priority discovery source
-- R225 Google/other search engines
-- R226 Reddit
-- R227 Bluesky
-- R228 X / Twitter
-- R229 Instagram
-- R230 Threads
-- R231 YouTube
-- R232 Forums
-- R233 RSS
-- R234 Tutor-request platforms
-- R235 Telegram
-- R236 Inbound website forms
-- R237 Manual CSV / URL import
-- R238 Multilingual discovery
-- R239 500 unique qualified/day experimental target
-- R240 Separate qualified from contactable
-- R241 Email communication
-- R242 WhatsApp communication
-- R243 Phone/social workflows
-- R244 Human review before outbound messaging
-- R245 No bulk personal-contact harvesting
-- R246 No proxy/restriction-evasion design
-- R247 Free-first system
-- R248 No paid activation without approval
-- R249 Gemini
-- R250 Groq
-- R251 OpenRouter free models
-- R252 Automatic provider rotation
-- R253 Configurable provider quotas
-- R254 Never wait when cloud quota is exhausted
-- R255 Offline deterministic writing
-- R256 Personalized email/messages
-- R257 Own trained AI model later
-- R258 Reviewed/anonymized/licensed training data
-- R259 LoRA/QLoRA or justified alternative
-- R260 No Ollama
-- R261 Local inference without Ollama
-- R262 Model evaluation
-- R263 Model rollback
-- R264 Optional separate training service
-- R265 Classification and scoring
-- R266 Deduplication
-- R267 Source evidence
-- R268 Company knowledge base
-- R269 Source health
-- R270 Queues / scheduler
-- R271 Logs
-- R272 Analytics
-- R273 CRM
-- R274 Draft-review system
-- R275 AI quota dashboard
-- R276 Training-data UI
-- R277 Model-management UI
-- R278 Docker
-- R279 Local Windows / WSL2
-- R280 Secrets management
-- R281 Persistence
-- R282 Backup/restore
-- R283 Tests / QA
-- R284 Evaluate TypeScript/Node
-- R285 Evaluate Go
-- R286 Evaluate Rust
-- R287 Python only where justified
-- R288 Evaluate SvelteKit
-- R289 Evaluate Vue/Nuxt
-- R290 Evaluate Next/React
-- R291 Do not blindly choose Python/React
-- R292 Website-matched dark UI
-- R293 Responsive UI
-- R294 Accessibility
-- R295 Visual regression/QA
-- R296 Isolate conflicting repositories
-- R297 Adapter contract tests
-- R298 Codex handles GitHub integration
-- R299 Codex discovers additional repos
-- R300 Codex asks you only for required keys/permissions/critical decisions
-- R301 Codex continues independent tasks while blocked
-- R302 All 11 user repo URLs preserved
+## Scoring the original 33 criteria
 
-- R303 Preserve all previously recommended repository URLs
-- R304 Report only executed tests
-- R305 No fabricated leads
+Each criterion earns one point when supported for its stated scope. No partial points. The broader requirement inventory is counted separately. Code weight and production readiness cannot be inferred from this percentage.
 
-## Status and evidence crosswalk
+**Takeover at 5482fa8** earned 27/33 (81.8%) on reconstructed evidence. Prior passing runs and source inspection supported most local gates. Six lacked sufficient proof or had a demonstrated defect. Gate 8 had an uncaught gzip decoding path, 10 admitted promotional results, 12 omitted reasons from the six tabs, 13 allowed inferred profiles, 14 allowed reopening or logging closed records, and 24 lacked sufficient usage safeguards. This supports the approximate 80% estimate within this rubric. No baseline suite was rerun on a separate checkout.
 
-IDs below refer to the inventory above. Gate numbers refer to the acceptance criteria reproduced below. A tested row is limited to the stated environment and inputs. See [executed tests](testing-report.md), [open issues](project-status.md) and [deployment](deployment.md).
+**Candidate at 7de7d87** earns 31/33 (93.9%) on the same evidence rules. Gates 10 and 24 remain partial. Gates 15–17 include dated earlier generation results plus current client tests and account/model metadata. If fresh generation in this session is required, the verified count is 28/33 (84.8%). No generation credits were intentionally consumed. The live stack remains on migration 010.
 
-|Requirements|Gates|Result and evidence|
+|Gates|Candidate status|Evidence|
 |---|---|---|
-|R217–R223|9, 10, 12|Local prototype. Site pages inspected in-app. src/intent.ts and migrations/001.sql separate learning demand from workplace fit. Six knowledge entries, including inactive events. No unrestricted geographic or service claim.|
-|R224|6, 8|Partial. Facebook highest source priority. Managed Page contract tested with simulated comments. Five isolated helper probes passed. No live credentials or broad social collection.|
-|R225–R235|6, 8|Partial. See [connector matrix](source-connectors.md). Public release feed transport verified. Google via approved metasearch. Social endpoints tested by payload fixtures. X limited to approved imports. No live tutor, forum or community feed pilot.|
-|R236–R238|6, 9|Owner input needed for a real website bridge. CSV, URL plus evidence and multilingual query fixtures tested. Language patterns require field validation. Translation is supplied by an operator.|
-|R239–R240|13, 30|Distinct qualification and contact permission verified. No production volume sample. [Benchmarks](benchmark-report.md).|
-|R241–R246|13, 14|Human evidence, channel-specific drafts and notes, review decisions, manual event logging, suppression and opt-out implemented. No transport for external delivery. No private-account, proxy or unrestricted harvesting path.|
-|R247–R254|15–18, 24|Three provider clients, configurable rolling ceilings, recorded response limits and immediate fallback tested with mocks. Real credentials unavailable. Account billing cannot be independently enforced if owner configuration is inaccurate. Paid connectors absent.|
-|R255–R256|19|Offline drafts tested in four languages. Personalization uses controlled need, service, audience and context fields. No open-ended cloud copy generation.|
-|R257–R264|20–23|CPU tone classifier, reviewed feature export, split versioning, isolated training profile, evaluation, registry, deployment and rollback tested with toy examples. No generative weights, production training corpus or GPU integration. Excluded runtime absent.|
-|R265–R268|9–12|Rules with evidence, configurable weights, hash, URL, source ID and fuzzy clustering. Similar supplied translations are review hints. Full multilingual embedding dedup and calibrated confidence remain open.|
-|R269–R272|8, 27|Source health, seven job classes, scheduler, leases, checkpoints, circuit pauses, audit events and database charts. Market is metadata. No general per-job cron editor or sustained multitenant load test.|
-|R273–R277|14, 18, 21–23|Native CRM uses 15 stages. Detail and workflow screens implemented. Provider and model dashboards read database state. Some management flows tested at API level only.|
-|R278–R283|1–5, 25–28, 31, 33|Docker Desktop stack built and healthy. Four migrations. Login and state verified after restart. Separate restore smoke passed. No destructive live restore test. Single-user security review documented.|
-|R284–R291|1, 4|[Decision record](architecture.md). Small Vue, React and Svelte client entry points measured. Go, Rust, full SSR frameworks and alternative workflow engines compared qualitatively. No full cross-stack performance comparison.|
-|R292–R295|4, 5, 27, 29|Dark responsive screens, keyboard controls, selected bulk review and filters. Desktop, tablet and mobile screenshots reviewed. Chromium comparison and overview axe checks passed. Optional light theme added 16 December: header toggle, saved per browser, axe and screenshot checked at 1440 px. No full assistive-technology matrix.|
-|R296–R299|7, 8, 32|[Repository register](repository-evaluation.md). Restricted helpers tested separately with no network. No incompatible scraper dependencies bundled. Most research candidates evaluated statically. No remote GitHub push.|
-|R300–R305|7, 25, 28–30, 32|Optional owner credentials requested once. Local work proceeded independently. Direct URL comparison found 31 of 31. Separate Group C contains 25. Synthetic records labeled and excluded from live dashboard counts.|
+|1–5|Completed and verified|Isolated startup, migrations 001–013, restart, Chromium navigation and visual review.|
+|6–9|Completed and verified|Permitted source read, 76 register entries, contained failure and multilingual fixtures. Limited to testable routes.|
+|10|Partially completed|Negative fixtures pass. Live replay removed likely promotions and recruitment, with no independent labeled precision sample.|
+|11–14|Completed and verified|Concurrent dedup, reasons in the drawer, specific permission evidence, editing, approval, rejection and CRM history.|
+|15–17|Completed and verified|Three adapters, per-provider valid output fixtures, current read-only credential checks and earlier generation evidence.|
+|18–20|Completed and verified|Queued throttling, offline writing and excluded-runtime scan.|
+|21–23|Completed and verified|CPU classifier only. Synthetic pipeline, inference, evaluation and rollback.|
+|24|Partially completed|Fail-closed code controls are tested. Vendor overages, shared balances and account configuration cannot be verified from the local system.|
+|25–28|Completed and verified|Known-value and token pattern scans, isolated restore, executed suites and dated reporting.|
+|29–33|Completed and verified|Labeled synthetic inputs, no unsupported volume claim, security and license records, setup and start scripts on a disposable copy with isolated database, image, project and port names.|
+
+## Requirement statuses
+
+Completed and verified **62** · Implemented but unverified **4** · Partially completed **16** · Pending **0** · Blocked **2** · Deferred **5**
+
+|ID|Original requirement|Status|Evidence or remaining work|
+|---|---|---|---|
+|R217|Target people who explicitly need English|Partially completed|24-language fixtures and multilingual negatives pass. Real-world precision and recall remain unknown.|
+|R218|Worldwide target market|Completed and verified|Global queries, no geographic restriction, workplace weights and a required service match for drafts.|
+|R219|All non-native / other-language speakers|Partially completed|24-language fixtures and multilingual negatives pass. Real-world precision and recall remain unknown.|
+|R220|All verified Evolving the Conversation services|Completed and verified|Dated website review and company_knowledge seed, six entries including inactive events. No new website crawl.|
+|R221|Professional/corporate needs prioritized|Completed and verified|Global queries, no geographic restriction, workplace weights and a required service match for drafts.|
+|R222|General English only when actually offered|Completed and verified|Global queries, no geographic restriction, workplace weights and a required service match for drafts.|
+|R223|Inspect company website|Completed and verified|Dated website review and company_knowledge seed, six entries including inactive events. No new website crawl.|
+|R224|Facebook highest-priority discovery source|Partially completed|Page adapter has priority 10. Authorized search and rotating groups have successful and failed live runs.|
+|R225|Google/other search engines|Partially completed|Multiple successful searches, plus intermittent DuckDuckGo failures and empty SearXNG results.|
+|R226|Reddit|Blocked|Session or authorized OAuth access unavailable for a live check.|
+|R227|Bluesky|Completed and verified|Bluesky payload tests and successful pilot runs. Older records age out.|
+|R228|X / Twitter|Partially completed|Apify X has a success and HTTP 400 failures. Account and community routes lack credentials or IDs.|
+|R229|Instagram|Partially completed|24 public items, three verified timestamps, none fresh. Professional media comments use fixtures.|
+|R230|Threads|Implemented but unverified|Connector and permission checks exist. No current end-to-end authorized source sample.|
+|R231|YouTube|Deferred|Excluded by owner decision. Source and queries disabled.|
+|R232|Forums|Implemented but unverified|Connector and permission checks exist. No current end-to-end authorized source sample.|
+|R233|RSS|Completed and verified|RSS/Atom transport history, fixture checkpoint, CSV and URL evidence tests.|
+|R234|Tutor-request platforms|Implemented but unverified|Connector and permission checks exist. No current end-to-end authorized source sample.|
+|R235|Telegram|Implemented but unverified|Connector and permission checks exist. No current end-to-end authorized source sample.|
+|R236|Inbound website forms|Partially completed|Token-gated API exists. No owner website bridge exercised.|
+|R237|Manual CSV / URL import|Completed and verified|RSS/Atom transport history, fixture checkpoint, CSV and URL evidence tests.|
+|R238|Multilingual discovery|Partially completed|24-language fixtures and multilingual negatives pass. Real-world precision and recall remain unknown.|
+|R239|500 unique qualified/day experimental target|Partially completed|24-hour cohort measured. Zero confirmed. No support for 500 per day.|
+|R240|Separate qualified from contactable|Completed and verified|Independent demand, channel, review and service checks. Browser grant, decision and revocation tested.|
+|R241|Email communication|Blocked|Local email and IMAP double pass. Live authentication rejected the configured placeholder.|
+|R242|WhatsApp communication|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|
+|R243|Phone/social workflows|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|
+|R244|Human review before outbound messaging|Completed and verified|Independent demand, channel, review and service checks. Browser grant, decision and revocation tested.|
+|R245|No bulk personal-contact harvesting|Completed and verified|No bulk contact export or evasion feature added. Extraction and limited review paths inspected. External libraries remain a trust boundary.|
+|R246|No proxy/restriction-evasion design|Completed and verified|No bulk contact export or evasion feature added. Extraction and limited review paths inspected. External libraries remain a trust boundary.|
+|R247|Free-first system|Completed and verified|Local offline templates in four languages, verified-service match and constrained variants.|
+|R248|No paid activation without approval|Partially completed|Opt-ins, account ceilings and reservations tested. External billing controls and remaining balances unverified.|
+|R249|Gemini|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|
+|R250|Groq|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|
+|R251|OpenRouter free models|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|
+|R252|Automatic provider rotation|Completed and verified|Timeout, 402, 429, invalid output, quota filtering and immediate offline routing tested.|
+|R253|Configurable provider quotas|Completed and verified|Timeout, 402, 429, invalid output, quota filtering and immediate offline routing tested.|
+|R254|Never wait when cloud quota is exhausted|Completed and verified|Timeout, 402, 429, invalid output, quota filtering and immediate offline routing tested.|
+|R255|Offline deterministic writing|Completed and verified|Local offline templates in four languages, verified-service match and constrained variants.|
+|R256|Personalized email/messages|Completed and verified|Local offline templates in four languages, verified-service match and constrained variants.|
+|R257|Own trained AI model later|Deferred|Custom generative training and adapter evaluation belong to a separate milestone.|
+|R258|Reviewed/anonymized/licensed training data|Partially completed|Reviewed, licensed feature pipeline exercised with synthetic rows. No production training corpus.|
+|R259|LoRA/QLoRA or justified alternative|Deferred|Custom generative training and adapter evaluation belong to a separate milestone.|
+|R260|No Ollama|Completed and verified|Excluded runtime absent. Optional offline CPU tone classifier, evaluation, registry and rollback smoke tested.|
+|R261|Local inference without Ollama|Completed and verified|Excluded runtime absent. Optional offline CPU tone classifier, evaluation, registry and rollback smoke tested.|
+|R262|Model evaluation|Completed and verified|Excluded runtime absent. Optional offline CPU tone classifier, evaluation, registry and rollback smoke tested.|
+|R263|Model rollback|Completed and verified|Excluded runtime absent. Optional offline CPU tone classifier, evaluation, registry and rollback smoke tested.|
+|R264|Optional separate training service|Completed and verified|Excluded runtime absent. Optional offline CPU tone classifier, evaluation, registry and rollback smoke tested.|
+|R265|Classification and scoring|Partially completed|24-language fixtures and multilingual negatives pass. Real-world precision and recall remain unknown.|
+|R266|Deduplication|Completed and verified|Source IDs, digests, URLs, similar text, concurrent replay and retained original evidence tested.|
+|R267|Source evidence|Completed and verified|Source IDs, digests, URLs, similar text, concurrent replay and retained original evidence tested.|
+|R268|Company knowledge base|Completed and verified|Dated website review and company_knowledge seed, six entries including inactive events. No new website crawl.|
+|R269|Source health|Completed and verified|Heartbeat, source state, scheduler, failure logs and lease recovery. Single-worker scope.|
+|R270|Queues / scheduler|Completed and verified|Heartbeat, source state, scheduler, failure logs and lease recovery. Single-worker scope.|
+|R271|Logs|Completed and verified|Heartbeat, source state, scheduler, failure logs and lease recovery. Single-worker scope.|
+|R272|Analytics|Completed and verified|Six tabs, aggregate reporting, workflow actions and contacted history tested locally.|
+|R273|CRM|Completed and verified|Six tabs, aggregate reporting, workflow actions and contacted history tested locally.|
+|R274|Draft-review system|Completed and verified|Independent demand, channel, review and service checks. Browser grant, decision and revocation tested.|
+|R275|AI quota dashboard|Completed and verified|Header status opens the read-only quota and source health view. Four provider limits, refresh, keyboard and phone width checked.|
+|R276|Training-data UI|Deferred|Model operations remain API-only under the simplified dashboard decision.|
+|R277|Model-management UI|Deferred|Model operations remain API-only under the simplified dashboard decision.|
+|R278|Docker|Completed and verified|Windows Docker Desktop, isolated startup, persistence, backup, recovery and regression runs.|
+|R279|Local Windows / WSL2|Completed and verified|Windows Docker Desktop, isolated startup, persistence, backup, recovery and regression runs.|
+|R280|Secrets management|Partially completed|Scoped Compose environment and Git scans. Shared database role and third-party session access remain.|
+|R281|Persistence|Completed and verified|Windows Docker Desktop, isolated startup, persistence, backup, recovery and regression runs.|
+|R282|Backup/restore|Completed and verified|Windows Docker Desktop, isolated startup, persistence, backup, recovery and regression runs.|
+|R283|Tests / QA|Completed and verified|Windows Docker Desktop, isolated startup, persistence, backup, recovery and regression runs.|
+|R284|Evaluate TypeScript/Node|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
+|R285|Evaluate Go|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
+|R286|Evaluate Rust|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
+|R287|Python only where justified|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
+|R288|Evaluate SvelteKit|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
+|R289|Evaluate Vue/Nuxt|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
+|R290|Evaluate Next/React|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
+|R291|Do not blindly choose Python/React|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
+|R292|Website-matched dark UI|Completed and verified|Dark six-tab dashboard, inspected 390/820/1440 comparisons and synthetic review drawer.|
+|R293|Responsive UI|Completed and verified|Dark six-tab dashboard, inspected 390/820/1440 comparisons and synthetic review drawer.|
+|R294|Accessibility|Partially completed|Focused keyboard and axe checks pass. No complete assistive technology matrix.|
+|R295|Visual regression/QA|Completed and verified|Dark six-tab dashboard, inspected 390/820/1440 comparisons and synthetic review drawer.|
+|R296|Isolate conflicting repositories|Completed and verified|All three registers preserved. 31/20/25 dispositions, isolated fallback and adapter checks.|
+|R297|Adapter contract tests|Completed and verified|All three registers preserved. 31/20/25 dispositions, isolated fallback and adapter checks.|
+|R298|Codex handles GitHub integration|Completed and verified|All three registers preserved. 31/20/25 dispositions, isolated fallback and adapter checks.|
+|R299|Codex discovers additional repos|Completed and verified|All three registers preserved. 31/20/25 dispositions, isolated fallback and adapter checks.|
+|R300|Codex asks you only for required keys/permissions/critical decisions|Completed and verified|Coordinator continued around blocked integrations. Dated evidence, isolated fixtures and measured cohort only.|
+|R301|Codex continues independent tasks while blocked|Completed and verified|Coordinator continued around blocked integrations. Dated evidence, isolated fixtures and measured cohort only.|
+|R302|All 11 user repo URLs preserved|Completed and verified|All three registers preserved. 31/20/25 dispositions, isolated fallback and adapter checks.|
+|R303|Preserve all previously recommended repository URLs|Completed and verified|All three registers preserved. 31/20/25 dispositions, isolated fallback and adapter checks.|
+|R304|Report only executed tests|Completed and verified|Coordinator continued around blocked integrations. Dated evidence, isolated fixtures and measured cohort only.|
+|R305|No fabricated leads|Completed and verified|Coordinator continued around blocked integrations. Dated evidence, isolated fixtures and measured cohort only.|
 
 ## Acceptance criteria
 

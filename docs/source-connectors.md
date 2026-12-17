@@ -1,33 +1,24 @@
-# Source connectors
+# Source connectors · 17 December 2026
 
-All network collection starts disabled. Set DISCOVERY_ENABLED=true in .env.local only after authorization, restart the stack, confirm permission and enable the individual source in Sources. Activate a corresponding query or feed in Search queries. Use a dedicated free-only account and no billing. The scheduler gates on both source and query intervals. Discovery settings do not affect explicit local imports.
+The pilot was already running on 010. New installs start with DISCOVERY_ENABLED=false. Many database switches were seeded on by 005–009. Check source permissions and query switches through the API before enabling collection. The dashboard shows counts and latest errors. Open the header status for source health, retry times and AI quotas based on local usage. /api/state includes configuration gaps and run history.
 
-|Channel|Implementation and access|Evidence boundary|
+|Route|Implementation|Evidence boundary|
 |---|---|---|
-|Facebook, priority 10|[Page posts](https://developers.facebook.com/docs/pages-api/posts/) via FACEBOOK_PAGE_TOKEN, numeric FACEBOOK_PAGE_ID and operator-verified META_GRAPH_VERSION such as vNN.N|Comments on recent managed Page posts only. App approval and appropriate read permissions required. No private groups, profile harvesting or general Facebook search.|
-|Web search|[SearXNG JSON](https://docs.searxng.org/dev/search_api.html) via SEARX_URL with approved public HTTPS endpoint, search path included|Configure permitted upstream engines yourself. Local addresses are rejected by the fetch policy. The Google route requests the google engine only. The endpoint must have permission to query that engine.|
-|Bluesky|[AT Protocol search](https://docs.bsky.app/docs/api/app-bsky-feed-search-posts) public endpoint with language and latest order|Public endpoint availability can change. Authentication demands degrade the connector.|
-|Reddit|Approved OAuth application, REDDIT_TOKEN and identifying REDDIT_USER_AGENT for [Reddit search](https://www.reddit.com/dev/api/#GET_search)|Commercial access must be cleared under [data terms](https://redditinc.com/policies/data-api-terms). No session cookie imports.|
-|Instagram|[Instagram login](https://developers.facebook.com/documentation/business-messaging/instagram-messaging/changelog/) using INSTAGRAM_TOKEN, INSTAGRAM_MEDIA_ID and META_GRAPH_VERSION|Recent comment text on one authorized professional media object. No profile expansion.|
-|Threads|THREADS_TOKEN for [keyword search](https://developers.facebook.com/docs/threads/keyword-search/)|Scope and app review determine coverage.|
-|YouTube|YOUTUBE_API_KEY for [video search](https://developers.google.com/youtube/v3/docs/search/list)|Titles and descriptions only. No automated comment expansion. Check console quota.|
-|Telegram|Dedicated bot with TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID via [getUpdates](https://core.telegram.org/bots/api#getupdates)|Only messages from that approved chat are retained. A polling bot must not share another service's webhook or update stream.|
-|RSS, public forums, community sites, tutor requests|RSS_URL, FORUM_URL, COMMUNITY_URL or TUTOR_URL plus ALLOWED_FEED_HOSTS containing comma-separated exact hostnames|Authorized RSS or Atom only. DTDs, redirects, private IPs and oversized responses rejected.|
-|Inbound|Enable inbound and set INBOUND_TOKEN with at least 24 random characters. A trusted local form backend posts JSON to /api/inbound with Bearer token and X-ETC header set to 1.|No secret in client-side forms. An enquiry does not automatically grant outreach permission.|
-|X and owned conversations|Enable authorized import and choose the source when uploading CSV or entering evidence|No paid X access, unattended private-account access or direct Google account access.|
-|Manual URL, CSV|Authenticated input, up to 200 rows and 600 KB. A URL needs the source text.|No arbitrary URL fetch. Supply country only with matching explicit evidence.|
+|Facebook|Managed Page comments via Graph plus approved search and rotating groups. Legacy group fallback has a separate Python environment.|Search and groups recorded successes and failures. Sessions do not authorize unrelated groups.|
+|Instagram|Graph media comments and public ranked hashtags.|Two ranked pages at most. Check up to three public details when dates are missing. Require matching ID and code. Unknown or future dates stay excluded.|
+|Bluesky, Mastodon, Lemmy|Public search and tags with optional Bluesky account.|Recorded successes.|
+|Reddit, X, Threads, Telegram|Reddit OAuth or approved session, X account or community IDs, Threads token and dedicated Telegram bot/chat.|Login paths need authorized scope and credentials. Apify X recorded HTTP 400.|
+|Hacker News, Stack Exchange|Public APIs with date constraints.|A successful response can be empty.|
+|Google, DuckDuckGo|Serper or trial-capped ScrapingBee, otherwise SearXNG. DuckDuckGo uses the local bridge.|ScrapingBee requires dated output and an explicit trial budget. DuckDuckGo recorded intermittent failures. SearXNG recorded empty batches.|
+|Search and readers|Tavily, Exa, SerpApi, SearchApi, You.com, Jina, Firecrawl, context.dev and Apify Facebook, LinkedIn and X. Local trafilatura precedes remote readers. Crawl4AI search is disabled, its reader remains available.|Previous transport success does not establish remaining free access.|
+|Feeds and imports|RSS/Atom, forum, tutor and community feeds need permitted HTTPS hosts. Manual, owned and CSV inputs use the API. Inbound needs the operator bridge and token.|No unapproved activation. YouTube is excluded.|
 
-Normalized fields are text, url, externalId, published, country, geoEvidence, translation and synthetic. Only text is required. Use ISO dates. Import real and synthetic batches separately. Synthetic example follows.
+## Account controls
 
-```csv
-text,url,externalId,published,country,geoEvidence,translation,synthetic
-"Necesito clases de inglés para una entrevista",https://example.org/demo,DEMO-1,,,,"I need English lessons for an interview",true
-```
+Metered search and remote readers require matching IDs in CONFIRMED_FREE_SOURCES plus a key. IDs are tavily, exa, serpapi, searchapi, you, jina, firecrawl, crawl4ai, contextdev, apifyfb, apifyli, apifyx, serper, scrapingbee, scrapingant and scrapfly. Use only owner-approved accounts with overage disabled. Google may fall back to SearXNG. SCRAPINGBEE_TRIAL_CALLS defaults to zero. Historical Google attempts are charged conservatively. Shared Jina search and reading use a local lifetime ceiling of 280 calls. This does not measure tokens. Attempt reservations survive job failures. Apify checks the full next run against a maximum ceiling of USD 4.50. Reconcile vendor-side sharing, expiry and usage separately.
 
-## Runtime contract
+## Dates and counters
 
-src/adapters.ts exposes initialize, validateConfiguration, healthCheck, discover, fetch, normalize, checkpoint, getMetrics and shutdown. Calls return at most 50 items. Each request is bounded, and unsuccessful polls stay visible. Search results are one-page samples. Head-item checkpoints and Telegram offsets advance after dedup commits. Fast moving feeds can skip items beyond the first page. A changed page can cause repeats. Evidence clustering is the second line of defense.
+All social IDs in src/adapters.ts including Hacker News and Stack Exchange use 24 hours. Other sources have seven days. Both cutoffs are inclusive. Undated items qualify for intake only from week-filtered search routes or manual, CSV, owned and inbound records. These exceptions expire seven days from intake. No date is invented. Ingestion rechecks age. The leads view checks original evidence at read time, so duplicates cannot extend the window.
 
-The worker claims jobs with row locks, leases, priority, unique keys and bounded retries. Discovery, normalization, classification and dedup use transactional staging. Operator imports are synchronous. Writing has inline and queued modes. Maintenance handles sessions, closed-record retention and expired staging. Training is opt-in. Jobs with expired leases can resume. Failures back off, and repeated failures or authorization errors can suspend a source. Review the cause before Retry. One worker serializes network calls. Additional workers and high-volume concurrency have not been load tested.
-
-Query ranking uses (qualified + 1) / (items + 10) plus a bounded waiting-time bonus within each source. Language and market are query metadata. Only supported API language parameters are used. No nationality or sensitive traits are derived. Market does not force provider geolocation.
+From 011, fetched counts normalized candidates after checkpoint handling. Dated counts those with dates and fresh counts those passing the first time filter. Results are accepted evidence before duplicate subtraction. Earlier counters remain unknown. See [measured yield](benchmark-report.md).

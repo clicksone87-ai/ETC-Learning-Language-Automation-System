@@ -1,3 +1,7 @@
+# Current cost boundary · 17 December 2026
+
+Metered routes use the explicit [source controls](source-connectors.md) and [provider controls](ai-routing.md). Recorded prior Apify usage consumed account credit. New live inference, paid calls, offsite transfer and paid activation were avoided during takeover. A local attempt count cannot certify a vendor invoice or remaining balance. YouTube is excluded. Historical comparisons below preserve the earlier planning assumptions.
+
 # Costs and search review · 15 December 2026
 
 The classification is for the indicated service or runtime. Separate code license and access findings are in the [repository register](repository-evaluation.md). No paid account, hosting, proxy, search, sending or AI service was enabled.

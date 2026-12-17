@@ -23,6 +23,8 @@ docker compose --env-file .env.local stop
 
 For host development only, add -f docker-compose.yml -f docker-compose.dev.yml before up. This exposes PostgreSQL at 127.0.0.1 port 55437 and watches TypeScript changes. Switch back to the standard Compose file before normal use. Vite builds the UI inside the image. The database service is private by default. Volumes survive a normal stop. Avoid removing volumes.
 
+Startup applies migrations 011–013 to an existing 010 installation. Recheck legacy channel evidence. Metered routes without explicit free-source confirmation remain unavailable. See [source controls](source-connectors.md). The mailbox indicator reflects worker configuration, not a successful login.
+
 ## Recovery
 
 ```powershell
@@ -31,7 +33,7 @@ $dump = (Get-ChildItem backups/*/full.dump | Sort-Object LastWriteTime -Descendi
 .\scripts\restore.ps1 -Dump $dump
 ```
 
-The script checks the manifest and creates a new timestamped database inside the current PostgreSQL service. Inspect the reported counts and run a read-only comparison before using recovered data. The full dump is authoritative. Settings, training and registry subset exports are additional data files with dependencies on related tables. The configuration export includes knowledge, queries, schedules, source switches and rule versions. It excludes secrets. Store credentials separately in protected storage.
+Backups stay local by default. Only a separately authorized backup.ps1 -Offsite invocation can upload to R2. The restore script checks the manifest and creates a new timestamped database inside the current PostgreSQL service. Inspect the reported counts and run a read-only comparison before using recovered data. The full dump is authoritative. Settings, training and registry subset exports are additional data files with dependencies on related tables. The configuration export includes knowledge, queries, schedules, source switches and rule versions. It excludes secrets. Store credentials separately in protected storage.
 
 The optional -ReplaceLive switch creates a safety backup and stops web and worker before restoring into the active database in a transaction. Use only after explicit approval to replace data and verification of a trusted archive. This destructive path is not part of the smoke test. Close any additional database clients. Restores invalidate saved sessions. Account for current suppression and erasure requests before re-enabling discovery. Backups contain personal data and require separate access control, encryption, expiry and an off-device copy.
 
@@ -49,7 +51,7 @@ node_modules\.bin\playwright.cmd install chromium --only-shell
 
 The Compose test stack and browser script use temporary, isolated databases. The database checks require a database named etc_test. Do not point test scripts at the live volume. The browser baselines are for Windows Chromium. Invoke browser-test.ps1 -Update only after a deliberate visual change. The restart smoke uses the actual local stack and briefly interrupts it.
 
-The optional training profile reads models/dataset.json and produces models/model.json locally. Training through the dashboard uses the same pure CPU classifier in the background worker with TRAINING_ENABLED=true. Live inference reads the registry and requires LOCAL_MODEL_ENABLED=true plus manual deployment. No GPU is required.
+The optional training profile reads models/dataset.json and produces models/model.json locally. Training through the local API uses the same pure CPU classifier in the background worker with TRAINING_ENABLED=true. Live inference reads the registry and requires LOCAL_MODEL_ENABLED=true plus manual deployment. No GPU is required.
 
 ## Owner inputs
 

@@ -25,4 +25,4 @@ The esbuild client probe bundled equivalent one-heading production entry points.
 
 ## Runtime
 
-Browser → loopback web/API → PostgreSQL ← worker with scheduler. Network adapters share the normalized input contract. Only documented HTTP or owner-provided imports are eligible. Rejected scraper dependencies never enter core. Optional model tooling is isolated. Authentication uses a random local admin secret and revocable sessions. Writes require a same-origin JSON request. Reviewers separately collect evidence, establish permission, approve drafts and record manual outcomes.
+Browser → loopback web/API → PostgreSQL ← worker with scheduler. Network adapters share the normalized input contract. Only documented HTTP or owner-provided imports are eligible. Rejected scraper dependencies never enter core. Optional model tooling is isolated. The single-owner dashboard has no login. Loopback binding and request guards are required. The isolated Python scraper bridge and SearXNG expose no host ports. Writes require a same-origin JSON request. Reviewers separately collect evidence, establish permission, approve drafts and record manual outcomes.
