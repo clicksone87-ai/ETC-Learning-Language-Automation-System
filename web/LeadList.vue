@@ -287,6 +287,9 @@ const gmailState = (c: Channel) =>
           <p v-if="open.service">{{ services.find(s => s.id === open?.service)?.name ?? open.service }}</p>
         </div>
         <div v-if="open.current && !open.removed_at && !open.contacted_at" class="review">
+          <p v-if="open.demand_confirmed_at" role="status">Request confirmed by reviewer</p>
+          <button v-else class="ghost" :disabled="!canReview"
+            @click="act('confirmDemand', { id: open.id }, false)">Confirm learner request</button>
           <template v-if="!open.service">
             <label for="service">Review the request before assigning a service</label>
             <select id="service" v-model="selectedService">

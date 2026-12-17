@@ -23,7 +23,7 @@ select json_build_object(
   ) r),
   'leads',(select json_agg(l) from (
     select o.source,o.lang,e.body as text,e.published,o.country,o.geo_evidence as "geoEvidence",
-      o.qualified,o.service,o.review_status,o.stage,o.removed_at is not null removed,
+      o.qualified,o.service,to_jsonb(o)->>'demand_confirmed_at' as confirmed,o.stage,o.removed_at is not null removed,
       exists(select 1 from channels h where h.opportunity=o.id and h.allowed) contactable,
       exists(select 1 from channels h where h.opportunity=o.id and h.allowed
          and h.evidence <> 'Posted publicly by the person in this request') confirmed_permission
@@ -62,7 +62,7 @@ try {
     storedQualified: rows.filter((x: any) => x.qualified).length, eligible: eligible.length,
     datedEligible: eligible.filter((x: any) => x.published).length,
     contactable: eligible.filter((x: any) => x.contactable).length,
-    reviewerConfirmed: eligible.filter((x: any) => x.review_status === "Reviewed").length,
+    reviewerConfirmed: eligible.filter((x: any) => x.confirmed && Date.parse(x.confirmed) < end).length,
     freshUnique: freshUnique.length, replayAllFresh: freshUnique.filter(passes).length,
     replayRetained: replay.length, replayWithPermissionAndMatch: replay.filter((x: any) => x.confirmed_permission && x.service).length,
   }));

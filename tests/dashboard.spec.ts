@@ -98,6 +98,9 @@ test("dashboard tabs, SYNTHETIC lead contact flow and accessibility", async ({ p
   await wa.getByRole("textbox").fill(correction);
   await wa.getByRole("button", { name: "Approve draft" }).click();
   await expect(wa.locator("p.msg")).toContainText(correction);
+  await drawer.getByRole("button", { name: "Confirm learner request" }).click();
+  await expect(drawer.getByText("Request confirmed by reviewer")).toBeVisible();
+  await expect(wa.locator("p.msg")).toContainText(correction);
   await expect(wa.getByRole("link")).toHaveCount(0);
   await drawer.locator(".reach.Social").getByRole("button", { name: "Reject draft" }).click();
   await expect(drawer.locator(".reach.Social")).toContainText(/rejected|No draft/i);

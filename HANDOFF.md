@@ -1,6 +1,12 @@
 # ETC takeover
 
-## Latest · 17 December 2026 · 19:19 PKT · Codex coordinator
+## Latest · 17 December 2026 · 19:22 PKT · Codex coordinator
+
+After e011660, 120 new pre-labeled synthetic examples from an independent context gave 17 TP, 43 FN, 13 FP and 47 TN before inspection. SHA256 2cd462f05e1069c9326b4c61bbbfec8b837709ab3b5cc808a8164948a2905ee9. etc-qualification owns a bounded revision of intent.ts and qualification tests. Keep the original measurement distinct from later regression scores. No claim of human review or live precision.
+
+With migration 014, browser tests passed 3/3 and the drawer image was inspected. Compose initially failed because a new test closed a shared fixture and one rebuild captured an unfinished evaluation file. With separate fixtures and the frozen file it passed 48/48. No active test jobs. Independent verification flagged replay service matching, missing confirmation in lead detail and connection contention. Independent privacy review found a WhatsApp suppression alias. Coordinator to fix these and run final suites and isolated restore before release notes. Pilot remains unchanged.
+
+## 17 December 2026 · 19:19 PKT · Codex coordinator
 
 After 020f8bd the tuned rules detect all 32 intended requests and reject all 32 negatives on the now-known synthetic sample. Ten qualification tests passed locally. Freeze these rules before the separate unseen audit. The audit specialist owns tests/intent-audit.ts only. Coordinator integrated additive 014, the explicit confirmation control, source and provider accounting. Shared browser and Compose suites are running on temporary etc_test instances. Build passed before final language changes. Repeat all affected suites, recovery and audit. No live rollout or credentials changed.
 
