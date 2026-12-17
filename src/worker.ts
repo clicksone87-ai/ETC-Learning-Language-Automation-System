@@ -10,7 +10,7 @@ import {
   audit,
 } from "./db.ts";
 import { classify, itemSchema, norm } from "./intent.ts";
-import { adapter, missing, safeGet } from "./adapters.ts";
+import { adapter, missing, safeGet, fresh } from "./adapters.ts";
 import { ingest } from "./ingest.ts";
 import { enrich } from "./reader.ts";
 import { train, generate } from "./workflow.ts";
@@ -88,7 +88,9 @@ export async function execute(get = safeGet) {
         const a = adapter(job.source, get);
         a.initialize();
         try {
-          const { items, checkpoint } = await a.discover(q);
+          const found = await a.discover(q);
+          const { checkpoint } = found;
+          const items = found.items.filter((x) => fresh(job.source, x));
           await enrich(d, job.source, items);
           const batch = await one(
             d,
