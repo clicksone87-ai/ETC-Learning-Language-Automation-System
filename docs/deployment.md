@@ -1,0 +1,56 @@
+# Deployment and recovery
+
+This build targets a Windows workstation and Linux containers under Docker Desktop with WSL2. Docker and Compose are the core runtime prerequisites. Node 24 and npm are for host tests. First boot needs access to the pinned container images and the npm registry. The installed rules-based workflow can run offline.
+
+## Start
+
+```powershell
+.\scripts\setup.ps1
+.\scripts\start.ps1
+.\scripts\diagnose.ps1
+```
+
+Setup creates a random 192-bit database password when missing. It preserves existing values. The default address is [localhost on port 4317](http://localhost:4317). There is no dashboard login; never publish the port beyond 127.0.0.1. Compose needs that file for both interpolation and runtime configuration. Do not print it in shared logs. Restart via start.ps1 after edits. For a new database use the generated hex password. A later database password rotation must also update the database role itself. Changing the environment alone will not change an initialized volume.
+
+Equivalent commands after setup follow.
+
+```powershell
+docker compose --env-file .env.local up -d --build --wait
+docker compose --env-file .env.local ps
+docker compose --env-file .env.local logs --tail 50 web worker
+docker compose --env-file .env.local stop
+```
+
+For host development only, add -f docker-compose.yml -f docker-compose.dev.yml before up. This exposes PostgreSQL at 127.0.0.1 port 55437 and watches TypeScript changes. Switch back to the standard Compose file before normal use. Vite builds the UI inside the image. The database service is private by default. Volumes survive a normal stop. Avoid removing volumes.
+
+## Recovery
+
+```powershell
+.\scripts\backup.ps1
+$dump = (Get-ChildItem backups/*/full.dump | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+.\scripts\restore.ps1 -Dump $dump
+```
+
+The script checks the manifest and creates a new timestamped database inside the current PostgreSQL service. Inspect the reported counts and run a read-only comparison before using recovered data. The full dump is authoritative. Settings, training and registry subset exports are additional data files with dependencies on related tables. The configuration export includes knowledge, queries, schedules, source switches and rule versions. It excludes secrets. Store credentials separately in protected storage.
+
+The optional -ReplaceLive switch creates a safety backup and stops web and worker before restoring into the active database in a transaction. Use only after explicit approval to replace data and verification of a trusted archive. This destructive path is not part of the smoke test. Close any additional database clients. Restores invalidate saved sessions. Account for current suppression and erasure requests before re-enabling discovery. Backups contain personal data and require separate access control, encryption, expiry and an off-device copy.
+
+## Testing
+
+```powershell
+npm.cmd ci --ignore-scripts
+npm.cmd run build
+node_modules\.bin\playwright.cmd install chromium --only-shell
+.\scripts\test.ps1
+.\scripts\browser-test.ps1
+.\scripts\audit.ps1
+.\scripts\model-smoke.ps1
+```
+
+The Compose test stack and browser script use temporary, isolated databases. The database checks require a database named etc_test. Do not point test scripts at the live volume. The browser baselines are for Windows Chromium. Invoke browser-test.ps1 -Update only after a deliberate visual change. The restart smoke uses the actual local stack and briefly interrupts it.
+
+The optional training profile reads models/dataset.json and produces models/model.json locally. Training through the dashboard uses the same pure CPU classifier in the background worker with TRAINING_ENABLED=true. Live inference reads the registry and requires LOCAL_MODEL_ENABLED=true plus manual deployment. No GPU is required.
+
+## Owner inputs
+
+Use .env.local for [source credentials](source-connectors.md) and [provider settings](ai-routing.md). Restrict keys to the corresponding approved accounts. Never paste secrets in chat, configuration screenshots, issue reports or Git. Do not publish the stack on a LAN or public domain without replacing the local trust model.
