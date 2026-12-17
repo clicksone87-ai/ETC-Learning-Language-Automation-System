@@ -4,6 +4,8 @@ import { Inbox, CalendarClock, CheckCircle2, Globe2, RefreshCw } from "@lucide/v
 import { api, tabs, cache, type Tab } from "./lib";
 import Brand from "./Brand.vue";
 import LeadList from "./LeadList.vue";
+import Operations from "./Operations.vue";
+const operations = ref<InstanceType<typeof Operations>>();
 const dash = ref<any>(null),
   error = ref(""),
   disconnected = ref(false),
@@ -108,11 +110,15 @@ onUnmounted(() => {
         <b v-if="counts[id]" class="count">{{ counts[id] }}</b>
       </a>
     </nav>
-    <div class="status" v-if="dash">
+    <button class="status" v-if="dash" type="button" aria-haspopup="dialog"
+      title="Source health and AI quotas"
+      :aria-label="(!dash.worker ? 'Worker offline' : dash.discovery ? 'Discovering' : 'Discovery off') + ' · Source health and AI quotas'"
+      @click="operations?.show()">
       <i :class="{ off: !dash.worker || !dash.discovery }"></i>
       {{ !dash.worker ? "Worker offline" : dash.discovery ? "Discovering" : "Discovery off" }}
-    </div>
+    </button>
   </header>
+  <Operations ref="operations" />
   <main id="main" tabindex="-1">
     <div v-if="error" role="alert" class="alert">
       {{ error }} <button class="ghost" @click="changed"><RefreshCw /> Retry</button>

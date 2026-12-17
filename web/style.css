@@ -159,6 +159,12 @@ svg {
   background: #ffffff14;
 }
 .status {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
   margin-left: auto;
   display: flex;
   align-items: center;

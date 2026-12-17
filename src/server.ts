@@ -16,11 +16,10 @@ import {
   check,
 } from "./db.ts";
 import { sha, itemSchema } from "./intent.ts";
-import { action, dataset, id, providers } from "./workflow.ts";
+import { action, dataset, id, providers, mailboxConfigured } from "./workflow.ts";
 import { ingest } from "./ingest.ts";
 import { health, missing } from "./adapters.ts";
 import { dmLink, gmailLink, platform, safeProfile, whatsappLink } from "./contacts.ts";
-import { mailboxConfigured } from "./workflow.ts";
 const env = process.env;
 const same = (a: unknown, b?: string) =>
   typeof a === "string" &&
@@ -176,6 +175,22 @@ export function app() {
         "select * from communication_events where opportunity=$1 order by id desc",
         v,
       ),
+    });
+  });
+  api.get("/api/operations", async (_req, res) => {
+    const [writers, sources] = await Promise.all([
+      providers(pool),
+      rows(pool, `select s.id,s.name,s.kind,s.enabled,c.authorized,h.success,h.failed,f.retry_after
+        from sources s join source_configs f on f.source=s.id
+        join source_credentials_metadata c on c.source=s.id
+        left join source_health h on h.source=s.id where s.enabled and s.kind<>'import'
+        order by s.priority desc,s.name`),
+    ]);
+    res.json({
+      writers: writers.filter((p) => !["rules", "local"].includes(p.id))
+        .map(({id,configured,available,limits,rpm,rpd,tpm,tpd,errors,until_at}) =>
+          ({id,configured,available,limits,rpm,rpd,tpm,tpd,errors,until_at})),
+      sources: sources.map((s) => ({name:s.name, status:health(s), success:s.success, retry:s.retry_after})),
     });
   });
   const real = "o.qualified and not o.synthetic";

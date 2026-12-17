@@ -69,6 +69,7 @@ export function missing(id: string): string[] {
 }
 export function health(s: any) {
   if (!s.authorized) return "Permission missing";
+  if (missing(s.id).includes("CONFIRMED_FREE_SOURCES")) return "Free access unconfirmed";
   if (missing(s.id).length) return "Credentials missing";
   if (!s.enabled) return "Disabled";
   if (s.kind !== "import" && env.DISCOVERY_ENABLED !== "true") return "Blocked";
