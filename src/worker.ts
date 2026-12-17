@@ -1,0 +1,287 @@
+import {
+  pool,
+  tx,
+  one,
+  rows,
+  enqueue,
+  migrate,
+  settings,
+  check,
+  audit,
+} from "./db.ts";
+import { classify, itemSchema, norm } from "./intent.ts";
+import { adapter, missing, safeGet } from "./adapters.ts";
+import { ingest } from "./ingest.ts";
+import { enrich } from "./reader.ts";
+import { train, generate } from "./workflow.ts";
+import { gmailReady, saveDraft } from "./gmail.ts";
+import { setTimeout as delay } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+export async function schedule() {
+  await tx(async (d) => {
+    await d.query(
+      "insert into heartbeats(name) values('worker') on conflict(name) do update set seen=now()",
+    );
+    const cfg = await settings(d);
+    if (cfg.paused) return;
+    await d.query(
+      "update worker_jobs set state=case when attempts>=3 then 'dead' else 'ready' end, error='Lease expired' where state='running' and lease<now()",
+    );
+    await enqueue(
+      d,
+      "maintenance",
+      {},
+      "sweep:" + Math.floor(Date.now() / 3600000),
+    );
+    if (process.env.DISCOVERY_ENABLED !== "true") return;
+    const due = await rows(
+      d,
+      `select distinct on(m.source) m.*,s.priority from query_metrics m join sources s on m.source=s.id join source_configs f on f.source=s.id join source_credentials_metadata c on c.source=s.id
+ where s.enabled and c.authorized and m.enabled and m.next_run<=now()
+ and (f.retry_after is null or f.retry_after<now()) and (last_poll is null or last_poll+make_interval(mins=>f.interval_min)<now())
+ and (f.monthly_cap is null or (select count(*) from discovery_runs r where r.source=s.id and r.created>=date_trunc('month',now())) < f.monthly_cap)
+ and not exists(select 1 from worker_jobs w where w.source=m.source and state in ('ready','running'))
+ order by m.source,(m.yield+least(1,extract(epoch from now()-next_run)/86400)) desc,m.id`,
+    );
+    for (const q of due) {
+      if (missing(q.source).length) continue;
+      await enqueue(
+        d,
+        "discovery",
+        { query: q.id },
+        "discover:" + q.id + ":" + q.next_run.getTime(),
+        q.priority,
+        q.source,
+      );
+      await d.query(
+        "update discovery_queries set next_run=now()+make_interval(mins=>interval_min) where id=$1",
+        [q.id],
+      );
+      await d.query(
+        "update source_configs set last_poll=now() where source=$1",
+        [q.source],
+      );
+    }
+  });
+}
+export async function execute(get = safeGet) {
+  const job = await one(
+    pool,
+    `update worker_jobs set attempts=attempts+1,lease=now()+interval '4 minutes',state='running' where id=(
+ select id from worker_jobs w where state='ready' and run_at<=now() and not (select value::boolean from settings where key='paused') and not exists(select 1 from worker_jobs j where j.state='running' and j.source=w.source)
+ order by priority desc,run_at,id limit 1 for update skip locked) returning *`,
+  );
+  if (!job) return false;
+  const start = performance.now();
+  try {
+    await tx(async (d) => {
+      await d.query("select 1 from worker_jobs where id=$1 for update", [
+        job.id,
+      ]);
+      if (job.queue === "discovery") {
+        const q = await one(
+          d,
+          "select q.* from discovery_queries q join sources s on q.source=s.id join source_credentials_metadata c on c.source=s.id where q.id=$1 and q.enabled and s.enabled and c.authorized for share",
+          [job.payload.query],
+        );
+        check(q && process.env.DISCOVERY_ENABLED === "true", "Disabled");
+        const a = adapter(job.source, get);
+        a.initialize();
+        try {
+          const { items, checkpoint } = await a.discover(q);
+          await enrich(d, job.source, items);
+          const batch = await one(
+            d,
+            "insert into staging(query_id,items,checkpoint,started) values($1,$2,$3,transaction_timestamp()) returning id",
+            [q.id, JSON.stringify(items), checkpoint],
+          );
+          await enqueue(
+            d,
+            "normalization",
+            { query: q.id, batch: batch.id },
+            "norm:" + batch.id,
+            job.priority + 1,
+            job.source,
+          );
+        } finally {
+          a.shutdown();
+        }
+      } else if (
+        ["normalization", "classification", "dedup"].includes(job.queue)
+      ) {
+        const b = await one(
+          d,
+          "select b.* from staging b join discovery_queries q on q.id=b.query_id join sources s on s.id=q.source join source_credentials_metadata c on c.source=s.id where b.id=$1 and q.enabled and s.enabled and c.authorized for update of b",
+          [job.payload.batch],
+        );
+        check(b && process.env.DISCOVERY_ENABLED === "true", "Disabled");
+        const items = itemSchema.array().parse(b.items);
+        if (job.queue === "normalization") {
+          const clean = items.filter((x) => norm(x.text).length >= 2);
+          await d.query("update staging set items=$2 where id=$1", [
+            b.id,
+            JSON.stringify(clean),
+          ]);
+          await enqueue(
+            d,
+            "classification",
+            job.payload,
+            "classify:" + b.id,
+            job.priority + 1,
+            job.source,
+          );
+        } else if (job.queue === "classification") {
+          const cfg = await settings(d);
+          const labels = items.map((x) =>
+            classify(x, false, cfg.min_score, cfg.weights),
+          );
+          await d.query("update staging set labels=$2 where id=$1", [
+            b.id,
+            JSON.stringify(labels),
+          ]);
+          await enqueue(
+            d,
+            "dedup",
+            job.payload,
+            "dedup:" + b.id,
+            job.priority + 1,
+            job.source,
+          );
+        } else {
+          await ingest(
+            d,
+            job.source,
+            items,
+            b.query_id,
+            performance.now() - (Date.now() - b.started.getTime()),
+            b.labels,
+          );
+          await d.query(
+            "update discovery_queries set checkpoint=$2 where id=$1",
+            [b.query_id, b.checkpoint],
+          );
+          await d.query(
+            "update source_configs set failures=0,retry_after=null where source=$1",
+            [job.source],
+          );
+          await d.query("delete from staging where id=$1", [b.id]);
+        }
+      } else if (job.queue === "maintenance") {
+        const cfg = await settings(d);
+        await d.query(
+          "delete from staging where created<now()-interval '24 hours' and not exists(select 1 from worker_jobs w where (w.payload->>'batch')::int=staging.id and w.state in ('ready','running'))",
+        );
+        await d.query("delete from sessions where expires<now()");
+        await d.query(
+          "delete from worker_jobs where state='done' and created<now()-interval '14 days'",
+        );
+        const removed = await d.query(
+          "delete from duplicate_clusters where id in(select cluster from opportunities where stage in ('Archived','Suppressed','Not interested') and created<now()-make_interval(days=>$1))",
+          [cfg.retention_days],
+        );
+        if (removed.rowCount)
+          await audit(d, "Retention sweep", removed.rowCount, "worker");
+      } else if (job.queue === "training") await train(d, job.payload.run);
+      else if (job.queue === "writing") {
+        await d.query("select pg_advisory_xact_lock(6124)");
+        const draft = await generate(d, job.payload);
+        await d.query("select pg_notify('leads',$1)", [String(job.payload.lead)]);
+        if (
+          (await one(d, "select 1 from channels where id=$1 and channel='Email'", [
+            job.payload.channelId,
+          ])) &&
+          !(await one(d, "select 1 from leads where id=$1 and synthetic", [job.payload.lead]))
+        ) {
+          await d.query(
+            "update communication_drafts set gmail_state=$2 where id=$1",
+            [draft.id, gmailReady() ? "Queued" : "Not connected"],
+          );
+          if (gmailReady())
+            await enqueue(d, "gmail", { draft: draft.id }, "gmail:" + draft.id, 3);
+        }
+      } else if (job.queue === "gmail") {
+        const m = await one(
+          d,
+          "select c.subject,c.body,h.contact_ref from communication_drafts c join channels h on h.id=c.channel_id join opportunities o on o.id=c.opportunity where c.id=$1 and h.allowed and o.removed_at is null and c.gmail_state in ('Queued','Failed') for update of c",
+          [job.payload.draft],
+        );
+        if (m) {
+          try {
+            await saveDraft(m.contact_ref, m.subject, m.body);
+            await d.query(
+              "update communication_drafts set gmail_state='In Gmail',gmail_error=null where id=$1",
+              [job.payload.draft],
+            );
+          } catch (e) {
+            await d.query(
+              "update communication_drafts set gmail_state='Failed',gmail_error=$2 where id=$1",
+              [job.payload.draft, String((e as Error).message).slice(0, 200)],
+            );
+          }
+        }
+      } else throw Error("Invalid job");
+      await d.query(
+        "update worker_jobs set state='done',error=null,completed=now() where id=$1",
+        [job.id],
+      );
+    });
+  } catch (e) {
+    const msg = (e as Error).message;
+    const reason = /^HTTP \d{3}$/.test(msg)
+      ? msg
+      : msg === "Disabled"
+        ? "Disabled"
+        : job.queue === "discovery"
+          ? "Source request or format failed"
+          : "Job failed";
+    const dead =
+      job.attempts >= 3 ||
+      ["Disabled", "HTTP 401", "HTTP 403", "HTTP 429"].includes(reason);
+    await tx(async (d) => {
+      await d.query(
+        "update worker_jobs set state=$2,run_at=now()+make_interval(mins=>$3),error=$4 where id=$1",
+        [job.id, dead ? "dead" : "ready", 15 * job.attempts, reason],
+      );
+      if (job.source) {
+        await d.query(
+          "insert into discovery_runs(source,query_id,failure,latency) values($1,(select id from discovery_queries where id=$2),$3,$4)",
+          [
+            job.source,
+            job.payload.query,
+            reason,
+            Math.round(performance.now() - start),
+          ],
+        );
+        await d.query(
+          "update source_configs set failures=failures+1,retry_after=now()+make_interval(mins=>case when failures>=2 or $2 then 1440 else 30 end) where source=$1",
+          [job.source, dead],
+        );
+      }
+      if (job.queue === "training")
+        await d.query("update training_runs set status=$2,log=$3 where id=$1", [
+          job.payload.run,
+          dead ? "Failed" : "Retrying",
+          reason,
+        ]);
+      await audit(d, reason, job.id, "worker");
+    });
+    console.warn(JSON.stringify({ job: job.id, reason }));
+  }
+  return true;
+}
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  await migrate();
+  console.log(JSON.stringify({ status: "worker started" }));
+  while (true) {
+    try {
+      await schedule();
+      for (let i = 0; i < 5 && (await execute()); i++) {}
+    } catch {
+      console.error(JSON.stringify({ error: "Worker cycle failed" }));
+    }
+    await delay(5000);
+  }
+}
