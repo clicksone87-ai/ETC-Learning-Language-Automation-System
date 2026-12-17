@@ -1,0 +1,82 @@
+name: etc-intelligence
+x-app: &app
+  build: .
+  image: etc-intelligence:local
+  env_file: .env.local
+  environment:
+    DATABASE_URL: postgresql://etc:${POSTGRES_PASSWORD:?Run setup}@postgres:5432/etc
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 384m
+  depends_on:
+    postgres:
+      condition: service_healthy
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    environment:
+      POSTGRES_USER: etc
+      POSTGRES_DB: etc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run setup}
+    volumes: [data:/var/lib/postgresql/data]
+    restart: unless-stopped
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U etc -d etc"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  web:
+    <<: *app
+    ports: ["127.0.0.1:${PORT:-4317}:4317"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://localhost:4317/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 6s
+  worker:
+    <<: *app
+    command: ["node","src/worker.ts"]
+    healthcheck:
+      test: ["CMD","node","src/check.ts"]
+      interval: 20s
+      timeout: 6s
+      retries: 6
+  searxng:
+    # Self-hosted metasearch (Group B: searxng/searxng). Internal only, no published port.
+    image: searxng/searxng@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?Run setup}
+      SEARXNG_BASE_URL: http://searxng:8080/
+    volumes: ["./searxng/settings.yml:/etc/searxng/settings.yml:ro"]
+    restart: unless-stopped
+    mem_limit: 384m
+  scrapers:
+    # Owner-provided GitHub scrapers (see scrapers/Dockerfile for pinned commits). Internal only, no published port.
+    build: ./scrapers
+    image: etc-scrapers:local
+    env_file: .env.local
+    volumes: ["./secrets:/secrets:ro"]
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    shm_size: 256m
+    mem_limit: 1g
+  training:
+    profiles: [training]
+    build:
+      context: .
+      dockerfile: ml/Dockerfile
+    user: "65534:65534"
+    read_only: true
+    network_mode: none
+    mem_limit: 256m
+    volumes: ["./models:/data"]
+    command: ["/data/dataset.json","/data/model.json"]
+volumes:
+  data:
