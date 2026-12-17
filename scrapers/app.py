@@ -74,27 +74,40 @@ def duckduckgo(q, lang):
 def fb_context():
     import facebook_gql_scraper as fgs
 
-    return fgs, fgs.FacebookContext(cookies_file=secret("FACEBOOK_COOKIES"))
+    # The library discovers Facebook query ids once (about 3 minutes) and caches them in the state file,
+    # which lives on the scraper-state volume so restarts do not repeat it.
+    return fgs, fgs.FacebookContext(cookies_file=secret("FACEBOOK_COOKIES"), state_file="/state/facebook_state.json", quiet=True)
+
+
+def attr(o, name):
+    # Fields load lazily from Facebook; one missing author or post must not stop the whole run.
+    try:
+        return getattr(o, name, None)
+    except Exception:
+        return None
 
 
 def fb_post(p):
-    author = getattr(p, "owner", None) or getattr(p, "author", None)
+    author = attr(p, "owner") or attr(p, "author")
     return item(
-        getattr(p, "text", None),
-        getattr(p, "url", None),
-        getattr(p, "id", None),
-        getattr(p, "created_time", None) or getattr(p, "creation_time", None),
-        getattr(author, "display_name", None),
-        getattr(author, "url", None),
+        attr(p, "text"),
+        attr(p, "url"),
+        attr(p, "id"),
+        attr(p, "created_time") or attr(p, "creation_time"),
+        attr(author, "display_name") or attr(author, "name"),
+        attr(author, "url"),
     )
 
 
 def take(it, n):
-    out = []
-    for x in it:
-        out.append(x)
-        if len(out) >= n:
+    out, misses, it = [], 0, iter(it)
+    while len(out) < n and misses < 5:
+        try:
+            out.append(next(it))
+        except StopIteration:
             break
+        except Exception:  # a single unreadable result: skip it
+            misses += 1
     return out
 
 
@@ -107,16 +120,26 @@ def fbsearch(q, lang):
 # --- facebook groups: gql scraper first, kevinzg/facebook-scraper as fallback ---------------
 def fbgroups(q, lang):
     out = []
-    for gid in [g.strip() for g in (env("FACEBOOK_GROUPS") or "").split(",") if g.strip()]:
+    groups = [g.strip() for g in (env("FACEBOOK_GROUPS") or "").split(",") if g.strip()]
+    # 10 groups per run, the next 10 each hour: every group is read regularly without loading all at once.
+    start = (int(time.time() // 3600) * 10) % max(len(groups), 1)
+    fgs, ctx = fb_context()
+    errors = []
+    for gid in (groups + groups)[start:start + min(10, len(groups))]:
         try:
-            fgs, ctx = fb_context()
             group = fgs.Group.from_group_id(ctx, group_id=gid) if gid.isdigit() else fgs.Group.from_groupname(ctx, groupname=gid)
-            out += [fb_post(p) for p in take(group.get_posts(), 20)]
-        except Exception:
-            from facebook_scraper import get_posts
+            out += [fb_post(p) for p in take(group.get_posts(), 10)]
+        except Exception as e:
+            try:  # kevinzg/facebook-scraper as fallback for this group
+                from facebook_scraper import get_posts
 
-            for p in get_posts(group=gid, pages=2, cookies=secret("FACEBOOK_COOKIES")):
-                out.append(item(p.get("text"), p.get("post_url"), p.get("post_id"), p.get("time"), p.get("username"), p.get("user_url")))
+                for p in get_posts(group=gid, pages=2, cookies=secret("FACEBOOK_COOKIES")):
+                    out.append(item(p.get("text"), p.get("post_url"), p.get("post_id"), p.get("time"), p.get("username"), p.get("user_url")))
+            except Exception:
+                errors.append(f"{gid}: {type(e).__name__}: {e}")
+    # One bad group must not hide the others; fail only when every group failed.
+    if errors and not out:
+        raise RuntimeError("; ".join(errors)[:280])
     return out
 
 
