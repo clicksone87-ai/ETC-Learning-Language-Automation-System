@@ -1,0 +1,743 @@
+import https from "node:https";
+import { lookup } from "node:dns/promises";
+import { gunzipSync } from "node:zlib";
+import ipaddr from "ipaddr.js";
+import { XMLParser } from "fast-xml-parser";
+import { parse } from "csv-parse/sync";
+import { itemSchema, type Item } from "./intent.ts";
+import { check } from "./db.ts";
+
+const env = process.env;
+const feeds = ["rss", "forum", "tutor", "community"];
+const required: Record<string, string[]> = {
+  facebook: ["FACEBOOK_PAGE_TOKEN", "FACEBOOK_PAGE_ID", "META_GRAPH_VERSION"],
+  instagram: ["INSTAGRAM_TOKEN", "INSTAGRAM_MEDIA_ID", "META_GRAPH_VERSION"],
+  search: ["SEARX_URL"],
+  // Served by the scrapers container (the owner's GitHub repositories plus ddgs).
+  duckduckgo: ["SCRAPERS_URL"],
+  fbsearch: ["SCRAPERS_URL", "FACEBOOK_COOKIES"],
+  fbgroups: ["SCRAPERS_URL", "FACEBOOK_GROUPS"],
+  x: ["SCRAPERS_URL", "X_USERNAME", "X_EMAIL", "X_PASSWORD"],
+  xcommunity: ["SCRAPERS_URL", "X_COMMUNITIES"],
+  ighashtags: ["SCRAPERS_URL"],
+  tavily: ["TAVILY_API_KEY"],
+  // Search APIs on free allowances; source_configs.monthly_cap keeps each under its quota.
+  exa: ["EXA_API_KEY"],
+  serpapi: ["SERPAPI_API_KEY"],
+  searchapi: ["SEARCHAPI_API_KEY"],
+  you: ["YOU_API_KEY"],
+  jina: ["JINA_API_KEY"],
+  firecrawl: ["FIRECRAWL_API_KEY"],
+  crawl4ai: ["CRAWL4AI_API_KEY"],
+  contextdev: ["CONTEXT_DEV_API_KEY"],
+  // Apify Store actors, paid from the $5 monthly free credit (see apifyBudget).
+  apifyfb: ["APIFY_TOKEN"],
+  apifyli: ["APIFY_TOKEN"],
+  apifyx: ["APIFY_TOKEN"],
+  threads: ["THREADS_TOKEN"],
+  telegram: ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"],
+  inbound: ["INBOUND_TOKEN"],
+};
+// Sources with more than one way in: ready when any one set of keys is present.
+const anyOf: Record<string, string[][]> = {
+  google: [["SERPER_API_KEY"], ["SCRAPINGBEE_API_KEY"], ["SEARX_URL"]],
+  reddit: [["SCRAPERS_URL", "REDDIT_SESSION"], ["REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET"]],
+};
+const scraped = ["duckduckgo", "fbsearch", "fbgroups", "x", "xcommunity", "ighashtags"];
+export function missing(id: string): string[] {
+  if (anyOf[id])
+    return anyOf[id].some((g) => g.every((k) => env[k]))
+      ? []
+      : anyOf[id][0].filter((k) => !env[k]);
+  const keys = feeds.includes(id)
+    ? [id.toUpperCase() + "_URL"]
+    : (required[id] ?? []);
+  return keys.filter((k) => !env[k]);
+}
+export function health(s: any) {
+  if (!s.authorized) return "Permission missing";
+  if (missing(s.id).length) return "Credentials missing";
+  if (!s.enabled) return "Disabled";
+  if (s.kind !== "import" && env.DISCOVERY_ENABLED !== "true") return "Blocked";
+  if (s.failed && (!s.success || s.failed > s.success)) return "Degraded";
+  return s.success ? "Healthy" : "Ready";
+}
+export function parseCSV(raw: string) {
+  const values = parse(raw, {
+    columns: true,
+    bom: true,
+    skip_empty_lines: true,
+    trim: true,
+    max_record_size: 9000,
+  }) as any[];
+  check(
+    values.length > 0 && values.length <= 200,
+    "Import between 1 and 200 rows",
+  );
+  return values.map((v) =>
+    itemSchema.parse({
+      ...v,
+      synthetic: ["true", "1", "yes"].includes(v.synthetic?.toLowerCase()),
+    }),
+  );
+}
+export function publicAddress(address: string) {
+  return ipaddr.process(address).range() === "unicast";
+}
+export async function safeGet(
+  u: URL,
+  headers: Record<string, string> = {},
+  timeout = 30000, // search APIs often take 10-20 s
+) {
+  check(
+    u.protocol === "https:" &&
+      !u.username &&
+      !u.password &&
+      !u.port &&
+      u.hostname.includes("."),
+    "Invalid endpoint",
+  );
+  const all = await Promise.race([
+    lookup(u.hostname, { all: true, family: 4 }),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(Error("DNS timeout")), 8000).unref(),
+    ),
+  ]);
+  check(
+    all.length && all.every((x) => publicAddress(x.address)),
+    "Private endpoint blocked",
+  );
+  const address = all[0].address;
+  return new Promise<string>((resolve, reject) => {
+    const req = https.get(
+      u,
+      {
+        headers,
+        agent: false,
+        family: 4,
+        lookup: (_h, _o, cb) => cb(null, address, 4),
+        signal: AbortSignal.timeout(timeout),
+      },
+      (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          return reject(new Error("HTTP " + res.statusCode));
+        }
+        let size = 0;
+        const data: Buffer[] = [];
+        res.on("data", (c) => {
+          size += c.length;
+          if (size > 1500000) req.destroy(Error("Size limit"));
+          else data.push(c);
+        });
+        res.on("error", reject);
+        res.on("end", () => {
+          // Stack Exchange always gzips, whatever the request asks for.
+          const body = Buffer.concat(data);
+          resolve(
+            (res.headers["content-encoding"] === "gzip" ? gunzipSync(body, { maxOutputLength: 6000000 }) : body).toString("utf8"),
+          );
+        });
+      },
+    );
+    req.on("error", reject);
+  });
+}
+// Login/token calls go only to fixed platform hosts, never to user-supplied URLs.
+async function post(url: string, init: { headers: Record<string, string>; body: string }, timeout = 10000) {
+  const r = await fetch(url, {
+    method: "POST",
+    ...init,
+    signal: AbortSignal.timeout(timeout),
+  });
+  if (!r.ok) throw Error("HTTP " + r.status);
+  return (await r.json()) as any;
+}
+const actors: Record<string, string> = {
+  apifyfb: "scraper_one~facebook-posts-search",
+  apifyli: "harvestapi~linkedin-post-search",
+  apifyx: "kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest",
+};
+// Stops every Apify run once this month's platform usage reaches the budget (free credit is $5).
+export async function apifyBudget(get = fetch) {
+  const r = await get("https://api.apify.com/v2/users/me/limits", {
+    headers: { Authorization: "Bearer " + env.APIFY_TOKEN },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!r.ok) throw Error("HTTP " + r.status);
+  const used = Number((await r.json()).data?.current?.monthlyUsageUsd);
+  check(Number.isFinite(used) && used < Number(env.APIFY_BUDGET_USD || 4.5), "Apify monthly budget reached");
+}
+// One search engine per hour in turn, all sharing SerpApi's 250 free searches a month.
+const serpEngines = ["google", "bing", "duckduckgo", "yahoo"];
+const weekAgo = () => new Date(Date.now() - 7 * 86400000);
+const list = (v: any): any[] => (Array.isArray(v) ? v : v ? [v] : []);
+function clean(v: any) {
+  return String(v?.["#text"] ?? v ?? "")
+    .replace(/<[^>]{1,500}>/g, " ")
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+export function feedItems(xml: string) {
+  check(!/<!DOCTYPE|<!ENTITY/i.test(xml), "Unsafe XML");
+  const root = new XMLParser({
+    ignoreAttributes: false,
+    processEntities: false,
+    parseTagValue: false,
+    maxNestedTags: 40,
+  }).parse(xml);
+  check(root.feed || root.rss?.channel, "Unrecognized feed");
+  return list(root.feed?.entry ?? root.rss?.channel?.item)
+    .slice(0, 50)
+    .map((v) => ({
+      text:
+        clean(v.title) + " " + clean(v.description ?? v.content ?? v.summary),
+      url: clean(list(v.link)[0]?.["@_href"] ?? list(v.link)[0]),
+      externalId: clean(v.id ?? v.guid),
+      published: v.published ?? v.pubDate ?? v.updated,
+    }));
+}
+export type Query = {
+  phrase: string;
+  lang: string;
+  market?: string;
+  checkpoint?: string;
+};
+type Result = { items: Item[]; checkpoint?: string };
+export interface SourceAdapter {
+  initialize(): void;
+  validateConfiguration(): boolean;
+  healthCheck(): string;
+  discover(q: Query): Promise<Result>;
+  fetch(url: URL, h: Record<string, string>): Promise<string>;
+  normalize(data: any): Item[];
+  checkpoint(): string | undefined;
+  getMetrics(): { items: number; ms: number };
+  shutdown(): void;
+}
+export function adapter(id: string, get = safeGet): SourceAdapter {
+  let next: string | undefined,
+    stats = { items: 0, ms: 0 };
+  function normalize(data: any): Item[] {
+    let events: any[];
+    if (feeds.includes(id)) events = feedItems(data);
+    // The scrapers container already returns items in this system's shape.
+    else if ((scraped.includes(id) || id === "reddit") && Array.isArray(data?.items)) events = data.items;
+    else
+      switch (id) {
+        case "facebook":
+          events = data.data.flatMap((post: any) =>
+            list(post.comments?.data).map((c) => ({
+              text: c.message,
+              externalId: c.id,
+              url: c.permalink_url || post.permalink_url,
+              published: c.created_time,
+            })),
+          );
+          break;
+        case "instagram":
+          events = data.data.map((c: any) => ({
+            text: c.text,
+            externalId: c.id,
+            published: c.timestamp,
+          }));
+          break;
+        case "google":
+          if (data.organic || data.organic_results) {
+            // Serper (organic) or ScrapingBee (organic_results).
+            events = (data.organic ?? data.organic_results).map((r: any) => ({
+              text: r.title + " " + (r.snippet ?? r.description ?? ""),
+              url: r.link ?? r.url,
+            }));
+            break;
+          }
+        // falls through to the SearXNG shape
+        case "search":
+          events = data.results.map((r: any) => ({
+            text: r.title + " " + (r.content ?? ""),
+            url: r.url,
+            published: r.publishedDate || undefined,
+          }));
+          break;
+        case "bluesky":
+          events = data.posts.map((p: any) => ({
+            text: p.record.text,
+            url:
+              "https://bsky.app/profile/" +
+              encodeURIComponent(p.author.did) +
+              "/post/" +
+              encodeURIComponent(p.uri.split("/").pop()),
+            externalId: p.uri,
+            published: p.record.createdAt,
+            author: p.author.displayName || p.author.handle,
+            authorUrl: p.author.handle
+              ? "https://bsky.app/profile/" + encodeURIComponent(p.author.handle)
+              : undefined,
+          }));
+          break;
+        case "mastodon":
+          events = data.map((s: any) => ({
+            text: clean(s.content),
+            url: s.url,
+            externalId: s.uri,
+            published: s.created_at,
+            author: s.account?.display_name || s.account?.acct,
+            authorUrl: s.account?.url,
+          }));
+          break;
+        case "lemmy":
+          events = data.posts.map(({ post: p, creator: c }: any) => ({
+            text: p.name + " " + (p.body ?? ""),
+            url: p.ap_id,
+            externalId: p.ap_id,
+            published: p.published,
+            author: c?.display_name || c?.name,
+            authorUrl: c?.actor_id,
+          }));
+          break;
+        case "tavily":
+          events = data.results.map((r: any) => ({
+            text: r.title + " " + (r.content ?? ""),
+            url: r.url,
+            published: r.published_date || undefined,
+          }));
+          break;
+        case "threads":
+          events = data.data.map((p: any) => ({
+            text: p.text,
+            url: p.permalink,
+            externalId: p.id,
+            published: p.timestamp,
+          }));
+          break;
+        case "exa":
+          events = data.results.map((r: any) => ({
+            text: r.title + " " + (r.text ?? list(r.highlights).join(" ")),
+            url: r.url,
+            published: r.publishedDate,
+            author: r.author,
+          }));
+          break;
+        case "serpapi":
+        case "searchapi":
+          events = list(data.organic_results).map((r: any) => ({
+            text: r.title + " " + (r.snippet ?? ""),
+            url: r.link,
+          }));
+          break;
+        case "you":
+          events = list(data.results?.web).map((r: any) => ({
+            text: [r.title, r.description, ...list(r.snippets)].join(" "),
+            url: r.url,
+            published: r.page_age,
+          }));
+          break;
+        case "jina":
+          events = list(data.data).map((r: any) => ({
+            text: r.title + " " + (r.description ?? "") + " " + (r.content ?? ""),
+            url: r.url,
+            published: r.date,
+          }));
+          break;
+        case "firecrawl":
+          events = list(data.data?.web ?? data.data).map((r: any) => ({
+            text: r.title + " " + (r.description ?? r.markdown ?? ""),
+            url: r.url,
+          }));
+          break;
+        case "crawl4ai":
+          events = list(data.rows).map((r: any) => ({
+            text: r.title + " " + (r.snippet ?? ""),
+            url: r.url,
+          }));
+          break;
+        case "contextdev":
+          events = list(data.results).map((r: any) => ({
+            text: r.title + " " + (r.description ?? "") + " " + list(r.highlights).join(" "),
+            url: r.url,
+            published: r.published_at,
+          }));
+          break;
+        case "hackernews":
+          // A comment's own words only: the thread title was written by someone else.
+          events = data.hits.map((h: any) => ({
+            text: h.comment_text ? clean(h.comment_text) : clean(h.title) + " " + clean(h.story_text),
+            url: "https://news.ycombinator.com/item?id=" + h.objectID,
+            externalId: h.objectID,
+            published: h.created_at,
+            author: h.author,
+            authorUrl: h.author ? "https://news.ycombinator.com/user?id=" + encodeURIComponent(h.author) : undefined,
+          }));
+          break;
+        case "stackexchange":
+          events = data.items.map((q: any) => ({
+            text: clean(q.title) + " " + clean(q.body),
+            url: q.link,
+            externalId: String(q.question_id),
+            published: new Date(q.creation_date * 1000).toISOString(),
+            author: clean(q.owner?.display_name),
+            authorUrl: q.owner?.link,
+          }));
+          break;
+        case "apifyfb":
+          events = list(data).map((p: any) => ({
+            text: p.postText,
+            url: p.url,
+            externalId: p.postId,
+            published: p.timestamp ? new Date(p.timestamp).toISOString() : undefined,
+            author: p.author?.name,
+            authorUrl: p.author?.profileUrl,
+          }));
+          break;
+        case "apifyli":
+          events = list(data).map((p: any) => ({
+            text: p.content,
+            url: p.linkedinUrl,
+            externalId: p.id,
+            published: p.postedAt?.date,
+            author: p.author?.name,
+            authorUrl: p.author?.linkedinUrl,
+          }));
+          break;
+        case "apifyx":
+          events = list(data).map((t: any) => ({
+            text: t.text,
+            url: t.url,
+            externalId: t.id,
+            published: t.createdAt && !isNaN(Date.parse(t.createdAt)) ? new Date(t.createdAt).toISOString() : undefined,
+            author: t.author?.name || t.author?.userName,
+            authorUrl: t.author?.userName ? "https://x.com/" + encodeURIComponent(t.author.userName) : undefined,
+          }));
+          break;
+        case "reddit":
+          events = data.data.children.map(({ data: p }: any) => ({
+            text: p.title + " " + (p.selftext || ""),
+            externalId: p.name,
+            url: "https://www.reddit.com" + p.permalink,
+            published: new Date(p.created_utc * 1000).toISOString(),
+            author: p.author,
+            authorUrl:
+              p.author && p.author !== "[deleted]"
+                ? "https://www.reddit.com/user/" + encodeURIComponent(p.author)
+                : undefined,
+          }));
+          break;
+        case "telegram":
+          events = data.result
+            .filter(
+              (p: any) => String(p.message?.chat?.id) === env.TELEGRAM_CHAT_ID,
+            )
+            .map((p: any) => ({
+              text: p.message.text,
+              externalId: String(p.update_id),
+              published: new Date(p.message.date * 1000).toISOString(),
+            }));
+          break;
+        default:
+          events = list(data);
+      }
+    const items = events
+      .slice(0, 50)
+      // APIs send null or "" for missing fields; the schema wants them absent.
+      .map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v != null && v !== "")))
+      .map((x: any) => itemSchema.safeParse({ ...x, text: x.text?.slice(0, 6000), published: x.published && String(x.published).slice(0, 50) }))
+      .flatMap((x) => (x.success ? [x.data] : []));
+    if (events.length && !items.length) throw Error("Invalid source format");
+    return items;
+  }
+  return {
+    initialize() {
+      stats = { items: 0, ms: 0 };
+    },
+    validateConfiguration: () => !missing(id).length,
+    healthCheck: () => (missing(id).length ? "Credentials missing" : "Ready"),
+    fetch: get,
+    normalize,
+    checkpoint: () => next,
+    getMetrics: () => stats,
+    shutdown() {
+      next = undefined;
+    },
+    async discover(q) {
+      const t = performance.now();
+      check(this.validateConfiguration(), "Source configuration missing");
+      let base = "",
+        body: any,
+        params: Record<string, string> = {},
+        headers: Record<string, string> = {
+          "User-Agent": "ETC-intelligence/1.0",
+        };
+      const token = (s: string) => {
+        headers.Authorization = "Bearer " + s;
+      };
+      const sidecar =
+        scraped.includes(id) || (id === "reddit" && !!env.REDDIT_SESSION && !!env.SCRAPERS_URL);
+      if (sidecar) {
+        base = env.SCRAPERS_URL + "/search";
+        params = { source: id, q: q.phrase, lang: q.lang };
+      } else if (id === "google" && (env.SERPER_API_KEY || env.SCRAPINGBEE_API_KEY)) {
+        if (env.SERPER_API_KEY) {
+          base = "https://google.serper.dev/search";
+          headers["X-API-KEY"] = env.SERPER_API_KEY;
+          body = { q: q.phrase, tbs: "qdr:w", num: 20 };
+        } else {
+          base = "https://app.scrapingbee.com/api/v1/store/google";
+          params = { api_key: env.SCRAPINGBEE_API_KEY!, search: q.phrase, nb_results: "20" };
+        }
+      } else if (feeds.includes(id)) {
+        base = env[id.toUpperCase() + "_URL"]!;
+        check(
+          env.ALLOWED_FEED_HOSTS?.split(",").includes(new URL(base).hostname),
+          "Host not approved",
+        );
+      } else
+        switch (id) {
+          case "facebook":
+            check(
+              /^v\d+\.\d+$/.test(env.META_GRAPH_VERSION!) &&
+                /^\d+$/.test(env.FACEBOOK_PAGE_ID!),
+            );
+            base =
+              "https://graph.facebook.com/" +
+              env.META_GRAPH_VERSION +
+              "/" +
+              env.FACEBOOK_PAGE_ID +
+              "/posts";
+            params = {
+              fields:
+                "permalink_url,comments.limit(25){id,message,created_time,permalink_url}",
+              limit: "10",
+            };
+            token(env.FACEBOOK_PAGE_TOKEN!);
+            break;
+          case "mastodon":
+            // Public hashtag timeline: no account needed. Phrases for this source are hashtags.
+            base =
+              "https://mastodon.social/api/v1/timelines/tag/" +
+              encodeURIComponent(q.phrase);
+            params = { limit: "40" };
+            break;
+          case "lemmy":
+            base = "https://lemmy.world/api/v3/search";
+            params = { q: q.phrase, type_: "Posts", sort: "New", limit: "25" };
+            break;
+          case "bluesky":
+            params = { q: q.phrase, lang: q.lang, sort: "latest", limit: "25" };
+            // Without an app password, search runs on the public AppView (no login, no paging).
+            if (!env.BLUESKY_APP_PASSWORD || !env.BLUESKY_HANDLE) {
+              base = "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts";
+              break;
+            }
+            base = "https://bsky.social/xrpc/app.bsky.feed.searchPosts";
+            token(
+              (
+                await post("https://bsky.social/xrpc/com.atproto.server.createSession", {
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    identifier: env.BLUESKY_HANDLE,
+                    password: env.BLUESKY_APP_PASSWORD,
+                  }),
+                })
+              ).accessJwt,
+            );
+            break;
+          case "instagram":
+            check(
+              /^v\d+\.\d+$/.test(env.META_GRAPH_VERSION!) &&
+                /^\d+$/.test(env.INSTAGRAM_MEDIA_ID!),
+            );
+            base =
+              "https://graph.instagram.com/" +
+              env.META_GRAPH_VERSION +
+              "/" +
+              env.INSTAGRAM_MEDIA_ID +
+              "/comments";
+            params = { fields: "id,text,timestamp", limit: "25" };
+            token(env.INSTAGRAM_TOKEN!);
+            break;
+          case "google":
+          case "search":
+            base = env.SEARX_URL!;
+            params = { q: q.phrase, language: q.lang, format: "json" };
+            if (id === "google") params.engines = "google";
+            break;
+          case "reddit":
+            base = "https://oauth.reddit.com/search";
+            params = { q: q.phrase, sort: "new", limit: "25", t: "week" };
+            headers["User-Agent"] =
+              env.REDDIT_USER_AGENT || "etc-lead-intelligence/1.0";
+            token(
+              (
+                await post("https://www.reddit.com/api/v1/access_token", {
+                  headers: {
+                    "User-Agent": headers["User-Agent"],
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    Authorization:
+                      "Basic " +
+                      Buffer.from(
+                        env.REDDIT_CLIENT_ID + ":" + env.REDDIT_CLIENT_SECRET,
+                      ).toString("base64"),
+                  },
+                  body: "grant_type=client_credentials",
+                })
+              ).access_token,
+            );
+            break;
+          case "threads":
+            base = "https://graph.threads.net/v1.0/keyword_search";
+            params = {
+              q: q.phrase,
+              search_type: "RECENT",
+              fields: "id,text,permalink,timestamp",
+            };
+            token(env.THREADS_TOKEN!);
+            break;
+          case "tavily":
+            base = "https://api.tavily.com/search";
+            token(env.TAVILY_API_KEY!);
+            body = { query: q.phrase, max_results: 10, time_range: "week" };
+            break;
+          case "exa":
+            base = "https://api.exa.ai/search";
+            headers["x-api-key"] = env.EXA_API_KEY!;
+            body = {
+              query: q.phrase,
+              type: "auto",
+              numResults: 10,
+              startPublishedDate: weekAgo().toISOString(),
+              contents: { text: { maxCharacters: 1500 } },
+            };
+            break;
+          case "serpapi": {
+            const engine = serpEngines[Math.floor(Date.now() / 3600000) % serpEngines.length];
+            base = "https://serpapi.com/search.json";
+            params = { engine, api_key: env.SERPAPI_API_KEY!, [engine === "yahoo" ? "p" : "q"]: q.phrase };
+            if (engine === "google") params.tbs = "qdr:w";
+            if (engine === "duckduckgo") params.df = "w";
+            break;
+          }
+          case "searchapi":
+            base = "https://www.searchapi.io/api/v1/search";
+            params = { engine: "google", q: q.phrase, time_period: "last_week", api_key: env.SEARCHAPI_API_KEY! };
+            break;
+          case "you":
+            base = "https://ydc-index.io/v1/search";
+            headers["X-API-Key"] = env.YOU_API_KEY!;
+            params = { query: q.phrase, count: "20", freshness: "week" };
+            break;
+          case "jina":
+            base = "https://s.jina.ai/";
+            token(env.JINA_API_KEY!);
+            headers.Accept = "application/json";
+            headers["X-Respond-With"] = "no-content";
+            params = { q: q.phrase };
+            break;
+          case "firecrawl":
+            base = "https://api.firecrawl.dev/v2/search";
+            token(env.FIRECRAWL_API_KEY!);
+            body = { query: q.phrase, limit: 10, tbs: "qdr:w" };
+            break;
+          case "crawl4ai":
+            base = "https://api.crawl4ai.com/tools/search";
+            token(env.CRAWL4AI_API_KEY!);
+            body = { q: q.phrase };
+            break;
+          case "contextdev":
+            base = "https://api.context.dev/v1/search";
+            token(env.CONTEXT_DEV_API_KEY!);
+            body = { query: q.phrase, limit: 20 };
+            break;
+          case "hackernews":
+            base = "https://hn.algolia.com/api/v1/search_by_date";
+            params = {
+              query: q.phrase,
+              tags: "(story,comment)",
+              hitsPerPage: "30",
+              numericFilters: "created_at_i>" + Math.floor(+weekAgo() / 1000),
+            };
+            break;
+          case "stackexchange":
+            // English Language Learners: the people asking are learners themselves.
+            base = "https://api.stackexchange.com/2.3/search/advanced";
+            params = {
+              q: q.phrase,
+              site: "ell",
+              order: "desc",
+              sort: "creation",
+              filter: "withbody",
+              pagesize: "25",
+              fromdate: String(Math.floor(+weekAgo() / 1000)),
+            };
+            break;
+          case "apifyfb":
+          case "apifyli":
+          case "apifyx":
+            await apifyBudget();
+            base = "https://api.apify.com/v2/acts/" + actors[id] + "/run-sync-get-dataset-items";
+            // A run can never spend more than 10 cents, even if the actor misbehaves.
+            base += "?timeout=100&maxTotalChargeUsd=0.10";
+            token(env.APIFY_TOKEN!);
+            body =
+              id === "apifyfb"
+                ? { query: q.phrase, resultsCount: 20, searchType: "latest" }
+                : id === "apifyli"
+                  ? { searchQueries: [q.phrase], maxPosts: 20, postedLimit: "week", sortBy: "date" }
+                  : { searchTerms: [q.phrase + " -filter:retweets"], maxItems: 20, queryType: "Latest", lang: q.lang };
+            break;
+          case "telegram":
+            check(/^[\d]+:[\w-]+$/.test(env.TELEGRAM_BOT_TOKEN!));
+            base =
+              "https://api.telegram.org/bot" +
+              env.TELEGRAM_BOT_TOKEN +
+              "/getUpdates";
+            params = { limit: "25", offset: q.checkpoint || "0" };
+            break;
+          default:
+            throw Error("Import only");
+        }
+      const url = new URL(base);
+      for (const [key, value] of Object.entries(params))
+        url.searchParams.set(key, value);
+      // The bundled SearXNG container is a fixed internal address, so it skips the public-endpoint guard.
+      const raw =
+        body !== undefined
+          ? // JSON POST APIs live on fixed vendor hosts set above, never user-supplied URLs.
+            JSON.stringify(
+              await post(
+                base,
+                { headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) },
+                actors[id] ? 115000 : 30000,
+              ),
+            )
+          : sidecar || (["search", "google"].includes(id) && url.hostname === "searxng")
+              ? // Fixed internal containers skip the public-endpoint guard; browser scrapers can be slow.
+                await (async () => {
+                  const r = await fetch(url, { signal: AbortSignal.timeout(sidecar ? 110000 : 15000) });
+                  if (!r.ok) throw Error("HTTP " + r.status + " " + (await r.text()).slice(0, 200));
+                  return r.text();
+                })()
+              : await this.fetch(url, headers);
+      const data = feeds.includes(id) ? raw : JSON.parse(raw);
+      let items = normalize(data);
+      if (id === "telegram")
+        next = data.result.length
+          ? String(data.result.at(-1).update_id + 1)
+          : q.checkpoint;
+      else {
+        const key = (e: Item) => e.externalId || e.url;
+        next = items.length ? key(items[0]) : q.checkpoint;
+        const index = q.checkpoint
+          ? items.findIndex((e) => key(e) === q.checkpoint)
+          : -1;
+        if (index >= 0) items = items.slice(0, index);
+      }
+      stats = { items: items.length, ms: Math.round(performance.now() - t) };
+      return { items, checkpoint: next };
+    },
+  };
+}
