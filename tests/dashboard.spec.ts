@@ -30,6 +30,22 @@ test("dashboard tabs, SYNTHETIC lead contact flow and accessibility", async ({ p
   }
   await page.setViewportSize({ width: 1440, height: 960 });
   await axe(page);
+  const status = page.getByRole("button", { name: "Source health and AI quotas" });
+  await status.click();
+  const usage = page.getByRole("dialog");
+  await expect(usage.getByRole("heading", { name: "AI quotas", exact: true })).toBeVisible();
+  await expect(usage.getByText("gemini", { exact: true })).toBeVisible();
+  await expect(usage.getByText("Tokens / day")).toHaveCount(4);
+  await expect(usage.getByRole("heading", { name: "Source health", exact: true })).toBeVisible();
+  await usage.getByRole("button", { name: "Refresh" }).click();
+  await expect(usage.getByText("openrouter", { exact: true })).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  expect(await usage.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({path:".work/operations-phone.png"});
+  await axe(page);
+  await page.keyboard.press("Escape");
+  await expect(status).toBeFocused();
+  await page.setViewportSize({width:1440,height:960});
   const nonce = randomUUID().slice(0, 8);
   const published = new Date(Date.now() - 3 * 3600000).toISOString();
   const seed = await page.request.post("/api/action", {
