@@ -60,7 +60,7 @@ services:
     build: ./scrapers
     image: etc-scrapers:local
     env_file: .env.local
-    volumes: ["./secrets:/secrets:ro"]
+    volumes: ["./secrets:/secrets:ro", "scraper-state:/state"]
     restart: unless-stopped
     init: true
     cap_drop: [ALL]
@@ -80,3 +80,5 @@ services:
     command: ["/data/dataset.json","/data/model.json"]
 volumes:
   data:
+  # Facebook query-id cache for the scrapers (avoids a 3-minute rediscovery after each restart).
+  scraper-state:
