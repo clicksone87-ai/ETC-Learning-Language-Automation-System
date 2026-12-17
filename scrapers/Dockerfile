@@ -11,10 +11,18 @@ RUN git clone -q https://github.com/omkarcloud/twitter-scraper tw && git -C tw c
 # x-scraper drives a real Chromium through Playwright.
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 RUN python -m playwright install --with-deps chromium
-# adbar/trafilatura: free local page-text extraction (own layer so the browser layer stays cached).
-RUN pip install --no-cache-dir trafilatura==2.0.0 lxml_html_clean==0.4.1
-COPY app.py .
+# Keep the browser build cached. The legacy Facebook fallback needs pyppeteer's
+# urllib3 1.x, incompatible with the 2.x required by trafilatura's date parser.
+RUN python -m pip uninstall -y facebook-scraper requests-html pyppeteer \
+ && python -m pip install --no-cache-dir trafilatura==2.0.0 lxml_html_clean==0.4.1 \
+ && python -m pip check
+RUN python -m venv /opt/facebook \
+ && /opt/facebook/bin/python -m pip install --no-cache-dir "$(grep '^facebook-scraper==' requirements.txt)" lxml_html_clean==0.4.1 \
+ && /opt/facebook/bin/python -m pip check
+COPY app.py facebook_fallback.py ./
 RUN useradd -m scraper && mkdir -p /opt/x/data /state && chown -R scraper /opt/x /home/scraper /state
 USER scraper
+RUN python -c "import trafilatura, facebook_gql_scraper" \
+ && /opt/facebook/bin/python -I -c "from facebook_scraper import get_posts"
 EXPOSE 8090
 CMD ["python", "-u", "app.py"]

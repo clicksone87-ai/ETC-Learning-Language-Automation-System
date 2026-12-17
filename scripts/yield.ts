@@ -1,0 +1,72 @@
+// Read one 24-hour cohort from the existing local stack. No provider calls,
+// exports, contact details, post bodies or changes to the stored decisions.
+import { execFileSync } from "node:child_process";
+import { classify, type Item } from "../src/intent.ts";
+import { fresh } from "../src/adapters.ts";
+
+const end = process.argv[2] ? Date.parse(process.argv[2]) : Date.now();
+if (!Number.isFinite(end) || end > Date.now()) throw Error("Specify a past UTC cutoff");
+const start = end - 86_400_000;
+const from = new Date(start).toISOString();
+const until = new Date(end).toISOString();
+const window = `created >= '${from}' and created < '${until}' and not synthetic`;
+const sql = `begin read only;
+select json_build_object(
+  'config',(select json_object_agg(key,value) from settings where key in ('min_score','weights')),
+  'runs',(select json_agg(r) from (
+    select source,count(*) runs,count(failure) failures,sum(results) accepted,sum(duplicates) duplicates,
+      sum(qualified) initial_qualified,
+      case when count((to_jsonb(d)->>'fetched'))=count(*) filter(where failure is null) then sum((to_jsonb(d)->>'fetched')::int) end fetched,
+      case when count((to_jsonb(d)->>'dated'))=count(*) filter(where failure is null) then sum((to_jsonb(d)->>'dated')::int) end dated,
+      case when count((to_jsonb(d)->>'fresh'))=count(*) filter(where failure is null) then sum((to_jsonb(d)->>'fresh')::int) end fresh
+    from discovery_runs d where ${window} group by source order by source
+  ) r),
+  'leads',(select json_agg(l) from (
+    select o.source,o.lang,e.body as text,e.published,o.country,o.geo_evidence as "geoEvidence",
+      o.qualified,o.service,o.review_status,o.stage,o.removed_at is not null removed,
+      exists(select 1 from channels h where h.opportunity=o.id and h.allowed) contactable,
+      exists(select 1 from channels h where h.opportunity=o.id and h.allowed
+         and h.evidence <> 'Posted publicly by the person in this request') confirmed_permission
+    from (select * from opportunities where ${window}) o
+    join lateral (select body,published from raw_events where opportunity=o.id order by id limit 1) e on true
+  ) l)
+);
+rollback;`;
+try {
+  const result = execFileSync("docker", [
+    "compose", "--env-file", ".env.local", "exec", "-T", "postgres",
+    "psql", "-XqtA", "-U", "etc", "-d", "etc", "-v", "ON_ERROR_STOP=1",
+  ], { input: sql, encoding: "utf8", maxBuffer: 128 * 1024 * 1024, stdio: "pipe" });
+  const { config, runs, leads } = JSON.parse(result);
+  const rows = leads ?? [];
+  const eligible = rows.filter((x: any) =>
+    !x.removed && !["Suppressed", "Archived", "Not interested"].includes(x.stage) &&
+    x.qualified && fresh(x.source, { ...x, published: x.published ?? undefined }, end));
+  const passes = (x: Item & { source: string }) =>
+    classify({ ...x, published: x.published ?? undefined }, ["inbound","owned"].includes(x.source),
+      config.min_score, config.weights, end).qualified;
+  const replay = eligible.filter(passes);
+  const freshUnique = rows.filter((x: any) => fresh(x.source, { ...x, published: x.published ?? undefined }, end));
+  const totals = (runs ?? []).reduce((t: Record<string, number | null>, r: any) => {
+    for (const key of Object.keys(r)) {
+      if (key === "source") continue;
+      t[key] = t[key] === null || r[key] == null ? null : (t[key] ?? 0) + Number(r[key]);
+    }
+    return t;
+  }, {});
+  console.table((runs ?? []).map((r: any) => ({ ...r,
+    retained: eligible.filter((x: any) => x.source === r.source).length,
+    replay: replay.filter((x: any) => x.source === r.source).length })));
+  console.log(JSON.stringify({ from, until, totals, unique: rows.length,
+    datedUnique: rows.filter((x: any) => x.published).length,
+    storedQualified: rows.filter((x: any) => x.qualified).length, eligible: eligible.length,
+    datedEligible: eligible.filter((x: any) => x.published).length,
+    contactable: eligible.filter((x: any) => x.contactable).length,
+    reviewerConfirmed: eligible.filter((x: any) => x.review_status === "Reviewed").length,
+    freshUnique: freshUnique.length, replayAllFresh: freshUnique.filter(passes).length,
+    replayRetained: replay.length, replayWithPermissionAndMatch: replay.filter((x: any) => x.confirmed_permission && x.service).length,
+  }));
+} catch {
+  console.error("Read-only cohort unavailable. Verify local Compose and the reporting window.");
+  process.exitCode = 1;
+}

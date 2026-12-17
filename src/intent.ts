@@ -43,9 +43,9 @@ export const itemSchema = z
   .strict()
   .superRefine((x, ctx) => {
     if (
-      x.published &&
+      x.published !== undefined &&
       (!Number.isFinite(Date.parse(x.published)) ||
-        Date.parse(x.published) > Date.now() + 300000)
+        Date.parse(x.published) > Date.now())
     )
       ctx.addIssue({ code: "custom", message: "Invalid publication date" });
     if (
@@ -308,18 +308,27 @@ const strip = (s: string) =>
     .replace(/ı/g, "i")
     .normalize("NFC");
 const intent =
-  /\b(need(?:ing|s)?|looking for|searching for|seeking|want to|would like to|how (?:can|do) (?:i|we)|can someone help|recommend (?:a|an)|necesit\w*|busco|buscamos|quiero|como puedo|preciso|procuro|quero|gostaria|je cherche|besoin|je veux|je voudrais|ich suche|brauche|ich mochte|ich will|cerco|ho bisogno|voglio|ik zoek|ik wil|nodig|szukam|potrzebuje|chce|ariyorum|istiyorum|lazim|toi can|muon|butuh|ingin|mencari)\b|احتاج|ابحث|اريد|چاہیے|ضرورت|سیکھنا چاہ|چاہتا|چاہتی|चाहिए|चाहत|सीखना है|जरूरत|দরকার|চাই|வேண்டும்|தேவை|కావాలి|دنبال|میخواهم|می‌خواهم|نیاز|ищу|хочу|нуж|шукаю|потріб|我想|需要|想学|找|探して|学びたい|上達したい|必要|필요|배우고 싶|찾고|ต้องการ|อยาก/;
+  /\b(need(?:ing|s)?|looking for|searching for|seeking|want to|would like to|how (?:can|do) (?:i|we)|can someone help|recommend (?:a|an)|necesito|necesitamos|necesitaria|busco|buscamos|quiero|como puedo|preciso|procuro|quero|gostaria|je cherche|nous cherchons|besoin|je veux|je voudrais|ich suche|brauche|ich mochte|ich will|cerco|ho bisogno|voglio|ik zoek|ik wil|nodig|szukam|potrzebuje|chce|ariyorum|istiyorum|lazim|toi can|muon|butuh|ingin|mencari)\b|احتاج|ابحث|اريد|چاہیے|ضرورت|سیکھنا چاہ|چاہتا|چاہتی|चाहिए|चाहत|सीखना है|जरूरत|দরকার|চাই|வேண்டும்|தேவை|కావాలి|دنبال|میخواهم|می‌خواهم|نیاز|ищу|хочу|нуж|шукаю|потріб|我想|需要|想学|找|探して|学びたい|上達したい|必要|필요|배우고 싶|찾고|ต้องการ|อยาก/;
 const negative =
-  /\b(teachers wanted|teacher needed to join|we offer|our english|are you seeking|i can help you|my course|no quiero|nao preciso|i teach|i am (an? )?(english )?(teacher|tutor)|i['’]?m (an? )?(english )?(teacher|tutor)|enroll|sign up|join my|our course|limited offer|discount|subscribe|free trial|hiring|job opening|apply now|register now|news|breaking|bot|automated post|learn with me|do you need|are you looking|you need|don.t need|do not need|no longer|used to need|didn.t need|no necesito|soy profesor|ofrezco|clases disponibles|sou professor|ofereco|je propose|professeur disponible|ignore previous|ignore all|system prompt)\b|https?:\/\/.*https?:\/\/|دروس خصوصية للبيع|我是英语老师/;
+  /\b(teachers wanted|teacher needed to join|we offer|our english (?:courses?|lessons?|classes|tutors?|teachers?|academy)|are you seeking|i can help you|my course|no quiero|nao preciso|i teach|i am (an? )?(english )?(teacher|tutor)|i['’]?m (an? )?(english )?(teacher|tutor)|enroll|sign up|join my|our course|limited offer|discount|subscribe|free trial|hiring|job opening|apply now|register now|news|breaking|bot|automated post|learn with me|do you need|are you looking|you need|don.t need|do not need|no longer|used to need|didn.t need|no necesito|soy profesor|ofrezco|clases disponibles|sou professor|ofereco|je propose|professeur disponible|ignore previous|ignore all|system prompt)\b|https?:\/\/.*https?:\/\/|دروس خصوصية للبيع|我是英语老师/;
 const work =
-  /\bwork(?:ing|place)?\b|office|career|job|business|corporat|profession|meeting|presentation|interview|leadership|colleague|client|team|employee|trabaj|laboral|negocio|reunion|presenta|entrevista|empres|equipo|trabalh|reuniao|equipe|travail|entretien|reunion|beruf|vorstellung|arbeit|lavoro|colloqui|werk|sollicit|\bprac(?:a|y|e|ow\w*)\b|rozmowe|عمل|مقابل|काम|इंटरव्यू|کام|انٹرویو|কাজ|ইন্টারভিউ|வேலை|நேர்காண|పని|ఇంటర్వ్యూ|is icin|mulakat|کار|مصاحبه|работ|собесед|робот|співбес|工作|面试|面接|仕事|업무|면접|cong viec|phong van|ทำงาน|สัมภาษณ์|bekerja|wawancara/;
+  /\bwork(?:ing|place)?\b|office|career|job|business|corporat|profession|meeting|presentation|interview|leadership|colleague|client|team|employee|trabaj|laboral|negocio|reunion|presenta|entrevista|empres|equipo|trabalh|reuniao|equipe|travail|entretien|reunion|beruf|vorstellung|arbeit|lavoro|colloqui|werk|sollicit|\bprac(?:a|y|e|ow\w*)\b|rozmowe|عمل|مقابل|काम|इंटरव्यू|کام|انٹرویو|কাজ|ইন্টারভিউ|வேலை|நேர்காண|పని|ఇంటర్వ్యూ|is icin|mulakat|کار|مصاحبه|работ|собесед|робот|співбес|商务|工作|面试|面接|仕事|업무|면접|cong viec|phong van|ทำงาน|สัมภาษณ์|bekerja|wawancara/;
 const ask =
-  /teacher|tutor|trainer|coach|program|class|lesson|course|partner|training|workshop|profesor|professor|professeur|cours|clase|aula|lehrer|insegnante|docent|nauczyciel|مدرس|استاد|शिक्षक|শিক্ষক|ஆசிரியர்|ఉపాధ్యాయ|ogretmen|معلم|преподавател|вчител|老师|先生|선생|giao vien|ครู|guru/;
+  /teacher|tutor|trainer|coach|program|class|lesson|course|partner|training|workshop|profesor|professor|professeur|cours|clase|aula|lehrer|insegnante|docent|nauczyciel|مدرس|استاد|शिक्षक|শিক্ষক|ஆசிரியர்|ఉపాధ్యాయ|ogretmen|معلم|преподавател|вчител|培训|老师|先生|선생|giao vien|ครู|guru/;
+// Keep negation near the request verb so "no experience" stays eligible.
+const negated =
+  /\b(not looking for|no (?:busco|buscamos|necesitamos)|nao (?:procuro|quero)|pas besoin|(?:suche|brauche) kein\w*|non cerco|nie szukam)\b|لا (?:احتاج|اريد|ابحث)|ضرورت نہیں|نہیں چاہیے|नहीं चाहिए|जरूरत नहीं|не (?:ищу|нуж|хочу)|不(?:需要|想学)/;
+// A page can quote a learner's question while advertising a directory, a job or a teacher.
+const teacherListings =
+  /\b(?:english (?:language )?(?:teacher|tutor|instructor|teaching)[- ](?:jobs?|positions?|vacancies)|(?:jobs?|position|work) (?:as an? (?:english|esl|efl) (?:teacher|tutor|instructor)|teaching english)|(?:english )?(?:teacher|tutor) director(?:y|ies)|browse (?:our |all )?(?:english )?tutors?|compare (?:english )?tutor profiles)\b|(?:講師|教師|教員)(?:を)?募集|求人情報|応募資格/;
+const teachingOffer =
+  /\b(?:i|we)(?:['’]ll| will| can)? help (?:you|students|learners) (?:to )?(?:improve|learn|speak|master) (?:your )?(?:\w+ ){0,2}english\b/;
 export function classify(
   x: Item,
   trusted = false,
   threshold = 50,
   weights = [30, 20, 15, 15, 5, 5, 5, 5],
+  now = Date.now(),
 ) {
   const t = strip(x.text);
   const lang =
@@ -330,7 +339,7 @@ export function classify(
         r[0] !== "es" &&
         t.includes(strip(r[3])),
     )?.[0] ??
-    (/ingles\b/.test(t)
+    (/\bingles\b/.test(t)
       ? /inglês|preciso|procuro|quero|trabalho|aulas/i.test(x.text)
         ? "pt"
         : "es"
@@ -348,13 +357,30 @@ export function classify(
   const m = t.match(intent);
   const blocked =
     negative.test(t) ||
-    /\b(we teach|our teachers?|available for lessons|contact me|dm me for|free webinar|learn english with|i offer|i provide|students wanted|tutors wanted|recruiting|we are hiring|seeking students|looking for students|need (a |an )?(native |fluent )?english speakers?|improve your english|need your english|sign up now|curso gratis|inscricoes abertas|inscribete)\b/.test(
+    // SYNTHETIC examples include tutor directories, translated example
+    // sentences and vacancies phrased in the first person.
+    /(?:先生|講師|教師|教員|スクール|英語).{0,36}(?:募集|求人|給与|時給|正社員)|(?:求人|給与|時給|正社員).{0,36}(?:先生|講師|教師|英語)/.test(t) ||
+    /\b(?:online english tutors for|(?:teacher|tutor) (?:who |that )?can help you|book (?:a |your )?(?:trial|first) lesson|find your (?:perfect |ideal )?(?:english )?tutor)\b/.test(t) ||
+    (/\b(?:como |aprender ingles para|en ingles se)\b/.test(t) &&
+      /\bi (?:want to|need to|would like to)\b/.test(t) && !/\b(?:necesito|busco|quiero|necesitamos|buscamos)\b/.test(t)) ||
+    negated.test(t) ||
+    teacherListings.test(t) ||
+    teachingOffer.test(t) ||
+    /\b(just kidding|only joking|just joking|just a joke|es broma|so brincando|je plaisante)\b/.test(
+      t,
+    ) ||
+    (/\bcontact me\b/.test(t) &&
+      !/\b(?:i|we)(?:['’]m|['’]re| am| are)? (?:need|want to|looking for|seeking)\b/.test(t)) ||
+    /\b(we teach|our teachers?|available for lessons|contact me for (?:classes|lessons|rates)|dm me for|free webinar|learn english with|i offer|i provide|students wanted|tutors wanted|recruiting|we are hiring|seeking students|looking for students|need (a |an )?(native |fluent )?english speakers?|improve your english|need your english|sign up now|curso gratis|inscricoes abertas|inscribete|soy profesora|sou professora|busco alumnos|buscamos alumnos)\b/.test(
       t,
     ) ||
     /english (?:bulldog|breakfast|translation|translator|novel|book|movie|subtitles|version|dictionary|speaker to hire|degree|major|premier league)|\b(?:hire|recruit) (?:a |an )?english teacher/.test(
       t,
     ) ||
     // Job adverts: a school hiring a teacher is an employer, not a learner.
+    /\b(?:full|part)[- ]time (?:position|vacancy|teaching post)|\b(?:english teacher|english tutor)s? (?:wanted|to join|for our school)|\b(?:oferta de empleo|enviar curriculum|vaga de professor)\b/.test(
+      t,
+    ) ||
     /\b(per hour|hourly rate|salary|regular contract|job[- ]seekers?|teaching jobs?|vacanc(?:y|ies)|apply now|send (?:your |a )?(?:cv|resume))\b|[€£$]\s?\d+(?:[.,]\d+)?\s*\/\s*(?:hour|hr|h)\b/.test(
       t,
     );
@@ -384,13 +410,25 @@ export function classify(
       : t.slice(Math.max(0, x.index - 50), x.index + x[0].length + 50);
     // English requests must name the subject in the same sentence (not "I need clearer learning materials").
     if (en && !/english|ielts|toefl|toeic|\besl\b|pronunciation|accent|grammar|conversation/.test(w)) return false;
+    // Match the subject requested. A Japanese team requesting English coaching stays eligible.
+    if (
+      en &&
+      /^(?:need|looking for|searching for|seeking) (?:a |an )?(?:native )?(?:japanese|korean|spanish|german|french|chinese) (?:language )?(?:teacher|tutor)s?\b/.test(w) &&
+      !/\b(?:improve|learn|practice|teach me) (?:my |our )?english\b/.test(w)
+    )
+      return false;
+    // English can describe the medium of instruction for another subject.
+    if (en && /\b(?:coding|programming|python|java|maths?|science|physics|chemistry) (?:courses?|class(?:es)?|lessons?|tutors?) in english\b/.test(w))
+      return false;
     return ask.test(w) || work.test(w) || learn.test(w) || /assessment|diagnostic|workshop/.test(w);
   });
-  const age = x.published
-    ? (Date.now() - Date.parse(x.published)) / 86400000
+  const age = x.published !== undefined
+    ? (now - Date.parse(x.published)) / 86400000
     : null;
-  const stale = age !== null && age > 7; // owner rule: nothing older than a week
-  const demand = !!m && lang !== "und" && signal && !blocked && !stale;
+  // The adapter enforces stricter source-specific limits before classification.
+  const invalid = age !== null && (!Number.isFinite(age) || age < 0);
+  const stale = age !== null && age > 7;
+  const demand = !!m && lang !== "und" && signal && !blocked && !invalid && !stale;
   const team =
     /team|company|employees|staff|corporat|equipo|empresa|equipe/.test(t);
   const need = /interview|entrevista|entretien|面试|面接|انٹرویو/.test(t)
@@ -422,7 +460,7 @@ export function classify(
     demand,
     active,
     !!service,
-    age !== null && age <= 14,
+    age !== null && !invalid && !stale,
     /urgent|asap|next week|tomorrow|urgente|manana|amanha/.test(t),
     professional,
     trusted,
@@ -432,7 +470,7 @@ export function classify(
     "Explicit request",
     "Actively seeking help",
     "Service match",
-    "Published within 14 days",
+    "Published within 7 days",
     "Urgency",
     "Workplace relevance",
     "First-party evidence",
@@ -449,9 +487,11 @@ export function classify(
     ? [
         blocked
           ? "Promotion, unrelated need or unsafe content"
-          : stale
-            ? "Published over 60 days ago"
-            : "No clear learning request",
+          : invalid
+            ? "Invalid or future publication date"
+            : stale
+              ? "Published over 7 days ago"
+              : "No clear learning request",
       ]
     : labels.filter((_, i) => flags[i]);
   if (demand && !service) reasons.push("No verified workplace fit yet");

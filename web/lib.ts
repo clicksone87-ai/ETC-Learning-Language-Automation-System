@@ -50,11 +50,15 @@ export type Channel = {
   channel: "WhatsApp" | "Email" | "Social";
   platform: string;
   ref: string;
-  link: string;
+  allowed: boolean;
+  needsPermission: boolean;
+  link: string | null;
   draft: null | {
     id: number;
     subject: string;
     body: string;
+    status: "Pending" | "Approved" | "Rejected" | "Logged" | "Revoked";
+    correction: string | null;
     gmail: string | null;
     error: string | null;
   };
@@ -67,6 +71,10 @@ export type Lead = {
   contacted_at: string | null;
   removed_at: string | null;
   synthetic: boolean;
+  current: boolean;
+  published: string | null;
+  reasons: string[];
+  service: string | null;
   source: string;
   source_name: string;
   language: string;
@@ -91,8 +99,10 @@ export async function api(path: string, body?: unknown) {
     method: body ? "POST" : "GET",
     headers: { "Content-Type": "application/json", "X-ETC": "1" },
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15000),
   });
-  const value = await r.json().catch(() => ({}));
+  const value = await r.json().catch(() => null);
+  if (value === null) throw Error("The dashboard could not load. Please retry.");
   if (!r.ok) throw Error(value.error || "Request failed. Please retry.");
   return value;
 }
@@ -103,11 +113,6 @@ export async function list(tab: string, page = 1, q = "") {
     "list?" + new URLSearchParams({ tab, page: String(page), q }),
   );
   return { rows, total: rows[0]?.total ?? 0 };
-}
-export function prefetch() {
-  for (const [id] of tabs)
-    if (id !== "overview" && !cache.has(id))
-      list(id).then((r) => cache.set(id, { ...r, page: 1 }), () => {});
 }
 export function ago(iso: string, now = Date.now()) {
   const s = Math.max(0, (now - Date.parse(iso)) / 1000);

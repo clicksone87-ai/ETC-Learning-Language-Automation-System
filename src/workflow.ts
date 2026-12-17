@@ -1,3 +1,4 @@
+import { safeProfile } from "./contacts.ts";
 import { z } from "zod";
 import { sha, itemSchema } from "./intent.ts";
 import { ingest } from "./ingest.ts";
@@ -6,6 +7,9 @@ import { one, rows, check, audit, enqueue, type DB } from "./db.ts";
 import { cloud, limit, route, templates, type Context } from "./writer.ts";
 import { fit, evaluate, predict } from "./model.ts";
 const env = process.env;
+export async function mailboxConfigured(d: DB) {
+  return !!(await one(d, "select 1 from heartbeats where name='gmail-configured' and seen>now()-interval '1 minute'"));
+}
 export const id = z.number().int().positive();
 const short = z.string().trim().min(1).max(120),
   note = z.string().trim().min(4).max(900);
@@ -64,8 +68,8 @@ export async function generate(d: DB, payload: any) {
   await d.query("select id from opportunities where id=$1 for update", [lead]);
   const l = await one(
     d,
-    // General learners get the closest verified offer (individual Professional English); unsupported languages use English templates.
-    "select l.*,k.id service,t.lang,k.wording,k.cta,h.channel,t.parts,t.version from leads l join valid_services k on k.id=coalesce(l.service,'professional') join channels h on h.opportunity=l.id and h.allowed join lateral (select * from rule_templates where lang in (l.lang,'en') order by lang=l.lang desc,version desc limit 1)t on true where l.id=$1 and h.id=$2 and l.contactable and l.intent='Demand' and l.removed_at is null",
+    // Unsupported writing languages use English. The service must be verified.
+    "select l.*,k.id service,t.lang,k.wording,k.cta,h.channel,t.parts,t.version from leads l join valid_services k on k.id=l.service join channels h on h.opportunity=l.id and h.allowed join lateral (select * from rule_templates where lang in (l.lang,'en') order by lang=l.lang desc,version desc limit 1)t on true where l.id=$1 and h.id=$2 and l.contactable and l.qualified and l.intent='Demand' and l.removed_at is null",
     [lead, channelId],
   );
   check(
@@ -183,6 +187,16 @@ export const dataset = (d: DB, n: number) =>
     "select input,output,lang,service,channel,split from dataset_rows r join training_examples e on e.id=r.example where r.dataset=$1 and e.eligible order by e.id",
     [n],
   );
+// Reuse the same approval and permission check for retries, saving and logging.
+// Lock the decision while the worker checks or appends to the Drafts folder.
+export async function approvedEmail(d: DB, draft: number) {
+  return one(d, `select c.subject,r.correction as body,h.contact_ref,c.gmail_state
+    from communication_drafts c join communication_reviews r on r.draft=c.id and r.decision='Approved'
+    join channels h on h.id=c.channel_id and h.opportunity=c.opportunity
+    join leads l on l.id=c.opportunity join valid_services k on k.id=l.service
+    where c.id=$1 and c.status='Approved' and h.channel='Email' and h.allowed
+    and l.qualified and l.contactable and not l.synthetic and l.contacted_at is null for update of c`, [draft]);
+}
 export async function action(d: DB, a: any) {
   const key = short.parse(a.action);
   let ref = String(a.id ?? "").slice(0, 50);
@@ -269,23 +283,25 @@ export async function action(d: DB, a: any) {
         .parse(a);
       const allowed = await one(
         d,
-        "select id from opportunities where id=$1 and stage not in ('Suppressed','Not interested','Archived') for update",
+        "select o.id,l.qualified,l.service from opportunities o join leads l on l.id=o.id where o.id=$1 and l.active_evidence for update of o",
         [lead],
       );
       check(allowed, "This record is closed");
       check(
-        !(await one(d, "select 1 from suppression_list where fingerprint=$1", [
-          sha(contact.toLowerCase()),
+        !(await one(d, "select 1 from suppression_list where fingerprint in (contact_hash($1),contact_hash(normalized_contact($1)))", [
+          contact,
         ])),
         "Contact is suppressed",
       );
+      if (type === "Social") check(safeProfile(contact), "Enter a public social profile");
+      const pending = await one(d, "select 1 from channels where opportunity=$1 and channel=$2 and needs_permission", [lead,type]);
       const row = await one(
         d,
-        "insert into contact_channels(opportunity,channel,contact_ref) values($1,$2,$3) on conflict(opportunity,channel) do update set contact_ref=$3 returning id",
+        "insert into contact_channels(opportunity,channel,contact_ref) values($1,$2,normalized_contact($3)) on conflict(opportunity,channel) do update set contact_ref=excluded.contact_ref returning id",
         [lead, type, contact],
       );
       await d.query(
-        "insert into contact_permissions values($1,'Granted',$2) on conflict(channel_id) do update set status='Granted',evidence=$2,updated=now()",
+        "insert into contact_permissions(channel_id,status,evidence) values($1,'Granted',$2) on conflict(channel_id) do update set status='Granted',confirmed=true,evidence=$2,updated=now()",
         [row.id, evidence],
       );
       await d.query(
@@ -296,6 +312,8 @@ export async function action(d: DB, a: any) {
         "update opportunities set stage='Contactable' where id=$1",
         [lead],
       );
+      if (pending && allowed.qualified && allowed.service)
+        await enqueue(d,"writing",{lead,channelId:row.id,kind:type === "Email" ? "Medium" : "Short"},"permission:"+row.id,4);
       ref = String(lead);
       break;
     }
@@ -320,7 +338,7 @@ export async function action(d: DB, a: any) {
         stage = short.parse(a.stage);
       check(await one(d, "select 1 from crm_status where name=$1", [stage]));
       const l = await one(d, "select * from leads where id=$1", [lead]);
-      check(l && l.stage !== "Suppressed", "Suppression is permanent");
+      check(l && !l.removed_at && !["Suppressed","Not interested"].includes(l.stage), "Suppression is permanent");
       check(
         ![
           "Drafted",
@@ -333,7 +351,7 @@ export async function action(d: DB, a: any) {
       );
       if (["Suppressed", "Not interested"].includes(stage)) {
         await d.query(
-          "insert into suppression_list select encode(sha256(convert_to(lower(trim(contact_ref)),'UTF8')),'hex') from contact_channels where opportunity=$1 on conflict do nothing",
+          "insert into suppression_list select unnest(array[contact_hash(contact_ref),contact_hash(normalized_contact(contact_ref))]) from contact_channels where opportunity=$1 on conflict do nothing",
           [lead],
         );
         await d.query(
@@ -359,6 +377,10 @@ export async function action(d: DB, a: any) {
       const { lead, qualified, service } = z
         .object({ lead: id, qualified: z.boolean(), service: short.nullable() })
         .parse(a);
+      if (await one(d, "select 1 from opportunities where id=$1 and review_status='Reviewed' and qualified=$2 and service is not distinct from $3", [lead, qualified, service]))
+        return { unchanged: true };
+      if (qualified)
+        check(await one(d, "select 1 from leads where id=$1 and active_evidence and intent='Demand'", [lead]), "Request is closed or outside the age limit");
       if (service)
         check(
           await one(d, "select 1 from valid_services where id=$1", [service]),
@@ -366,7 +388,7 @@ export async function action(d: DB, a: any) {
       check(
         await one(
           d,
-          "update opportunities set qualified=$2,review_status='Reviewed',service=$3,stage=case when $2 then 'Qualified' else 'Archived' end where id=$1 and stage not in ('Suppressed','Not interested') returning id",
+          "update opportunities set qualified=$2,review_status='Reviewed',service=$3,stage=case when $2 then 'Qualified' else 'Archived' end where id=$1 and removed_at is null and stage not in ('Suppressed','Not interested') returning id",
           [lead, qualified, service],
         ),
       );
@@ -374,6 +396,14 @@ export async function action(d: DB, a: any) {
         "update communication_drafts set status='Revoked' where opportunity=$1 and status in ('Pending','Approved')",
         [lead],
       );
+      if (qualified && service) {
+        for (const h of await rows(d, "select id,channel from channels where opportunity=$1 and allowed", [lead])) {
+          if (await one(d, `select 1 from worker_jobs where queue='writing' and state in ('ready','running')
+            and payload->>'channelId'=$1 and key ~ '^(auto|permission|review):'`, [String(h.id)])) continue;
+          await enqueue(d, "writing", { lead, channelId: h.id, kind: h.channel === "Email" ? "Medium" : "Short" },
+            "review:" + h.id + ":" + (await one(d, "select txid_current() as id")).id, 4);
+        }
+      }
       ref = String(lead);
       break;
     }
@@ -450,6 +480,12 @@ export async function action(d: DB, a: any) {
         row.opportunity,
         decision === "Approved" ? "Approved" : "Review",
       ]);
+      if (decision === "Approved" && await approvedEmail(d, draft)) {
+        const ready = await mailboxConfigured(d);
+        await d.query("update communication_drafts set gmail_state=$2,gmail_error=null where id=$1",
+          [draft, ready ? "Queued" : "Not connected"]);
+        if (ready) await enqueue(d, "gmail", { draft }, "approved-gmail:" + draft, 3);
+      }
       ref = draft + " " + decision;
       break;
     }
@@ -469,7 +505,7 @@ export async function action(d: DB, a: any) {
         "insert into communication_events(opportunity,draft,kind,note) values($1,$2,'Contacted',$3)",
         [row.opportunity, draft, note.parse(a.note)],
       );
-      await d.query("update opportunities set stage='Contacted' where id=$1", [
+      await d.query("update opportunities set stage='Contacted',contacted_at=coalesce(contacted_at,now()) where id=$1", [
         row.opportunity,
       ]);
       break;
@@ -661,6 +697,13 @@ export async function action(d: DB, a: any) {
     case "contacted": {
       const lead = id.parse(a.id),
         on = z.boolean().parse(a.on);
+      const record = await one(d, "select * from leads where id=$1 and qualified", [lead]);
+      check(record && !!record.contacted_at !== on, "Lead unavailable or state unchanged");
+      if (on && !(record.synthetic && new URL(env.DATABASE_URL!).pathname === "/etc_test"))
+        check(!record.synthetic && await one(d, `select 1 from communication_drafts c
+          join channels h on h.id=c.channel_id and h.allowed
+          join valid_services k on k.id=$2 where c.opportunity=$1 and c.status='Approved'`,
+          [lead, record.service]), "Approve a permitted draft before logging contact");
       check(
         await one(
           d,
@@ -688,11 +731,11 @@ export async function action(d: DB, a: any) {
         "Lead not found",
       );
       await d.query(
-        "insert into suppression_list select encode(sha256(convert_to(lower(trim(contact_ref)),'UTF8')),'hex') from contact_channels where opportunity=$1 on conflict do nothing",
+        "insert into suppression_list select unnest(array[contact_hash(contact_ref),contact_hash(normalized_contact(contact_ref))]) from contact_channels where opportunity=$1 on conflict do nothing",
         [lead],
       );
       await d.query(
-        "update communication_drafts set status='Revoked' where opportunity=$1 and status='Pending'",
+        "update communication_drafts set status='Revoked' where opportunity=$1 and status in ('Pending','Approved')",
         [lead],
       );
       ref = String(lead);
@@ -700,9 +743,10 @@ export async function action(d: DB, a: any) {
     }
     case "gmailSent": {
       const draft = id.parse(a.id);
+      check((await approvedEmail(d, draft))?.gmail_state === "In Gmail", "No approved Gmail draft");
       const row = await one(
         d,
-        "update communication_drafts set gmail_state='Sent',status='Logged' where id=$1 and gmail_state is not null returning opportunity",
+        "update communication_drafts set gmail_state='Sent',status='Logged' where id=$1 and gmail_state='In Gmail' returning opportunity",
         [draft],
       );
       check(row, "Draft not found");
@@ -719,7 +763,8 @@ export async function action(d: DB, a: any) {
     }
     case "gmailRetry": {
       const draft = id.parse(a.id);
-      check(env.GMAIL_USER && env.GMAIL_APP_PASSWORD, "Connect Gmail first");
+      check(await mailboxConfigured(d), "Connect Gmail first");
+      check(await approvedEmail(d, draft), "Approval or permission changed");
       check(
         await one(
           d,

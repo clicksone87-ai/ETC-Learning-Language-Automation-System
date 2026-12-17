@@ -9,11 +9,11 @@ import {
   check,
   audit,
 } from "./db.ts";
-import { classify, itemSchema, norm } from "./intent.ts";
-import { adapter, missing, safeGet, fresh } from "./adapters.ts";
+import { classify, itemSchema, norm, sha } from "./intent.ts";
+import { adapter, missing, safeGet, fresh, meter } from "./adapters.ts";
 import { ingest } from "./ingest.ts";
-import { enrich } from "./reader.ts";
-import { train, generate } from "./workflow.ts";
+import { enrich, reserveJina } from "./reader.ts";
+import { train, generate, approvedEmail } from "./workflow.ts";
 import { gmailReady, saveDraft } from "./gmail.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
@@ -22,6 +22,10 @@ export async function schedule() {
     await d.query(
       "insert into heartbeats(name) values('worker') on conflict(name) do update set seen=now()",
     );
+    if (gmailReady()) await d.query(
+      "insert into heartbeats(name) values('gmail-configured') on conflict(name) do update set seen=now()",
+    );
+    else await d.query("delete from heartbeats where name='gmail-configured'");
     const cfg = await settings(d);
     if (cfg.paused) return;
     await d.query(
@@ -75,9 +79,10 @@ export async function execute(get = safeGet) {
   const start = performance.now();
   try {
     await tx(async (d) => {
-      await d.query("select 1 from worker_jobs where id=$1 for update", [
-        job.id,
-      ]);
+      // A lease may have expired between claim and this transaction.
+      if (!(await one(d, "select 1 from worker_jobs where id=$1 and state='running' and attempts=$2 for update", [
+        job.id, job.attempts,
+      ]))) return;
       if (job.queue === "discovery") {
         const q = await one(
           d,
@@ -85,17 +90,35 @@ export async function execute(get = safeGet) {
           [job.payload.query],
         );
         check(q && process.env.DISCOVERY_ENABLED === "true", "Disabled");
+        check(q.source === job.source && !missing(job.source).length, "Disabled");
+        const service = meter(job.source);
+        if (service) {
+          // Reserve before a network request, including retries. A failed job
+          // transaction must not refund a vendor call that already happened.
+          const reserved = await one(pool, `insert into api_usage(provider,month,calls)
+            select 'search:'||source,date_trunc('month',now()),1 from source_configs
+            where source=$1 and monthly_cap>0
+            and ($2::int is null or (select coalesce(sum(calls),0) from api_usage where provider='search:'||$1)<$2)
+            on conflict(provider,month) do update set calls=api_usage.calls+1
+            where api_usage.calls < (select monthly_cap from source_configs where source=$1) returning calls`,
+            [job.source, ({ searchapi: 100, serper: 2500, exa: 280, scrapingbee: Number(process.env.SCRAPINGBEE_TRIAL_CALLS || 0) } as Record<string,number>)[service]]);
+          check(reserved, "Source quota exhausted");
+          if (service === "jina") check(await reserveJina(pool), "Source quota exhausted");
+        }
         const a = adapter(job.source, get);
         a.initialize();
         try {
           const found = await a.discover(q);
           const { checkpoint } = found;
           const items = found.items.filter((x) => fresh(job.source, x));
-          await enrich(d, job.source, items);
+          const lengths = items.map((x) => x.text.length);
+          await enrich(pool, job.source, items);
+          const originalLengths = Object.fromEntries(items.map((x,i) => [sha(x.text), lengths[i]]));
           const batch = await one(
             d,
-            "insert into staging(query_id,items,checkpoint,started) values($1,$2,$3,transaction_timestamp()) returning id",
-            [q.id, JSON.stringify(items), checkpoint],
+            "insert into staging(query_id,items,checkpoint,started,fetched,dated,fresh,original_lengths) values($1,$2,$3,transaction_timestamp(),$4,$5,$6,$7) returning id",
+            [q.id, JSON.stringify(items), checkpoint, found.items.length,
+              found.items.filter((x) => !!x.published).length, items.length,originalLengths],
           );
           await enqueue(
             d,
@@ -157,6 +180,7 @@ export async function execute(get = safeGet) {
             b.query_id,
             performance.now() - (Date.now() - b.started.getTime()),
             b.labels,
+            b,
           );
           await d.query(
             "update discovery_queries set checkpoint=$2 where id=$1",
@@ -186,40 +210,25 @@ export async function execute(get = safeGet) {
       } else if (job.queue === "training") await train(d, job.payload.run);
       else if (job.queue === "writing") {
         await d.query("select pg_advisory_xact_lock(6124)");
-        const draft = await generate(d, job.payload);
+        await generate(d, job.payload);
         await d.query("select pg_notify('leads',$1)", [String(job.payload.lead)]);
-        if (
-          (await one(d, "select 1 from channels where id=$1 and channel='Email'", [
-            job.payload.channelId,
-          ])) &&
-          !(await one(d, "select 1 from leads where id=$1 and synthetic", [job.payload.lead]))
-        ) {
-          await d.query(
-            "update communication_drafts set gmail_state=$2 where id=$1",
-            [draft.id, gmailReady() ? "Queued" : "Not connected"],
-          );
-          if (gmailReady())
-            await enqueue(d, "gmail", { draft: draft.id }, "gmail:" + draft.id, 3);
-        }
       } else if (job.queue === "gmail") {
-        const m = await one(
-          d,
-          "select c.subject,c.body,h.contact_ref from communication_drafts c join channels h on h.id=c.channel_id join opportunities o on o.id=c.opportunity where c.id=$1 and h.allowed and o.removed_at is null and c.gmail_state in ('Queued','Failed') for update of c",
-          [job.payload.draft],
-        );
-        if (m) {
+        await d.query("select pg_advisory_xact_lock(6124)");
+        const id = job.payload.draft;
+        const m = await approvedEmail(d, id);
+        if (m?.gmail_state === "Queued") {
           try {
-            await saveDraft(m.contact_ref, m.subject, m.body);
+            if (!gmailReady()) throw Error("Gmail unavailable");
+            await saveDraft(m.contact_ref, m.subject, m.body, id);
             await d.query(
-              "update communication_drafts set gmail_state='In Gmail',gmail_error=null where id=$1",
-              [job.payload.draft],
+              "update communication_drafts set gmail_state='In Gmail',gmail_error=null where id=$1", [id],
             );
-          } catch (e) {
+          } catch {
             await d.query(
-              "update communication_drafts set gmail_state='Failed',gmail_error=$2 where id=$1",
-              [job.payload.draft, String((e as Error).message).slice(0, 200)],
+              "update communication_drafts set gmail_state='Failed',gmail_error='Gmail save failed' where id=$1", [id],
             );
           }
+          await d.query("select pg_notify('leads','draft')");
         }
       } else throw Error("Invalid job");
       await d.query(
@@ -231,14 +240,14 @@ export async function execute(get = safeGet) {
     const msg = (e as Error).message;
     const reason = /^HTTP \d{3}$/.test(msg)
       ? msg
-      : msg === "Disabled"
-        ? "Disabled"
+      : msg === "Disabled" || msg === "Source quota exhausted"
+        ? msg
         : job.queue === "discovery"
           ? "Source request or format failed"
           : "Job failed";
     const dead =
       job.attempts >= 3 ||
-      ["Disabled", "HTTP 401", "HTTP 403", "HTTP 429"].includes(reason);
+      ["Disabled", "Source quota exhausted", "HTTP 401", "HTTP 403", "HTTP 429"].includes(reason);
     await tx(async (d) => {
       await d.query(
         "update worker_jobs set state=$2,run_at=now()+make_interval(mins=>$3),error=$4 where id=$1",

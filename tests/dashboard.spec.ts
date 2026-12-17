@@ -31,6 +31,7 @@ test("dashboard tabs, SYNTHETIC lead contact flow and accessibility", async ({ p
   await page.setViewportSize({ width: 1440, height: 960 });
   await axe(page);
   const nonce = randomUUID().slice(0, 8);
+  const published = new Date(Date.now() - 3 * 3600000).toISOString();
   const seed = await page.request.post("/api/action", {
     headers: { "X-ETC": "1" },
     data: {
@@ -39,6 +40,8 @@ test("dashboard tabs, SYNTHETIC lead contact flow and accessibility", async ({ p
       item: {
         text: `SYNTHETIC ${nonce}: I need an English teacher to prepare for job interviews. WhatsApp +52 55 1234 5678, email ana.${nonce}@mail.mx, Instagram https://instagram.com/ana_${nonce}`,
         synthetic: true,
+        published,
+        url: "https://example.org/" + nonce,
       },
     },
   });
@@ -56,19 +59,45 @@ test("dashboard tabs, SYNTHETIC lead contact flow and accessibility", async ({ p
   await expect(row.getByText("SYNTHETIC", { exact: true })).toBeVisible();
   await row.click();
   const drawer = page.getByRole("dialog");
-  await expect(drawer.getByRole("link", { name: "Send on WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/525512345678\?text=.+/);
-  await expect(drawer.getByRole("link", { name: "Open Instagram" })).toHaveAttribute("href", "https://ig.me/m/ana_" + nonce);
+  await expect(drawer.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(drawer.getByRole("button", { name: "Delete" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(drawer.getByRole("button", { name: "Close" })).toBeFocused();
+  await expect(drawer.getByRole("link")).toHaveCount(0);
+  await expect(drawer.getByText(/Explicit request/)).toBeVisible();
+  await expect(drawer.locator("time")).toHaveAttribute("datetime", published);
+  await expect(drawer.getByRole("textbox")).toHaveCount(3);
+  await expect(drawer.locator(".reach.Social")).toContainText("ana_" + nonce);
   await expect(drawer.getByRole("button", { name: "Not contacted" })).toHaveAttribute("aria-pressed", "true");
+  for (const [width, height] of [[390, 844], [820, 1120], [1440, 960]]) {
+    await page.setViewportSize({ width, height });
+    expect(await drawer.locator(".drawer-body").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
   await page.waitForTimeout(600);
   await page.screenshot({ path: ".work/drawer.png" });
   await axe(page);
+  const wa = drawer.locator(".reach.WhatsApp");
+  const correction = "SYNTHETIC reviewed local message " + nonce;
+  await wa.getByRole("textbox").fill(correction);
+  await wa.getByRole("button", { name: "Approve draft" }).click();
+  await expect(wa.locator("p.msg")).toContainText(correction);
+  await expect(wa.getByRole("link")).toHaveCount(0);
+  await drawer.locator(".reach.Social").getByRole("button", { name: "Reject draft" }).click();
+  await expect(drawer.locator(".reach.Social")).toContainText(/rejected|No draft/i);
+  await drawer.getByRole("button", { name: "Close" }).focus();
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
+  await expect(row).toBeFocused();
+  await page.goto("/#dm");
+  await expect(row.locator(".contact.Social")).toContainText("ana_" + nonce);
   await page.goto("/#email");
-  await expect(page.locator(".note")).toContainText("confident@evolvingtheconversation.com");
+  await expect(page.locator(".note")).toContainText("Gmail is not connected");
   await expect(page.locator(".row", { hasText: nonce })).toBeVisible();
   await page.screenshot({ path: ".work/email-tab.png", fullPage: true });
   await page.locator(".row", { hasText: nonce }).click();
+  await expect(drawer.locator(".reach.Email .state")).toContainText("Awaiting review");
+  await expect(drawer.getByRole("link")).toHaveCount(0);
   await page.getByRole("button", { name: "Contacted", exact: true }).click();
   await expect(page.locator(".row", { hasText: nonce })).toHaveCount(0);
   await page.locator('.tabs a[href="#contacted"]').click();
@@ -77,7 +106,98 @@ test("dashboard tabs, SYNTHETIC lead contact flow and accessibility", async ({ p
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(page.locator(".row", { hasText: nonce }).getByText("Removed")).toBeVisible();
   await page.screenshot({ path: ".work/contacted-tab.png", fullPage: true });
+  await row.click();
+  await expect(drawer.getByRole("button", { name: "Not contacted" })).toBeDisabled();
+  await expect(drawer.getByRole("link")).toHaveCount(0);
+  await expect(drawer.locator(".msg")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.locator('.tabs a[href="#whatsapp"]').click();
   await expect(page.locator(".row", { hasText: nonce })).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("SYNTHETIC reconnect, duplicate search, service review and false positive", async ({ page }) => {
+  // An HTTP failure closes EventSource. A subsequent connection must fetch events it missed.
+  await page.route("**/api/live", (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await page.goto("/#leads");
+  await expect(page.getByText(/Live updates interrupted/)).toBeVisible();
+  const nonce = randomUUID().slice(0, 8);
+  const data = {
+    action: "import", source: "manual",
+    item: { text: "SYNTHETIC " + nonce + ". I need an English teacher. " + "z".repeat(140), synthetic: true },
+  };
+  for (const duplicates of [0, 1]) {
+    const result = await page.request.post("/api/action", { headers: { "X-ETC": "1" }, data });
+    expect(result.ok()).toBe(true);
+    expect((await result.json()).duplicates).toBe(duplicates);
+  }
+  await expect(page.getByText(/Live updates interrupted/)).toHaveCount(0);
+  const row = page.locator(".row", { hasText: nonce });
+  await expect(row).toHaveCount(1);
+  const search = page.getByRole("searchbox");
+  await search.fill("nothing-matches-" + nonce);
+  await expect(page.getByText("No leads match your search.")).toBeVisible();
+  await page.route("**/api/list?*", (route) => route.fulfill({ status: 503, json: { error: "SYNTHETIC outage" } }), { times: 1 });
+  await search.fill(nonce);
+  await expect(page.getByRole("alert")).toContainText("SYNTHETIC outage");
+  await page.getByRole("button", { name: "Retry" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await row.click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toContainText("Publication date unavailable");
+  await expect(drawer.locator(".msg")).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "Assign service" })).toBeDisabled();
+  await drawer.getByRole("combobox").selectOption("professional");
+  await drawer.getByRole("button", { name: "Assign service" }).click();
+  await expect(drawer.getByRole("combobox")).toHaveCount(0);
+  await drawer.getByRole("button", { name: "Flag as false positive" }).click();
+  await drawer.getByRole("button", { name: "Reject lead" }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(row).toHaveCount(0);
+});
+
+test("SYNTHETIC author profile needs explicit permission before drafting", async ({ page }) => {
+  const nonce = randomUUID().slice(0, 8);
+  const authorUrl = "https://instagram.com/fixture_" + nonce;
+  const headers = { "X-ETC": "1" };
+  const seed = await page.request.post("/api/action", {
+    headers,
+    data: {
+      action: "import", source: "manual",
+      item: {
+        text: "SYNTHETIC " + nonce + ". I need English coaching for my job interview next week.",
+        synthetic: true, authorUrl,
+      },
+    },
+  });
+  expect(seed.ok()).toBe(true);
+  const { id } = await seed.json();
+  const contacts = await (await page.request.get("/api/list?tab=leads&q=" + nonce)).json();
+  const channel = contacts.find((r: any) => r.id === id).channels[0];
+  expect(channel).toMatchObject({ allowed: false, needsPermission: true, draft: null, link: null });
+  await page.goto("/#leads");
+  const row = page.locator(".row", { hasText: nonce });
+  await row.click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toContainText("fixture_" + nonce);
+  await expect(drawer.getByRole("link")).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "Approve draft" })).toHaveCount(0);
+  const evidence = drawer.getByRole("textbox", { name: /Permission evidence/ });
+  const grant = drawer.getByRole("button", { name: "Record permission" });
+  await expect(evidence).toHaveValue("");
+  await expect(grant).toBeDisabled();
+  await evidence.fill("   abc   ");
+  await expect(grant).toBeDisabled();
+  await evidence.fill("SYNTHETIC fixture agreed to a single Instagram reply during test review.");
+  await grant.click();
+  await expect(evidence).toHaveCount(0);
+  await expect(drawer.getByRole("textbox", { name: /Review draft/ })).toHaveValue(/.{20}/);
+  await expect(drawer.getByRole("link")).toHaveCount(0);
+  const revoke = await page.request.post("/api/action", { headers, data: { action: "revoke", id: channel.id } });
+  expect(revoke.ok()).toBe(true);
+  await page.reload();
+  await row.click();
+  await expect(drawer.getByRole("textbox")).toHaveCount(0);
+  await expect(drawer.getByRole("link")).toHaveCount(0);
+  await expect(grant).toHaveCount(0);
 });

@@ -2,9 +2,47 @@ name: etc-intelligence
 x-app: &app
   build: .
   image: etc-intelligence:local
-  env_file: .env.local
-  environment:
+  environment: &app-env
     DATABASE_URL: postgresql://etc:${POSTGRES_PASSWORD:?Run setup}@postgres:5432/etc
+    DISCOVERY_ENABLED: "${DISCOVERY_ENABLED:-}"
+    TRAINING_ENABLED: "${TRAINING_ENABLED:-}"
+    DAILY_QUALIFIED_TARGET: "${DAILY_QUALIFIED_TARGET:-}"
+    AI_PROVIDER_PRIORITY: "${AI_PROVIDER_PRIORITY:-}"
+    AI_FREE_ONLY: "${AI_FREE_ONLY:-}"
+    CONFIRMED_FREE_PROVIDERS: "${CONFIRMED_FREE_PROVIDERS:-}"
+    CONFIRMED_FREE_SOURCES: "${CONFIRMED_FREE_SOURCES:-}"
+    LOCAL_MODEL_ENABLED: "${LOCAL_MODEL_ENABLED:-}"
+    GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+    GEMINI_MODEL: "${GEMINI_MODEL:-}"
+    GROQ_API_KEY: "${GROQ_API_KEY:-}"
+    GROQ_MODEL: "${GROQ_MODEL:-}"
+    OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+    OPENROUTER_MODEL: "${OPENROUTER_MODEL:-}"
+    MISTRAL_API_KEY: "${MISTRAL_API_KEY:-}"
+    MISTRAL_MODEL: "${MISTRAL_MODEL:-}"
+    GEMINI_RPM: "${GEMINI_RPM:-2}"
+    GEMINI_RPD: "${GEMINI_RPD:-10}"
+    GEMINI_TPM: "${GEMINI_TPM:-8000}"
+    GEMINI_TPD: "${GEMINI_TPD:-30000}"
+    GROQ_RPM: "${GROQ_RPM:-2}"
+    GROQ_RPD: "${GROQ_RPD:-10}"
+    GROQ_TPM: "${GROQ_TPM:-8000}"
+    GROQ_TPD: "${GROQ_TPD:-30000}"
+    OPENROUTER_RPM: "${OPENROUTER_RPM:-2}"
+    OPENROUTER_RPD: "${OPENROUTER_RPD:-10}"
+    OPENROUTER_TPM: "${OPENROUTER_TPM:-8000}"
+    OPENROUTER_TPD: "${OPENROUTER_TPD:-30000}"
+    MISTRAL_RPM: "${MISTRAL_RPM:-2}"
+    MISTRAL_RPD: "${MISTRAL_RPD:-10}"
+    MISTRAL_TPM: "${MISTRAL_TPM:-8000}"
+    MISTRAL_TPD: "${MISTRAL_TPD:-30000}"
+    FACEBOOK_COOKIES: "${FACEBOOK_COOKIES:+configured}"
+    FACEBOOK_GROUPS: "${FACEBOOK_GROUPS:+configured}"
+    REDDIT_SESSION: "${REDDIT_SESSION:+configured}"
+    X_COMMUNITIES: "${X_COMMUNITIES:+configured}"
+    X_USERNAME: "${X_USERNAME:+configured}"
+    X_EMAIL: "${X_EMAIL:+configured}"
+    X_PASSWORD: "${X_PASSWORD:+configured}"
   restart: unless-stopped
   init: true
   read_only: true
@@ -31,6 +69,46 @@ services:
       retries: 20
   web:
     <<: *app
+    environment:
+      <<: *app-env
+      INBOUND_TOKEN: "${INBOUND_TOKEN:-}"
+      # Status only. The worker performs source calls and mailbox writes.
+      FACEBOOK_PAGE_TOKEN: "${FACEBOOK_PAGE_TOKEN:+configured}"
+      FACEBOOK_PAGE_ID: "${FACEBOOK_PAGE_ID:+configured}"
+      META_GRAPH_VERSION: "${META_GRAPH_VERSION:+configured}"
+      INSTAGRAM_TOKEN: "${INSTAGRAM_TOKEN:+configured}"
+      INSTAGRAM_MEDIA_ID: "${INSTAGRAM_MEDIA_ID:+configured}"
+      THREADS_TOKEN: "${THREADS_TOKEN:+configured}"
+      REDDIT_USER_AGENT: "${REDDIT_USER_AGENT:+configured}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:+configured}"
+      TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID:+configured}"
+      FORUM_URL: "${FORUM_URL:+configured}"
+      TUTOR_URL: "${TUTOR_URL:+configured}"
+      COMMUNITY_URL: "${COMMUNITY_URL:+configured}"
+      RSS_URL: "${RSS_URL:+configured}"
+      SEARX_URL: "${SEARX_URL:+configured}"
+      TAVILY_API_KEY: "${TAVILY_API_KEY:+configured}"
+      SERPER_API_KEY: "${SERPER_API_KEY:+configured}"
+      SCRAPINGBEE_API_KEY: "${SCRAPINGBEE_API_KEY:+configured}"
+      SCRAPINGBEE_TRIAL_CALLS: "${SCRAPINGBEE_TRIAL_CALLS:-0}"
+      EXA_API_KEY: "${EXA_API_KEY:+configured}"
+      SERPAPI_API_KEY: "${SERPAPI_API_KEY:+configured}"
+      SEARCHAPI_API_KEY: "${SEARCHAPI_API_KEY:+configured}"
+      YOU_API_KEY: "${YOU_API_KEY:+configured}"
+      JINA_API_KEY: "${JINA_API_KEY:+configured}"
+      FIRECRAWL_API_KEY: "${FIRECRAWL_API_KEY:+configured}"
+      CRAWL4AI_API_KEY: "${CRAWL4AI_API_KEY:+configured}"
+      CONTEXT_DEV_API_KEY: "${CONTEXT_DEV_API_KEY:+configured}"
+      SCRAPFLY_API_KEY: "${SCRAPFLY_API_KEY:+configured}"
+      SCRAPINGANT_API_KEY: "${SCRAPINGANT_API_KEY:+configured}"
+      APIFY_TOKEN: "${APIFY_TOKEN:+configured}"
+      APIFY_BUDGET_USD: "${APIFY_BUDGET_USD:+configured}"
+      SCRAPERS_URL: "${SCRAPERS_URL:+configured}"
+      BLUESKY_HANDLE: "${BLUESKY_HANDLE:+configured}"
+      BLUESKY_APP_PASSWORD: "${BLUESKY_APP_PASSWORD:+configured}"
+      REDDIT_CLIENT_ID: "${REDDIT_CLIENT_ID:+configured}"
+      REDDIT_CLIENT_SECRET: "${REDDIT_CLIENT_SECRET:+configured}"
+      ALLOWED_FEED_HOSTS: "${ALLOWED_FEED_HOSTS:+configured}"
     ports: ["127.0.0.1:${PORT:-4317}:4317"]
     healthcheck:
       test: ["CMD","node","-e","fetch('http://localhost:4317/health').then(r=>process.exit(r.ok?0:1))"]
@@ -40,6 +118,46 @@ services:
       start_period: 6s
   worker:
     <<: *app
+    environment:
+      <<: *app-env
+      FACEBOOK_PAGE_TOKEN: "${FACEBOOK_PAGE_TOKEN:-}"
+      FACEBOOK_PAGE_ID: "${FACEBOOK_PAGE_ID:-}"
+      META_GRAPH_VERSION: "${META_GRAPH_VERSION:-}"
+      INSTAGRAM_TOKEN: "${INSTAGRAM_TOKEN:-}"
+      INSTAGRAM_MEDIA_ID: "${INSTAGRAM_MEDIA_ID:-}"
+      THREADS_TOKEN: "${THREADS_TOKEN:-}"
+      REDDIT_USER_AGENT: "${REDDIT_USER_AGENT:-}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID:-}"
+      FORUM_URL: "${FORUM_URL:-}"
+      TUTOR_URL: "${TUTOR_URL:-}"
+      COMMUNITY_URL: "${COMMUNITY_URL:-}"
+      RSS_URL: "${RSS_URL:-}"
+      SEARX_URL: "${SEARX_URL:-}"
+      TAVILY_API_KEY: "${TAVILY_API_KEY:-}"
+      SERPER_API_KEY: "${SERPER_API_KEY:-}"
+      SCRAPINGBEE_API_KEY: "${SCRAPINGBEE_API_KEY:-}"
+      SCRAPINGBEE_TRIAL_CALLS: "${SCRAPINGBEE_TRIAL_CALLS:-0}"
+      EXA_API_KEY: "${EXA_API_KEY:-}"
+      SERPAPI_API_KEY: "${SERPAPI_API_KEY:-}"
+      SEARCHAPI_API_KEY: "${SEARCHAPI_API_KEY:-}"
+      YOU_API_KEY: "${YOU_API_KEY:-}"
+      JINA_API_KEY: "${JINA_API_KEY:-}"
+      FIRECRAWL_API_KEY: "${FIRECRAWL_API_KEY:-}"
+      CRAWL4AI_API_KEY: "${CRAWL4AI_API_KEY:-}"
+      CONTEXT_DEV_API_KEY: "${CONTEXT_DEV_API_KEY:-}"
+      SCRAPFLY_API_KEY: "${SCRAPFLY_API_KEY:-}"
+      SCRAPINGANT_API_KEY: "${SCRAPINGANT_API_KEY:-}"
+      APIFY_TOKEN: "${APIFY_TOKEN:-}"
+      APIFY_BUDGET_USD: "${APIFY_BUDGET_USD:-}"
+      SCRAPERS_URL: "${SCRAPERS_URL:-}"
+      BLUESKY_HANDLE: "${BLUESKY_HANDLE:-}"
+      BLUESKY_APP_PASSWORD: "${BLUESKY_APP_PASSWORD:-}"
+      REDDIT_CLIENT_ID: "${REDDIT_CLIENT_ID:-}"
+      REDDIT_CLIENT_SECRET: "${REDDIT_CLIENT_SECRET:-}"
+      ALLOWED_FEED_HOSTS: "${ALLOWED_FEED_HOSTS:-}"
+      GMAIL_APP_PASSWORD: "${GMAIL_APP_PASSWORD:-}"
+      GMAIL_USER: "${GMAIL_USER:-}"
     command: ["node","src/worker.ts"]
     healthcheck:
       test: ["CMD","node","src/check.ts"]
@@ -59,7 +177,14 @@ services:
     # Owner-provided GitHub scrapers (see scrapers/Dockerfile for pinned commits). Internal only, no published port.
     build: ./scrapers
     image: etc-scrapers:local
-    env_file: .env.local
+    environment:
+      FACEBOOK_COOKIES: "${FACEBOOK_COOKIES:-}"
+      FACEBOOK_GROUPS: "${FACEBOOK_GROUPS:-}"
+      REDDIT_SESSION: "${REDDIT_SESSION:-}"
+      X_COMMUNITIES: "${X_COMMUNITIES:-}"
+      X_USERNAME: "${X_USERNAME:-}"
+      X_EMAIL: "${X_EMAIL:-}"
+      X_PASSWORD: "${X_PASSWORD:-}"
     volumes: ["./secrets:/secrets:ro", "scraper-state:/state"]
     restart: unless-stopped
     init: true

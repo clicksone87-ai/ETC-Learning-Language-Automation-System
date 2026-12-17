@@ -1,3 +1,4 @@
+import { canonical } from "./intent.ts";
 import { findPhoneNumbersInText } from "libphonenumber-js";
 export type Contact = {
   channel: "WhatsApp" | "Email" | "Social";
@@ -7,6 +8,17 @@ export type Contact = {
 const region = new Intl.DisplayNames(["en"], { type: "region" });
 const socialHosts =
   /https?:\/\/(?:www\.)?(t\.me|telegram\.me|instagram\.com|ig\.me|m\.me|facebook\.com|fb\.com|x\.com|twitter\.com|bsky\.app|reddit\.com|linkedin\.com)\/[^\s"'<>)\]]{2,120}/gi;
+export function safeProfile(ref: string) {
+  try {
+    const u = new URL(ref);
+    return u.protocol === "https:" && !!canonical(ref) &&
+      !u.hash && (!u.search || (u.pathname === "/profile.php" && /^\?id=\d+$/.test(u.search))) &&
+      !/\.(localhost|internal|local|lan|home)$/.test(u.hostname) &&
+      (platform(ref) !== "Social" || /^\/(?:@|u\/)[\w.-]+\/?$/.test(u.pathname));
+  } catch {
+    return false;
+  }
+}
 // Only contacts the person wrote into their own public request (or the post's author profile) are used.
 export function extract(text: string, authorUrl?: string): Contact[] {
   const out = new Map<string, Contact>();
@@ -27,7 +39,7 @@ export function extract(text: string, authorUrl?: string): Contact[] {
   }
   for (const m of [...text.matchAll(socialHosts)].map((m) => m[0]).concat(authorUrl ?? [])) {
     const ref = m.replace(/[.,!?]+$/, "");
-    if (/^https:\/\//.test(ref) && !/wa\.me|\/(posts|status|comments|watch|search)\b/.test(ref))
+    if (safeProfile(ref) && !/wa\.me|\/(posts|status|comments|watch|search)\b/.test(ref))
       out.set(ref, { channel: "Social", ref });
   }
   return [...out.values()].slice(0, 6);

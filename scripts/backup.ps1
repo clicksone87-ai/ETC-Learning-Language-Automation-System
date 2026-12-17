@@ -1,3 +1,4 @@
+param([switch]$Offsite)
 . "$PSScriptRoot/common.ps1"
 $container = Get-StackDatabaseContainer
 $dir = New-Item -ItemType Directory -Path ('backups/' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
@@ -18,6 +19,7 @@ foreach ($key in $sets.Keys) {
 Get-ChildItem -LiteralPath $dir.FullName -Filter *.dump | Get-FileHash | Select-Object Hash,Path | Export-Csv -Path (Join-Path $dir.FullName hashes.csv) -NoTypeInformation
 Write-Output $dir.FullName
 # Optional offsite copy to the owner's private Cloudflare R2 bucket (10 GB free). Local copy stays either way.
+if (!$Offsite) { return }
 $r2 = @{}
 Get-Content .env.local | Where-Object { $_ -match '^(R2_\w+)=(.+)$' } | ForEach-Object { $r2[$Matches[1]] = $Matches[2] }
 if ($r2.R2_ENDPOINT -and $r2.R2_ACCESS_KEY_ID -and $r2.R2_SECRET_ACCESS_KEY) {

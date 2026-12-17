@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { test } from "node:test";
+import { migrate, one, pool, rows, tx } from "../src/db.ts";
+import { ingest } from "../src/ingest.ts";
+import { app } from "../src/server.ts";
+import { execute } from "../src/worker.ts";
+
+test("SYNTHETIC eligibility from ingestion through review", async (t) => {
+  assert.equal(new URL(process.env.DATABASE_URL!).pathname, "/etc_test");
+  process.env.DISCOVERY_ENABLED = "false";
+  process.env.CONFIRMED_FREE_PROVIDERS = "";
+  process.env.LOCAL_MODEL_ENABLED = "false";
+  delete process.env.GMAIL_APP_PASSWORD;
+  await migrate();
+  const server = app().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(async () => {
+    server.close();
+    await pool.end();
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const base = "http://127.0.0.1:" + address.port + "/api/";
+  async function call(path: string, body?: object, expected = 200) {
+    const response = await fetch(base + path, {
+      method: body ? "POST" : "GET",
+      headers: { "Content-Type": "application/json", "X-ETC": "1" },
+      body: body && JSON.stringify(body),
+    });
+    const value: any = await response.json();
+    assert.equal(response.status, expected, path + " " + (value.error ?? ""));
+    return value;
+  }
+
+  await t.test("SQL cutoffs are inclusive and future dates fail closed", async () => {
+    const checks = await rows(pool, `
+      with clock as (select '2026-12-17 12:00+05'::timestamptz as instant),
+      cases(src, age, undated) as (values
+        ('ighashtags', interval '24 hours', false),
+        ('fbsearch', interval '24 hours', false),
+        ('rss', interval '168 hours', false),
+        ('exa', interval '168 hours', true),
+        ('manual', interval '168 hours', true))
+      select src, undated,
+        evidence_fresh(src,instant-age,instant,instant) as exact,
+        evidence_fresh(src,instant-age+interval '1 ms',instant,instant) as inside,
+        evidence_fresh(src,instant-age-interval '1 ms',instant,instant) as expired,
+        evidence_fresh(src,instant+interval '1 ms',instant,instant) as future,
+        evidence_fresh(src,null,instant-age,instant) as missing,
+        evidence_fresh(src,null,instant-age-interval '1 ms',instant) as old_missing
+      from clock cross join cases`);
+    for (const r of checks) {
+      assert.deepEqual(
+        [r.exact, r.inside, r.expired, r.future, r.missing, r.old_missing],
+        [true, true, false, false, r.undated, false],
+        r.src,
+      );
+    }
+  });
+
+  for (const scenario of ["approved", "expired", "revoked", "removed"]) {
+    await t.test("one draft for simultaneous imports, then " + scenario, async () => {
+      const externalId = randomUUID();
+      const item = {
+        synthetic: true,
+        externalId,
+        text: "SYNTHETIC. I need an English teacher for my job interview. Email me at " +
+          externalId + "@fixture.invalid",
+        published: new Date(Date.now() - 3600000).toISOString(),
+      };
+      // Separate transactions exercise the ingest lock, outside the API action lock.
+      const submit = (published = item.published) =>
+        tx((d) => ingest(d, "ighashtags", [{ ...item, published }]));
+      const [a, b] = await Promise.all([submit(), submit()]);
+      assert.equal(a.id, b.id);
+      assert.equal(a.duplicates + b.duplicates, 1);
+      assert.equal(a.qualified + b.qualified, 1);
+      const lead = a.id;
+      const detail = () => call("leads/" + lead);
+      const active = () => call("list?tab=email&q=" + externalId);
+      const initial = await detail();
+      assert.equal(initial.evidence.length, 2);
+      assert.equal(initial.channels.length, 1);
+      assert.equal(initial.channels[0].channel, "Email");
+      const channelId = initial.channels[0].id;
+      // Claim only this fixture's writing job ahead of unrelated queued fixtures.
+      const jobs = await pool.query(
+        `update worker_jobs set priority=10000 where queue='writing' and state='ready'
+          and payload->>'lead'=$1 returning id`,
+        [String(lead)],
+      );
+      assert.equal(jobs.rowCount, 1);
+      assert.equal(await execute(), true);
+      const draftRows = (await detail()).drafts;
+      assert.equal(draftRows.length, 1);
+      assert.equal(draftRows[0].provider, "rules");
+      const draft = draftRows[0].id;
+      const decision = { action: "decision", draft, decision: "Approved", body: "SYNTHETIC local correction" };
+      const listed = await active();
+      assert.equal(listed.length, 1);
+      assert.equal(listed[0].channels[0].link, null);
+
+      if (scenario === "approved") {
+        // Even a configured mailbox must never receive a synthetic draft.
+        process.env.GMAIL_USER = "synthetic@fixture.invalid";
+        process.env.GMAIL_APP_PASSWORD = "synthetic-only";
+        try {
+          await call("action", decision);
+          await call("action", decision, 400);
+          await call("action", { action: "gmailRetry", id: draft }, 400);
+          await call("action", { action: "gmailSent", id: draft }, 400);
+        } finally {
+          delete process.env.GMAIL_APP_PASSWORD;
+          delete process.env.GMAIL_USER;
+        }
+        const channel = (await active())[0].channels[0];
+        assert.equal(channel.draft.correction, decision.body);
+        assert.equal(channel.draft.gmail, null);
+        assert.equal(channel.link, null);
+        assert.equal(
+          (await one(pool, "select count(*)::int n from communication_reviews where draft=$1", [draft])).n,
+          1,
+        );
+      } else {
+        if (scenario === "expired") {
+          // Only the original ages out. The second event is still fresh.
+          await pool.query(
+            "update raw_events set published=now()-interval '25 hours' where id=$1",
+            [initial.evidence[0].id],
+          );
+          const replay = await submit(new Date().toISOString());
+          assert.equal(replay.id, lead);
+          assert.equal(replay.duplicates, 1);
+          assert.equal(replay.qualified, 0);
+          const history = await detail();
+          assert.equal(history.qualified, false);
+          assert.equal(history.evidence.length, 3);
+          assert.equal((await call("list?tab=leads&q=" + externalId)).length, 0);
+          await call("action", { action: "review", lead, qualified: true, service: initial.service }, 400);
+        } else if (scenario === "revoked") {
+          await call("action", { action: "revoke", id: channelId });
+          assert.equal((await detail()).qualified, true);
+        } else {
+          await call("action", { action: "remove", id: lead });
+          await call("action", { action: "contacted", id: lead, on: true }, 400);
+        }
+        assert.equal((await active()).length, 0);
+        assert.equal((await detail()).contactable, false);
+        const request = { lead, channelId, kind: "Medium" };
+        await call("action", { action: "draft", ...request }, 400);
+        await call("action", { action: "queueDraft", ...request, requestId: randomUUID() }, 400);
+        await call("action", decision, 400);
+        assert.equal((await detail()).drafts.length, 1);
+      }
+      const counts = await one(pool, `select
+        count(*) filter(where queue='writing' and payload->>'lead'=$1)::int writing,
+        count(*) filter(where queue='gmail' and payload->>'draft'=$2)::int gmail
+        from worker_jobs`, [String(lead), String(draft)]);
+      assert.deepEqual(counts, { writing: 1, gmail: 0 });
+    });
+  }
+});

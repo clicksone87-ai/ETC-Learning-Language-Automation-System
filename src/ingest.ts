@@ -1,9 +1,13 @@
 import { check, one, settings, enqueue, type DB } from "./db.ts";
 import { canonical, classify, norm, sha, type Item } from "./intent.ts";
 import { extract } from "./contacts.ts";
-// Saves contacts the person posted publicly in this request and queues one personalized draft per channel.
-async function contacts(d: DB, id: number, x: Item) {
-  const found = extract(x.text, x.authorUrl);
+import { fresh } from "./adapters.ts";
+import { engines } from "./reader.ts";
+// Profiles and search snippets are references for review, not permission.
+async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: string, length?: number) {
+  const original = x.text.slice(0, length);
+  const found = extract(original, x.authorUrl);
+  const posted = new Set(engines.includes(source) ? [] : extract(original).map((c) => c.ref));
   if (x.author)
     await d.query("update opportunities set author=$2 where id=$1", [
       id,
@@ -17,8 +21,8 @@ async function contacts(d: DB, id: number, x: Item) {
     );
   for (const c of found) {
     if (
-      await one(d, "select 1 from suppression_list where fingerprint=$1", [
-        sha(c.ref.toLowerCase()),
+      await one(d, "select 1 from suppression_list where fingerprint in (contact_hash($1),contact_hash(normalized_contact($1)))", [
+        c.ref,
       ])
     )
       continue;
@@ -27,12 +31,12 @@ async function contacts(d: DB, id: number, x: Item) {
       "insert into contact_channels(opportunity,channel,contact_ref) values($1,$2,$3) on conflict(opportunity,channel) do nothing returning id",
       [id, c.channel, c.ref],
     );
-    if (!row) continue;
+    if (!row || !posted.has(c.ref)) continue;
     await d.query(
-      "insert into contact_permissions values($1,'Granted',$2)",
-      [row.id, "Posted publicly by the person in this request"],
+      "insert into contact_permissions(channel_id,status,evidence) values($1,'Granted',$2)",
+      [row.id, "Contact listed in original request under owner policy"],
     );
-    await enqueue(
+    if (canDraft) await enqueue(
       d,
       "writing",
       { lead: id, channelId: row.id, kind: c.channel === "Email" ? "Medium" : "Short" },
@@ -48,17 +52,20 @@ export async function ingest(
   queryId?: number,
   start = performance.now(),
   labels?: ReturnType<typeof classify>[],
+  metrics?: { fetched: number; dated: number; fresh: number; original_lengths?: Record<string, number> },
 ) {
   const cfg = await settings(d);
   const synthetic = items.filter((i) => i.synthetic).length;
+  if (synthetic) check((await one(d, "select current_database() as name")).name === "etc_test",
+    "Use the isolated etc_test database for synthetic records");
   check(
     !synthetic || synthetic === items.length,
     "Import synthetic and real items separately",
   );
   const run = await one(
     d,
-    "insert into discovery_runs(source,query_id,results,synthetic,sample_count) values($1,$2,$3,$4,$5) returning id",
-    [source, queryId, items.length, synthetic > 0, synthetic],
+    "insert into discovery_runs(source,query_id,results,synthetic,sample_count,fetched,dated,fresh) values($1,$2,$3,$4,$5,$6,$7,$8) returning id",
+    [source, queryId, items.length, synthetic > 0, synthetic, metrics?.fetched, metrics?.dated, metrics?.fresh],
   );
   let duplicates = 0,
     qualified = 0,
@@ -66,6 +73,10 @@ export async function ingest(
   const ids: number[] = [];
   await d.query("select pg_advisory_xact_lock(6123)");
   for (const [i, x] of items.entries()) {
+    if (!fresh(source, x)) {
+      if (queryId != null) continue;
+      check(false, "Publication time is outside the permitted window or missing");
+    }
     const text = norm(x.text),
       url = canonical(x.url),
       hash = sha((x.synthetic ? "synthetic:" : "") + text);
@@ -140,7 +151,7 @@ export async function ingest(
           "insert into translations values($1,'en',$2,'Supplied')",
           [id, x.translation],
         );
-      if (c.demand) await contacts(d, id, x);
+      if (c.demand) await contacts(d, id, x, c.qualified && !!c.service, source, metrics?.original_lengths?.[sha(x.text)]);
       // Delivered on commit; the dashboard live stream pushes it to open browsers.
       if (c.qualified) await d.query("select pg_notify('leads',$1)", [String(id)]);
     }
@@ -166,13 +177,14 @@ export async function ingest(
     ids.push(id);
   }
   await d.query(
-    "update discovery_runs set qualified=$1,duplicates=$2,candidates=$3,latency=$4 where id=$5",
+    "update discovery_runs set qualified=$1,duplicates=$2,candidates=$3,latency=$4,results=$6 where id=$5",
     [
       qualified,
       duplicates,
       candidates,
       Math.round(performance.now() - start),
       run.id,
+      ids.length,
     ],
   );
   return { id: ids[0], ids, duplicates, qualified, candidates };

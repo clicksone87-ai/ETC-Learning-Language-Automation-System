@@ -1,13 +1,37 @@
+import { createHash } from "node:crypto";
 import { ImapFlow } from "imapflow";
+import { z } from "zod";
 const env = process.env;
-export const gmailReady = () => !!(env.GMAIL_USER && env.GMAIL_APP_PASSWORD);
+const address = z.email().max(254);
+export const gmailReady = () =>
+  address.safeParse(env.GMAIL_USER).success && !!env.GMAIL_APP_PASSWORD?.trim() &&
+  !/^[A-Z][A-Z_0-9]*=/.test(env.GMAIL_APP_PASSWORD.trim());
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64");
-export function message(from: string, to: string, subject: string, body: string) {
-  if (/[\r\n]/.test(from + to + subject)) throw Error("Invalid header");
+// Each RFC 2047 encoded word must fit in 75 characters. Split at code points.
+function encodedSubject(subject: string) {
+  const words = [""];
+  for (const char of subject) {
+    if (Buffer.byteLength(words[words.length - 1] + char) > 42) words.push("");
+    words[words.length - 1] += char;
+  }
+  return words.map((s) => "=?UTF-8?B?" + b64(s) + "?=").join("\r\n ");
+}
+export function message(
+  from: string,
+  to: string,
+  subject: string,
+  body: string,
+) {
+  if (
+    !address.safeParse(from).success ||
+    !address.safeParse(to).success ||
+    /[\x00-\x1f\x7f]/.test(subject)
+  )
+    throw Error("Invalid header");
   return [
     "From: " + from,
     "To: " + to,
-    "Subject: =?UTF-8?B?" + b64(subject) + "?=",
+    "Subject: " + encodedSubject(subject),
     "MIME-Version: 1.0",
     "Content-Type: text/plain; charset=UTF-8",
     "Content-Transfer-Encoding: base64",
@@ -15,21 +39,71 @@ export function message(from: string, to: string, subject: string, body: string)
     b64(body).replace(/.{76}/g, "$&\r\n"),
   ].join("\r\n");
 }
-// Saves into the mailbox's Drafts folder only; this app never sends email.
-export async function saveDraft(to: string, subject: string, body: string) {
+function gmailClient() {
   const client = new ImapFlow({
     host: "imap.gmail.com",
     port: 993,
     secure: true,
-    auth: { user: env.GMAIL_USER!, pass: env.GMAIL_APP_PASSWORD!.replace(/\s/g, "") },
+    auth: {
+      user: env.GMAIL_USER!,
+      pass: env.GMAIL_APP_PASSWORD!.replace(/\s/g, ""),
+    },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     logger: false,
   });
-  await client.connect();
+  // A socket error must fail this job without terminating the worker.
+  client.on("error", () => client.close());
+  return client;
+}
+type DraftMailbox = {
+  connect(): Promise<unknown>;
+  list(): Promise<{ path: string; specialUse?: string }[]>;
+  mailboxOpen(path: string): Promise<unknown>;
+  search(
+    query: { header: { "Message-ID": string } },
+    options: { uid: true },
+  ): Promise<number[] | false | undefined>;
+  append(path: string, raw: string, flags: string[]): Promise<unknown>;
+  logout(): Promise<unknown>;
+};
+// The worker holds the draft row lock. If APPEND succeeded but its reply or
+// the database commit was lost, a retry can recognize the copy in Drafts.
+export async function saveDraft(
+  to: string,
+  subject: string,
+  body: string,
+  draftId: number,
+  createClient: () => DraftMailbox = gmailClient,
+) {
+  if (!gmailReady() || !Number.isSafeInteger(draftId) || draftId < 1)
+    throw Error("Gmail draft unavailable");
+  const from = env.GMAIL_USER!;
+  const key = createHash("sha256")
+    .update(JSON.stringify([from, to, draftId]))
+    .digest("hex")
+    .slice(0, 32);
+  const messageId = "<etc-" + key + "@etc.invalid>";
+  const raw =
+    "Message-ID: " + messageId + "\r\n" + message(from, to, subject, body);
+  const client = createClient();
   try {
+    await client.connect();
     const drafts =
       (await client.list()).find((m) => m.specialUse === "\\Drafts")?.path ??
       "[Gmail]/Drafts";
-    await client.append(drafts, message(env.GMAIL_USER!, to, subject, body), ["\\Draft"]);
+    await client.mailboxOpen(drafts);
+    const matches = await client.search(
+      { header: { "Message-ID": messageId } },
+      { uid: true },
+    );
+    if (!Array.isArray(matches)) throw Error("Draft lookup failed");
+    if (!matches.length && !(await client.append(drafts, raw, ["\\Draft"])))
+      throw Error("Draft append failed");
+  } catch {
+    // Do not persist provider diagnostics, login details or message contents.
+    throw Error("Gmail could not verify or save this draft");
   } finally {
     await client.logout().catch(() => {});
   }

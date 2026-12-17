@@ -19,8 +19,8 @@ import { sha, itemSchema } from "./intent.ts";
 import { action, dataset, id, providers } from "./workflow.ts";
 import { ingest } from "./ingest.ts";
 import { health, missing } from "./adapters.ts";
-import { dmLink, gmailLink, platform, whatsappLink } from "./contacts.ts";
-import { gmailReady } from "./gmail.ts";
+import { dmLink, gmailLink, platform, safeProfile, whatsappLink } from "./contacts.ts";
+import { mailboxConfigured } from "./workflow.ts";
 const env = process.env;
 const same = (a: unknown, b?: string) =>
   typeof a === "string" &&
@@ -39,6 +39,8 @@ function listen() {
       c.on("error", () => {
         listening = undefined;
         c.release(true);
+        for (const response of live) response.end();
+        live.clear();
       });
       await c.query("listen leads");
       return c;
@@ -176,7 +178,7 @@ export function app() {
       ),
     });
   });
-  const real = "c.intent='Demand' and o.qualified and not o.synthetic and o.removed_at is null";
+  const real = "o.qualified and not o.synthetic";
   api.get("/api/dash", async (req, res) => {
     const q = (s: string) => rows(pool, s);
     const [totals, bySource, byCountry, byDay, beat] = await Promise.all([
@@ -185,29 +187,30 @@ export function app() {
         `select count(*)::int leads,count(*) filter(where o.created>=current_date)::int today,
           count(*) filter(where o.contacted_at is null)::int open,
           (select count(*)::int from opportunities x where x.contacted_at is not null and not x.synthetic) contacted,
-          count(*) filter(where o.contacted_at is null and exists(select 1 from contact_channels h where h.opportunity=o.id and h.channel='WhatsApp'))::int whatsapp,
-          count(*) filter(where o.contacted_at is null and exists(select 1 from contact_channels h where h.opportunity=o.id and h.channel='Email'))::int email,
-          count(*) filter(where o.contacted_at is null and exists(select 1 from contact_channels h where h.opportunity=o.id and h.channel='Social'))::int dm
-         from opportunities o join classifications c on c.opportunity=o.id where ${real}`,
+          count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='WhatsApp'))::int whatsapp,
+          count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Email'))::int email,
+          count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Social'))::int dm
+         from leads o where ${real}`,
       ),
       q(
         `select s.id,s.name,s.kind,s.enabled,count(o.id)::int leads,count(o.id) filter(where o.created>=current_date)::int today,
-          (select max(created) from discovery_runs r where r.source=s.id and r.failure is null) last_ok,
-          (select failure from discovery_runs r where r.source=s.id order by id desc limit 1) last_error
-         from sources s left join (opportunities o join classifications c on c.opportunity=o.id and ${real}) on o.source=s.id
+          (select max(created) from discovery_runs r where r.source=s.id and not r.synthetic and r.failure is null) last_ok,
+          (select failure from discovery_runs r where r.source=s.id and not r.synthetic order by id desc limit 1) last_error
+         from sources s left join leads o on o.source=s.id and ${real}
          group by s.id order by leads desc,s.priority desc`,
       ),
       q(
-        `select coalesce(o.country,'Unknown') country,count(*)::int leads from opportunities o join classifications c on c.opportunity=o.id where ${real} group by 1 order by (coalesce(o.country,'Unknown')='Unknown'),leads desc limit 12`,
+        `select coalesce(o.country,'Unknown') country,count(*)::int leads from leads o where ${real} group by 1 order by (coalesce(o.country,'Unknown')='Unknown'),leads desc limit 12`,
       ),
       q(
         `select d::date::text as day,count(o.id)::int leads from generate_series(current_date-13,current_date,interval '1 day') d
-         left join (opportunities o join classifications c on c.opportunity=o.id and ${real}) on o.created::date=d::date group by d order by d`,
+         left join leads o on ${real} and o.created::date=d::date group by d order by d`,
       ),
       one(pool, "select seen>now()-interval '1 minute' healthy from heartbeats where name='worker'"),
     ]);
     res.json({
       totals,
+      services: await q("select id,name from valid_services order by name"),
       // Manual-import and switched-off sources (e.g. YouTube) only show once they hold leads; discovery sources show when their keys are present.
       bySource: bySource
         .map((s) => ({ ...s, ready: s.kind !== "import" && !missing(s.id).length }))
@@ -216,23 +219,24 @@ export function app() {
       byDay,
       worker: !!beat?.healthy,
       discovery: env.DISCOVERY_ENABLED === "true",
-      gmail: gmailReady(),
+      gmail: await mailboxConfigured(pool),
     });
   });
   // Live updates: one LISTEN connection fans out to every open dashboard.
   api.get("/api/live", async (req, res) => {
     listen();
-    await listening;
+    if (!(await listening)) { res.sendStatus(503); return; }
     res.set({ "Content-Type": "text/event-stream", Connection: "keep-alive" }).flushHeaders();
     res.write("retry: 3000\n\n");
     live.add(res);
     req.on("close", () => live.delete(res));
   });
+  const showFixtures = new URL(env.DATABASE_URL!).pathname === "/etc_test";
   const tabs: Record<string, string> = {
     leads: "o.removed_at is null and o.contacted_at is null",
-    whatsapp: "o.removed_at is null and o.contacted_at is null and exists(select 1 from contact_channels h where h.opportunity=o.id and h.channel='WhatsApp')",
-    dm: "o.removed_at is null and o.contacted_at is null and exists(select 1 from contact_channels h where h.opportunity=o.id and h.channel='Social')",
-    email: "o.removed_at is null and o.contacted_at is null and exists(select 1 from contact_channels h where h.opportunity=o.id and h.channel='Email')",
+    whatsapp: "o.removed_at is null and o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='WhatsApp')",
+    dm: "o.removed_at is null and o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Social')",
+    email: "o.removed_at is null and o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Email')",
     contacted: "o.contacted_at is not null",
   };
   api.get("/api/list", async (req, res) => {
@@ -245,32 +249,38 @@ export function app() {
       .parse(req.query);
     const data = await rows(
       pool,
-      `select o.id,o.created,o.country,o.author,o.contacted_at,o.removed_at,o.synthetic,s.id source,s.name source_name,l.name language,c.need,a.score,left(r.body,1500) body,r.url,
-        coalesce((select json_agg(json_build_object('id',h.id,'channel',h.channel,'ref',h.contact_ref,'draft',
-          (select json_build_object('id',x.id,'subject',x.subject,'body',x.body,'gmail',x.gmail_state,'error',x.gmail_error) from communication_drafts x where x.channel_id=h.id and x.status<>'Revoked' order by x.id desc limit 1)) order by h.channel)
-          from contact_channels h where h.opportunity=o.id),'[]') channels,
+      `select o.id,o.created,o.country,o.author,o.contacted_at,o.removed_at,o.synthetic,o.source,o.source_name,
+        o.language,o.need,o.score,o.reasons,o.published,o.qualified as current,k.id service,left(o.body,1500) body,o.url,
+        coalesce((select json_agg(json_build_object('id',h.id,'channel',h.channel,'ref',h.contact_ref,
+          'allowed',coalesce(h.allowed and o.qualified,false),'needsPermission',h.needs_permission and o.qualified,'draft',
+          (select json_build_object('id',x.id,'subject',x.subject,'body',x.body,'status',x.status,
+            'correction',v.correction,'gmail',x.gmail_state,'error',case when x.gmail_state='Failed' then 'Gmail save failed' end)
+           from communication_drafts x left join communication_reviews v on v.draft=x.id
+           where x.channel_id=h.id and x.status<>'Revoked' and h.allowed and o.qualified and k.id is not null
+           order by x.id desc limit 1)) order by h.channel)
+          from channels h where h.opportunity=o.id and h.channel in ('WhatsApp','Email','Social')),'[]') channels,
         count(*) over()::int total
-       from opportunities o join classifications c on c.opportunity=o.id and c.intent='Demand' and o.qualified join lead_scores a on a.opportunity=o.id
-       join sources s on s.id=o.source join languages l on l.id=o.lang
-       join lateral (select body,url from raw_events where opportunity=o.id order by id limit 1) r on true
-       where ${tabs[p.tab]} and ($1='' or position(lower($1) in lower(r.body||' '||coalesce(o.country,'')||' '||s.name))>0)
+       from leads o left join valid_services k on k.id=o.service
+       where ($3::boolean or not o.synthetic) and ${p.tab === "contacted" ? "true" : "o.qualified"} and ${tabs[p.tab]}
+       and ($1='' or position(lower($1) in lower(o.body||' '||coalesce(o.country,'')||' '||o.source_name))>0)
        order by ${p.tab === "contacted" ? "o.contacted_at desc," : ""}o.id desc limit 50 offset $2`,
-      [p.q, (p.page - 1) * 50],
+      [p.q, (p.page - 1) * 50, showFixtures],
     );
     res.json(
       data.map((r) => ({
         ...r,
         channels: r.channels.map((h: any) => {
-          const body = h.draft?.body ?? "";
+          const body = h.draft?.correction ?? h.draft?.body ?? "";
           return {
             ...h,
             platform: h.channel === "Social" ? platform(h.ref) : h.channel,
-            link:
-              h.channel === "WhatsApp"
+            link: !h.allowed || r.synthetic || r.contacted_at || h.draft?.status !== "Approved"
+              ? null
+              : h.channel === "WhatsApp"
                 ? whatsappLink(h.ref, body)
                 : h.channel === "Email"
                   ? gmailLink(h.ref, h.draft?.subject ?? "", body)
-                  : dmLink(h.ref, body),
+                  : safeProfile(h.ref) ? dmLink(h.ref, body) : null,
           };
         }),
       })),
