@@ -389,7 +389,7 @@ export function classify(
   const age = x.published
     ? (Date.now() - Date.parse(x.published)) / 86400000
     : null;
-  const stale = age !== null && age > 60;
+  const stale = age !== null && age > 7; // owner rule: nothing older than a week
   const demand = !!m && lang !== "und" && signal && !blocked && !stale;
   const team =
     /team|company|employees|staff|corporat|equipo|empresa|equipe/.test(t);

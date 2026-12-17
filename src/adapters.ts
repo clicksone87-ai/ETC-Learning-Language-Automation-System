@@ -169,8 +169,22 @@ export async function apifyBudget(get = fetch) {
   check(Number.isFinite(used) && used < Number(env.APIFY_BUDGET_USD || 4.5), "Apify monthly budget reached");
 }
 // One search engine per hour in turn, all sharing SerpApi's 250 free searches a month.
-const serpEngines = ["google", "bing", "duckduckgo", "yahoo"];
+// Only engines that filter to the past week server-side (Bing and Yahoo results carry no date).
+const serpEngines = ["google", "duckduckgo"];
 const weekAgo = () => new Date(Date.now() - 7 * 86400000);
+const dayAgo = () => new Date(Date.now() - 86400000);
+// Owner rule: social posts at most 24 hours old, everything else at most 7 days.
+export const social = [
+  "bluesky", "mastodon", "lemmy", "reddit", "x", "xcommunity", "apifyx", "apifyli", "apifyfb", "fbsearch",
+  "fbgroups", "ighashtags", "instagram", "facebook", "threads", "telegram", "hackernews", "stackexchange",
+];
+// These APIs already return only the past week, so an undated result from them is still recent.
+const weekFiltered = ["google", "search", "duckduckgo", "serpapi", "searchapi", "tavily", "exa", "firecrawl", "you"];
+export function fresh(source: string, x: Item, now = Date.now()) {
+  const t = x.published ? Date.parse(x.published) : NaN;
+  if (Number.isNaN(t)) return !social.includes(source) && weekFiltered.includes(source);
+  return now - t <= (social.includes(source) ? 86400000 : 7 * 86400000);
+}
 const list = (v: any): any[] => (Array.isArray(v) ? v : v ? [v] : []);
 function clean(v: any) {
   return String(v?.["#text"] ?? v ?? "")
@@ -527,7 +541,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
             params = { q: q.phrase, type_: "Posts", sort: "New", limit: "25" };
             break;
           case "bluesky":
-            params = { q: q.phrase, lang: q.lang, sort: "latest", limit: "25" };
+            params = { q: q.phrase, lang: q.lang, sort: "latest", limit: "25", since: dayAgo().toISOString() };
             // Without an app password, search runs on the public AppView (no login, no paging).
             if (!env.BLUESKY_APP_PASSWORD || !env.BLUESKY_HANDLE) {
               base = "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts";
@@ -563,7 +577,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "google":
           case "search":
             base = env.SEARX_URL!;
-            params = { q: q.phrase, language: q.lang, format: "json" };
+            params = { q: q.phrase, language: q.lang, format: "json", time_range: "week" };
             if (id === "google") params.engines = "google";
             break;
           case "reddit":
@@ -658,7 +672,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
               query: q.phrase,
               tags: "(story,comment)",
               hitsPerPage: "30",
-              numericFilters: "created_at_i>" + Math.floor(+weekAgo() / 1000),
+              numericFilters: "created_at_i>" + Math.floor(+dayAgo() / 1000),
             };
             break;
           case "stackexchange":
@@ -671,7 +685,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
               sort: "creation",
               filter: "withbody",
               pagesize: "25",
-              fromdate: String(Math.floor(+weekAgo() / 1000)),
+              fromdate: String(Math.floor(+dayAgo() / 1000)),
             };
             break;
           case "apifyfb":
@@ -686,8 +700,8 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
               id === "apifyfb"
                 ? { query: q.phrase, resultsCount: 20, searchType: "latest" }
                 : id === "apifyli"
-                  ? { searchQueries: [q.phrase], maxPosts: 20, postedLimit: "week", sortBy: "date" }
-                  : { searchTerms: [q.phrase + " -filter:retweets"], maxItems: 20, queryType: "Latest", lang: q.lang };
+                  ? { searchQueries: [q.phrase], maxPosts: 20, postedLimit: "24h", sortBy: "date" }
+                  : { searchTerms: [q.phrase + " -filter:retweets"], maxItems: 20, queryType: "Latest", lang: q.lang, since_time: Math.floor(+dayAgo() / 1000) };
             break;
           case "telegram":
             check(/^[\d]+:[\w-]+$/.test(env.TELEGRAM_BOT_TOKEN!));
@@ -717,7 +731,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           : sidecar || (["search", "google"].includes(id) && url.hostname === "searxng")
               ? // Fixed internal containers skip the public-endpoint guard; browser scrapers can be slow.
                 await (async () => {
-                  const r = await fetch(url, { signal: AbortSignal.timeout(sidecar ? 110000 : 15000) });
+                  const r = await fetch(url, { signal: AbortSignal.timeout(sidecar ? 170000 : 15000) });
                   if (!r.ok) throw Error("HTTP " + r.status + " " + (await r.text()).slice(0, 200));
                   return r.text();
                 })()
