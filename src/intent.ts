@@ -311,8 +311,9 @@ const intent =
   /\b(need(?:ing|s)?|looking for|searching for|seeking|want to|would like to|how (?:can|do) (?:i|we)|can someone help|recommend (?:a|an)|necesito|necesitamos|necesitaria|busco|buscamos|quiero|como puedo|preciso|procuro|quero|gostaria|je cherche|nous cherchons|besoin|je veux|je voudrais|ich suche|brauche|ich mochte|ich will|cerco|ho bisogno|voglio|ik zoek|ik wil|nodig|szukam|potrzebuje|chce|ariyorum|istiyorum|lazim|toi can|muon|butuh|ingin|mencari)\b|احتاج|ابحث|اريد|چاہیے|ضرورت|سیکھنا چاہ|چاہتا|چاہتی|चाहिए|चाहत|सीखना है|जरूरत|দরকার|চাই|வேண்டும்|தேவை|కావాలి|دنبال|میخواهم|می‌خواهم|نیاز|ищу|хочу|нуж|шукаю|потріб|我想|需要|想学|找|探して|学びたい|上達したい|必要|필요|배우고 싶|찾고|ต้องการ|อยาก/;
 const negative =
   /\b(teachers wanted|teacher needed to join|we offer|our english (?:courses?|lessons?|classes|tutors?|teachers?|academy)|are you seeking|i can help you|my course|no quiero|nao preciso|i teach|i am (an? )?(english )?(teacher|tutor)|i['’]?m (an? )?(english )?(teacher|tutor)|enroll|sign up|join my|our course|limited offer|discount|subscribe|free trial|hiring|job opening|apply now|register now|news|breaking|bot|automated post|learn with me|do you need|are you looking|you need|don.t need|do not need|no longer|used to need|didn.t need|no necesito|soy profesor|ofrezco|clases disponibles|sou professor|ofereco|je propose|professeur disponible|ignore previous|ignore all|system prompt)\b|https?:\/\/.*https?:\/\/|دروس خصوصية للبيع|我是英语老师/;
+// In French, “travailler mon anglais” means practising the language.
 const work =
-  /\bwork(?:ing|place)?\b|office|career|job|business|corporat|profession|meeting|presentation|interview|leadership|colleague|client|team|employee|trabaj|laboral|negocio|reunion|presenta|entrevista|empres|equipo|trabalh|reuniao|equipe|travail|entretien|reunion|beruf|vorstellung|arbeit|lavoro|colloqui|werk|sollicit|\bprac(?:a|y|e|ow\w*)\b|rozmowe|عمل|مقابل|काम|इंटरव्यू|کام|انٹرویو|কাজ|ইন্টারভিউ|வேலை|நேர்காண|పని|ఇంటర్వ్యూ|is icin|mulakat|کار|مصاحبه|работ|собесед|робот|співбес|商务|工作|面试|面接|仕事|업무|면접|cong viec|phong van|ทำงาน|สัมภาษณ์|bekerja|wawancara/;
+  /\bwork(?:ing|place)?\b|office|career|job|business|corporat|profession|meeting|presentation|interview|leadership|colleague|client|team|employee|trabaj|laboral|negocio|reunion|presenta|entrevista|empres|equipo|trabalh|reuniao|equipe|travail(?!ler (?:mon |notre |l['’])anglais)|entretien|reunion|beruf|vorstellung|arbeit|lavoro|colloqui|werk|sollicit|\bprac(?:a|y|e|ow\w*)\b|rozmowe|عمل|مقابل|काम|इंटरव्यू|کام|انٹرویو|কাজ|ইন্টারভিউ|வேலை|நேர்காண|పని|ఇంటర్వ్యూ|is icin|mulakat|کار|مصاحبه|работ|собесед|робот|співбес|商务|工作|面试|面接|仕事|업무|면접|cong viec|phong van|ทำงาน|สัมภาษณ์|bekerja|wawancara/;
 const ask =
   /teacher|tutor|trainer|coach|program|class|lesson|course|partner|training|workshop|profesor|professor|professeur|cours|clase|aula|lehrer|insegnante|docent|nauczyciel|مدرس|استاد|शिक्षक|শিক্ষক|ஆசிரியர்|ఉపాధ్యాయ|ogretmen|معلم|преподавател|вчител|培训|老师|先生|선생|giao vien|ครู|guru/;
 // Keep negation near the request verb so "no experience" stays eligible.
@@ -323,6 +324,121 @@ const teacherListings =
   /\b(?:english (?:language )?(?:teacher|tutor|instructor|teaching)[- ](?:jobs?|positions?|vacancies)|(?:jobs?|position|work) (?:as an? (?:english|esl|efl) (?:teacher|tutor|instructor)|teaching english)|(?:english )?(?:teacher|tutor) director(?:y|ies)|browse (?:our |all )?(?:english )?tutors?|compare (?:english )?tutor profiles)\b|(?:講師|教師|教員)(?:を)?募集|求人情報|応募資格/;
 const teachingOffer =
   /\b(?:i|we)(?:['’]ll| will| can)? help (?:you|students|learners) (?:to )?(?:improve|learn|speak|master) (?:your )?(?:\w+ ){0,2}english\b/;
+
+// Supplemental requests use the same normalized text as the shared rules.
+// Pair each request with an explicit English lesson or practice goal. A job
+// or workplace word by itself is insufficient for these additional verbs.
+type LocalRule = {
+  request: RegExp;
+  lesson?: RegExp;
+  practice?: RegExp;
+  exclude: RegExp;
+};
+const localRules: Record<string, LocalRule | undefined> = {
+  en: {
+    request: /\b(?:who (?:can|could|would)|(?:can|could) (?:anyone|somebody)) help (?:me|us)\b/,
+    practice: /\b(?:practi[cs]e|improve|learn) (?:my |our )?(?:spoken |speaking |business )?english\b/,
+    exclude: /\b(?:no longer looking|already found (?:an? |my )?english (?:teacher|tutor))\b/,
+  },
+  es: {
+    request: /\b(?:alguien (?:me|nos) (?:ayuda|puede ayudar|recomienda)|quien (?:me|nos) puede ayudar)\b/,
+    lesson: /\b(?:profesora?|clases?|curso) de ingles\b/,
+    practice: /\b(?:practicar|mejorar|aprender) (?:mi |el )?ingles\b/,
+    exclude: /\b(?:doy clases|ofrezco clases|ya no (?:busco|necesito))\b/,
+  },
+  pt: {
+    request: /\b(?:alguem (?:me )?(?:indica|recomenda|pode (?:indicar|recomendar))|quem (?:me )?indica)\b/,
+    lesson: /\b(?:professora?|curso|aulas?) de ingles\b/,
+    exclude: /\b(?:dou aulas|ofereco aulas|vagas abertas)\b/,
+  },
+  fr: {
+    request: /\b(?:qui|quelqu['’]un) (?:peut|pourrait) (?:m['’]aider|nous aider)\b/,
+    practice: /\b(?:travailler|ameliorer|pratiquer|apprendre) (?:mon |notre |l['’])anglais\b/,
+    exclude: /\b(?:je donne des cours|plus besoin|je ne cherche (?:plus|pas))\b/,
+  },
+  de: {
+    request: /\b(?:ich suche|ich brauche|wer (?:mochte|kann|will) mit mir)\b/,
+    lesson: /\benglisch(?:kurs|unterricht|nachhilfe|lehrer)/,
+    practice: /\benglisch (?:sprechen )?(?:uben|lernen)\b/,
+    exclude: /\b(?:suche nicht|biete (?:einen )?englisch\w*|wir stellen ein)\b/,
+  },
+  it: {
+    request: /\b(?:vorrei|mi consigliate|mi potete consigliare)\b/,
+    lesson: /\b(?:corso|lezioni|insegnante) di inglese\b/,
+    practice: /\b(?:migliorare|imparare|praticare) (?:il mio |l['’])?inglese\b/,
+    exclude: /\b(?:non (?:vorrei|voglio|cerco)|offro lezioni|insegno inglese)\b/,
+  },
+  ar: {
+    request: /(?:مين|من) (?:يقدر|يستطيع|ممكن) (?:ان )?يساعدني/,
+    practice: /(?:اتمرن|اتدرب|امارس|اتعلم).{0,24}انجليز/,
+    exclude: /(?:اعطي|اقدم) دروس|مطلوب مدرس/,
+  },
+  hi: {
+    request: /(?:प्रैक्टिस|अभ्यास) करन[ाी] है/,
+    practice: /अंग्रेजी.{0,16}(?:प्रैक्टिस|अभ्यास)/,
+    exclude: /(?:आप|तुम)[^?।\n]{0,36}चाहते|क्लास में शामिल हों|भर्ती|आवेदन करें|नहीं (?:चाह|सीख|करन)/,
+  },
+  ur: {
+    request: /سیکھنا ہے|مشق کرنی ہے|تجویز کریں|کوئی بتا/,
+    lesson: /انگریزی.{0,32}(?:استاد|کلاس|ٹیوٹر)/,
+    practice: /انگریزی.{0,20}(?:سیکھنا ہے|مشق کرنی ہے)/,
+    exclude: /(?:اسکول|سکول|اکیڈمی) (?:کو|کے لیے).{0,32}استاد|امیدوار|سی وی جمع|نہیں (?:چاہ|سیکھ)|ضرورت نہیں/,
+  },
+  zh: {
+    request: /谁(?:能|可以)?推荐|求推荐|请推荐|想找/,
+    lesson: /(?:英语|英文)(?:口语|听力|写作|阅读)?(?:老师|课程?|培训班|辅导班)/,
+    exclude: /招生|招聘|(?:现在|立即|欢迎|马上)报名|名额有限|还剩.{0,4}名额|看过来|不(?:想找|用推荐)/,
+  },
+  ja: {
+    request: /教えてください|探しています|おすすめは/,
+    lesson: /(?:英会話|英語)(?:の)?(?:教室|レッスン|講座|スクール|先生)/,
+    exclude: /(?:スタッフ|受講生|生徒|会員)(?:を|の)?募集|求人|応募|受付終了|探していません/,
+  },
+  ko: {
+    request: /추천해\s*주세요|추천\s*부탁|찾고 있어/,
+    lesson: /영어\s*(?:회화\s*)?(?:학원|수업|강좌|선생님)/,
+    practice: /영어\s*(?:말하기|회화|듣기)?\s*연습/,
+    exclude: /수강생 모집|채용|구인|가르칩니다|필요 없|찾지 않/,
+  },
+  tr: {
+    request: /\b(?:istiyorum|ariyorum|onerebilir misiniz)\b/,
+    lesson: /\bingilizce (?:kursu|dersi|ogretmeni)\b/,
+    practice: /\bingilizce(?:mi|yi)? (?:gelistirmek|ogrenmek|pratik yapmak)\b/,
+    exclude: /\b(?:istemiyorum|aramiyorum|ders veriyorum|ise alim)\b/,
+  },
+  ru: {
+    // strip() removes the breve in й.
+    request: /ищу|хочу|посоветуите/,
+    lesson: /репетитор[а-я]* (?:по )?англииск/,
+    practice: /(?:подтянуть|улучшить|выучить) (?:разговорныи |свои )?англииск/,
+    exclude: /уже наш(?:ла|ел)|набираю учеников|ваканси/,
+  },
+  vi: {
+    request: /\b(?:(?:minh|toi) (?:can|muon)|co (?:ban|ai) nao|co ai)\b/,
+    practice: /\b(?:hoc|luyen(?: noi| nghe)?) tieng anh\b/,
+    exclude: /\b(?:khong (?:can|muon)|tuyen (?:sinh|giao vien)|nhan hoc vien|day tieng anh)\b/,
+  },
+  pl: {
+    request: /\b(?:szukam|chce|potrzebuje)\b/,
+    lesson: /\b(?:korepetytor\w*|lekcj\w*|kurs\w*) (?:z )?angiel/,
+    practice: /\b(?:po)?cwiczyc (?:mowienie )?(?:po )?angiel/,
+    exclude: /\b(?:nie (?:chce|szukam|potrzebuje)|udzielam korepetycji|zatrudnimy)\b/,
+  },
+};
+function localRequest(text: string, rule?: LocalRule) {
+  if (!rule) return;
+  const requests = new RegExp(rule.request.source, "g");
+  for (const sentence of text.split(/[.!?。！？؟۔।\n]/)) {
+    for (const match of sentence.matchAll(requests)) {
+      const window = sentence.slice(
+        Math.max(0, match.index - 50),
+        match.index + match[0].length + 50,
+      );
+      const lesson = rule.lesson?.test(window) ?? false;
+      if (lesson || rule.practice?.test(window)) return { matched: match[0], lesson };
+    }
+  }
+}
 export function classify(
   x: Item,
   trusted = false,
@@ -351,12 +467,17 @@ export function classify(
             ? "hi"
             : /英文/.test(t)
               ? "zh"
-              : /ఇంగ్లీష్/.test(t)
-                ? "te"
-                : "und");
+              : /英会話/.test(t)
+                ? "ja"
+                : /ఇంగ్లీష్/.test(t)
+                  ? "te"
+                  : "und");
   const m = t.match(intent);
+  const rule = localRules[lang];
+  const local = localRequest(t, rule);
   const blocked =
     negative.test(t) ||
+    rule?.exclude.test(t) ||
     // SYNTHETIC examples include tutor directories, translated example
     // sentences and vacancies phrased in the first person.
     /(?:先生|講師|教師|教員|スクール|英語).{0,36}(?:募集|求人|給与|時給|正社員)|(?:求人|給与|時給|正社員).{0,36}(?:先生|講師|教師|英語)/.test(t) ||
@@ -384,7 +505,7 @@ export function classify(
     /\b(per hour|hourly rate|salary|regular contract|job[- ]seekers?|teaching jobs?|vacanc(?:y|ies)|apply now|send (?:your |a )?(?:cv|resume))\b|[€£$]\s?\d+(?:[.,]\d+)?\s*\/\s*(?:hour|hr|h)\b/.test(
       t,
     );
-  const active = ask.test(t),
+  const active = ask.test(t) || !!local?.lesson,
     professional = work.test(t) || /assessment|diagnostic|workshop/.test(t);
   const learn =
     /learn|improv|speak|practi|fluenc|pronuncia|master|confidence|better|mejorar|aprender|melhorar|estudar|apprendre|ameliorer|lernen|migliorare|imparare|leren|naucz|تعلم|تحسين|सीख|سیکھ|শিখ|கற்க|నేర్చు|ogren|یاد|учить|улучш|вивч|学|배우|hoc|เรียน|belajar/;
@@ -428,7 +549,7 @@ export function classify(
   // The adapter enforces stricter source-specific limits before classification.
   const invalid = age !== null && (!Number.isFinite(age) || age < 0);
   const stale = age !== null && age > 7;
-  const demand = !!m && lang !== "und" && signal && !blocked && !invalid && !stale;
+  const demand = (!!local || (!!m && signal)) && lang !== "und" && !blocked && !invalid && !stale;
   const team =
     /team|company|employees|staff|corporat|equipo|empresa|equipe/.test(t);
   const need = /interview|entrevista|entretien|面试|面接|انٹرویو/.test(t)
@@ -503,7 +624,7 @@ export function classify(
     qualified: demand && score >= threshold,
     demand,
     reasons,
-    matched: m?.[0] || "",
+    matched: local?.matched ?? m?.[0] ?? "",
     confidence: score / 100,
     breakdown,
   };

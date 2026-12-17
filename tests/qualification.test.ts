@@ -2,10 +2,72 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fresh, social } from "../src/adapters.ts";
 import { classify, itemSchema } from "../src/intent.ts";
+import { holdout } from "./intent-holdout.ts";
 
 const now = Date.parse("2026-12-17T10:23:45.000Z");
 const day = 86_400_000;
 const request = { synthetic: true, text: "I need an English tutor for work." };
+// The original holdout is now a regression set. Its labels predate tuning.
+test("SYNTHETIC frozen multilingual requests and non-demand examples", () => {
+  for (const { lang, text, demand } of holdout) {
+    const result = classify({ synthetic: true, text });
+    assert.equal(result.lang, lang, text);
+    assert.equal(result.demand, demand, text);
+    if (demand) assert.ok(result.matched, text);
+    else assert.equal(result.score, 0, text);
+  }
+});
+
+test("SYNTHETIC practice requests alone carry no workplace service match", () => {
+  for (const text of [
+    "Could anyone help us improve our spoken English?",
+    "¿Quién nos puede ayudar a aprender inglés?",
+    "Alguém pode recomendar aulas de inglês?",
+    "Qui peut m’aider à travailler mon anglais ?",
+    "Vorrei imparare l’inglese da zero.",
+    "मुझे अंग्रेज़ी का अभ्यास करना है।",
+    "مجھے انگریزی کی مشق کرنی ہے۔",
+    "请推荐英语口语课，什么时候开课，怎么报名？",
+    "Посоветуйте репетитора по английскому для начинающих.",
+  ]) {
+    const result = classify({ synthetic: true, text });
+    assert.equal(result.demand, true, text);
+    assert.equal(result.service, null, text);
+  }
+  const text = "Qui peut m’aider à travailler mon anglais pour le travail ?";
+  assert.equal(classify({ synthetic: true, text }).service, "professional");
+});
+
+test("SYNTHETIC nearby requests for other services, negations and ads stay excluded", () => {
+  for (const text of [
+    "Who can help me translate my CV into English for a job?",
+    "Can anyone help me fix my bike? I practise speaking English on the radio.",
+    "¿Alguien me recomienda un guía que hable inglés para el trabajo?",
+    "Alguém indica uma agência de tradução para inglês?",
+    "Qui peut m’aider à imprimer un contrat en anglais pour le travail ?",
+    "Ich suche keinen Englischkurs für meine Arbeit.",
+    "Non vorrei migliorare il mio inglese, preferisco studiare greco.",
+    "مين يقدر يساعدني في ترجمة إعلان العمل بالإنجليزي؟",
+    "क्या आप अंग्रेज़ी सीखना चाहते हैं? हमारी कक्षा में शामिल हों।",
+    "मुझे अंग्रेजी की प्रैक्टिस नहीं करनी है।",
+    "ہمارے سکول کے لیے انگریزی کے استاد کی ضرورت ہے۔",
+    "مجھے انگریزی کے استاد نے بلایا۔",
+    "مجھے انگریزی نہیں سیکھنی ہے۔",
+    "想学英语吗？现在报名参加我们的培训班。",
+    "请推荐一位英语翻译，明天有工作会议。",
+    "英会話スクールの講師を募集しています。仕事内容を教えてください。",
+    "영어 회화 학원 강사 채용 공고를 추천해 주세요.",
+    "İngilizcemi geliştirmek istemiyorum, başka bir dil öğreneceğim.",
+    "Не хочу подтянуть разговорный английский.",
+    "Mình không cần học tiếng Anh nữa.",
+    "Nie chcę ćwiczyć mówienia po angielsku.",
+  ]) {
+    const result = classify({ synthetic: true, text });
+    assert.equal(result.demand, false, text);
+    assert.equal(result.score, 0, text);
+  }
+});
+
 test("SYNTHETIC recruitment, directory and example sentences are not buyer evidence", () => {
   for (const text of [
     "I need an English teacher. A tutor can help you speak with confidence.",
