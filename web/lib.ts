@@ -1,0 +1,121 @@
+import {
+  siWhatsapp,
+  siGmail,
+  siReddit,
+  siBluesky,
+  siX,
+  siInstagram,
+  siFacebook,
+  siTelegram,
+  siGoogle,
+  siMastodon,
+  siLemmy,
+  siYcombinator,
+  siStackexchange,
+  siDuckduckgo,
+} from "simple-icons";
+export const brands: Record<string, { path: string; hex: string }> = {
+  WhatsApp: siWhatsapp,
+  Email: siGmail,
+  Gmail: siGmail,
+  Reddit: siReddit,
+  Bluesky: siBluesky,
+  X: siX,
+  Instagram: siInstagram,
+  Facebook: siFacebook,
+  Telegram: siTelegram,
+  reddit: siReddit,
+  hackernews: siYcombinator,
+  stackexchange: siStackexchange,
+  duckduckgo: siDuckduckgo,
+  apifyfb: siFacebook,
+  fbsearch: siFacebook,
+  fbgroups: siFacebook,
+  apifyx: siX,
+  xcommunity: siX,
+  bluesky: siBluesky,
+  facebook: siFacebook,
+  instagram: siInstagram,
+  telegram: siTelegram,
+  google: siGoogle,
+  search: siGoogle,
+  x: siX,
+  Mastodon: siMastodon,
+  mastodon: siMastodon,
+  Lemmy: siLemmy,
+  lemmy: siLemmy,
+};
+export type Channel = {
+  id: number;
+  channel: "WhatsApp" | "Email" | "Social";
+  platform: string;
+  ref: string;
+  link: string;
+  draft: null | {
+    id: number;
+    subject: string;
+    body: string;
+    gmail: string | null;
+    error: string | null;
+  };
+};
+export type Lead = {
+  id: number;
+  created: string;
+  country: string | null;
+  author: string | null;
+  contacted_at: string | null;
+  removed_at: string | null;
+  synthetic: boolean;
+  source: string;
+  source_name: string;
+  language: string;
+  need: string | null;
+  score: number;
+  body: string;
+  url: string | null;
+  channels: Channel[];
+  total: number;
+};
+export const tabs = [
+  ["overview", "Overview"],
+  ["leads", "Leads"],
+  ["whatsapp", "WhatsApp"],
+  ["dm", "Social DMs"],
+  ["email", "Gmail drafts"],
+  ["contacted", "Contacted"],
+] as const;
+export type Tab = (typeof tabs)[number][0];
+export async function api(path: string, body?: unknown) {
+  const r = await fetch("/api/" + path, {
+    method: body ? "POST" : "GET",
+    headers: { "Content-Type": "application/json", "X-ETC": "1" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const value = await r.json().catch(() => ({}));
+  if (!r.ok) throw Error(value.error || "Request failed. Please retry.");
+  return value;
+}
+// Each tab's first page is kept in memory, so switching tabs renders instantly and refreshes quietly.
+export const cache = new Map<string, { rows: Lead[]; total: number; page: number }>();
+export async function list(tab: string, page = 1, q = "") {
+  const rows: Lead[] = await api(
+    "list?" + new URLSearchParams({ tab, page: String(page), q }),
+  );
+  return { rows, total: rows[0]?.total ?? 0 };
+}
+export function prefetch() {
+  for (const [id] of tabs)
+    if (id !== "overview" && !cache.has(id))
+      list(id).then((r) => cache.set(id, { ...r, page: 1 }), () => {});
+}
+export function ago(iso: string, now = Date.now()) {
+  const s = Math.max(0, (now - Date.parse(iso)) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  if (s < 86400 * 30) return Math.floor(s / 86400) + "d ago";
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+export const handle = (ref: string) =>
+  ref.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
