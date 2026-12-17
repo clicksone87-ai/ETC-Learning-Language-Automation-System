@@ -1,4 +1,10 @@
-# Delivery plan and status · 15 December 2026
+# ETC delivery progress
+
+On TAKE OVER start with [the workflow](docs/etc-agent-workflow.md) and [the latest checkpoint](HANDOFF.md). Prior entries are dated historical observations.
+
+17 December 2026, Codex takeover. Installed nine matching project agent pairs. Live database reports migrations 001–010. Independent revalidation in progress.
+
+## History from 15 December 2026
 ## DONE
 Initialized the empty workspace and captured the requirements. Inspected company pages and the host. Documented the stack choice, all 31 supplied repositories and 25 new candidates.
 
