@@ -1,0 +1,256 @@
+"""Internal bridge to the owner's GitHub scrapers.
+
+GET /search?source=<id>&q=<phrase>&lang=<code> returns {"items": [{text, url, externalId, published, author, authorUrl}]}.
+Read-only: nothing here posts, likes or messages. Secrets come from the environment and ./secrets (mounted read-only).
+"""
+import json
+import os
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+env = os.environ.get
+SECRETS = "/secrets"
+TW, IG = "http://127.0.0.1:8001", "http://127.0.0.1:8002"
+
+
+def iso(v):
+    if v in (None, ""):
+        return None
+    if isinstance(v, (int, float)):
+        return datetime.fromtimestamp(v, timezone.utc).isoformat()
+    if isinstance(v, datetime):
+        return (v if v.tzinfo else v.replace(tzinfo=timezone.utc)).isoformat()
+    for fmt in ("%a %b %d %H:%M:%S %z %Y",):  # X/Twitter style
+        try:
+            return datetime.strptime(v, fmt).isoformat()
+        except ValueError:
+            pass
+    return str(v)[:50]
+
+
+def item(text, url=None, eid=None, published=None, author=None, author_url=None):
+    # Empty fields are left out: the worker treats them as optional, not null.
+    return {k: v for k, v in {
+        "text": (text or "").strip()[:6000],
+        "url": url or None,
+        "externalId": str(eid)[:400] if eid else None,
+        "published": iso(published),
+        "author": (author or None) and str(author)[:120],
+        "authorUrl": author_url if author_url and str(author_url).startswith("https://") else None,
+    }.items() if v}
+
+
+def secret(name):
+    path = os.path.join(SECRETS, os.path.basename(env(name) or ""))
+    if not env(name) or not os.path.isfile(path):
+        raise RuntimeError(f"{name}: put the file in the secrets folder and its name in .env.local")
+    return path
+
+
+def get_json(base, path, **params):
+    url = base + path + "?" + urllib.parse.urlencode(params)
+    with urllib.request.urlopen(url, timeout=60) as r:
+        return json.load(r)
+
+
+# --- deedy5/ddgs: DuckDuckGo, Bing, Brave and others, no key -------------------------------
+def duckduckgo(q, lang):
+    from ddgs import DDGS
+
+    # Named engines only: Brave does not resolve from this network.
+    rows = DDGS().text(q, region="wt-wt", timelimit="w", max_results=25, backend="duckduckgo, bing, google, yahoo, mojeek")
+    ads = ("aclick", "/aclk", "doubleclick", "googleadservices")
+    return [item(f"{r.get('title', '')} {r.get('body', '')}", r.get("href")) for r in rows
+            if not any(a in (r.get("href") or "") for a in ads)]
+
+
+# --- XD-MHLOO/facebook-gql-scraper: Facebook post search and groups --------------------------
+def fb_context():
+    import facebook_gql_scraper as fgs
+
+    return fgs, fgs.FacebookContext(cookies_file=secret("FACEBOOK_COOKIES"))
+
+
+def fb_post(p):
+    author = getattr(p, "owner", None) or getattr(p, "author", None)
+    return item(
+        getattr(p, "text", None),
+        getattr(p, "url", None),
+        getattr(p, "id", None),
+        getattr(p, "created_time", None) or getattr(p, "creation_time", None),
+        getattr(author, "display_name", None),
+        getattr(author, "url", None),
+    )
+
+
+def take(it, n):
+    out = []
+    for x in it:
+        out.append(x)
+        if len(out) >= n:
+            break
+    return out
+
+
+def fbsearch(q, lang):
+    fgs, ctx = fb_context()
+    found = take(fgs.SearchEngine(ctx).general.search(q, filter_type="post"), 25)
+    return [fb_post(p) for p in found]
+
+
+# --- facebook groups: gql scraper first, kevinzg/facebook-scraper as fallback ---------------
+def fbgroups(q, lang):
+    out = []
+    for gid in [g.strip() for g in (env("FACEBOOK_GROUPS") or "").split(",") if g.strip()]:
+        try:
+            fgs, ctx = fb_context()
+            group = fgs.Group.from_group_id(ctx, group_id=gid) if gid.isdigit() else fgs.Group.from_groupname(ctx, groupname=gid)
+            out += [fb_post(p) for p in take(group.get_posts(), 20)]
+        except Exception:
+            from facebook_scraper import get_posts
+
+            for p in get_posts(group=gid, pages=2, cookies=secret("FACEBOOK_COOKIES")):
+                out.append(item(p.get("text"), p.get("post_url"), p.get("post_id"), p.get("time"), p.get("username"), p.get("user_url")))
+    return out
+
+
+# --- misterzaidxpy/reddipy: Reddit search with the reddit_session cookie ---------------------
+def reddit(q, lang):
+    from reddipy import Reddit
+
+    posts = Reddit(cookie=env("REDDIT_SESSION")).search(q, sort="new", time_filter="week", limit=25)
+    out = []
+    for p in posts:
+        link = getattr(p, "permalink", "") or ""
+        author = getattr(p, "author", None)
+        out.append(
+            item(
+                f"{getattr(p, 'title', '')} {getattr(p, 'selftext', '') or getattr(p, 'body', '') or ''}",
+                ("https://www.reddit.com" + link) if link.startswith("/") else (link or getattr(p, "url", None)),
+                getattr(p, "id", None),
+                getattr(p, "created_utc", None),
+                author,
+                f"https://www.reddit.com/user/{author}" if author and author != "[deleted]" else None,
+            )
+        )
+    return out
+
+
+# --- proxidize/x-scraper: X search through a logged-in Chromium (no proxy, no OpenAI) --------
+x_lock = threading.Lock()
+
+
+def x_config():
+    path = "/opt/x/config.ini"
+    with open(path, "w") as f:
+        f.write(
+            "[TWITTER]\nusername = {}\nemail = {}\npassword = {}\n\n[SCRAPING]\noutput_directory = /opt/x/data\n"
+            "max_tweets_per_session = 40\n\n[PROXY]\nenable_proxy_rotation = false\n".format(
+                env("X_USERNAME", ""), env("X_EMAIL", ""), env("X_PASSWORD", "")
+            )
+        )
+    return path
+
+
+def x(q, lang):
+    with x_lock, tempfile.TemporaryDirectory() as tmp:
+        out = os.path.join(tmp, "result.json")
+        subprocess.run(
+            ["python", "main.py", "--config", x_config(), "search", "-q", q, "-n", "20", "-t", "Latest", "--no-analyze", "-o", out],
+            cwd="/opt/x", timeout=100, check=True, capture_output=True,
+        )
+        tweets = json.load(open(out)).get("tweets", [])
+    return [
+        item(t.get("text"), f"https://x.com/{t.get('user', {}).get('username', 'i')}/status/{t.get('id')}", t.get("id"),
+             t.get("created_at"), t.get("user", {}).get("username"), f"https://x.com/{t.get('user', {}).get('username')}")
+        for t in tweets
+    ]
+
+
+# --- omkarcloud/twitter-scraper and instagram-scraper, run locally ----------------------------
+def tweets_of(data):
+    rows = data.get("tweets") or data.get("results") or data.get("data") or []
+    return [
+        item(t.get("text") or t.get("full_text"), t.get("url"), t.get("id"), t.get("created_at"),
+             (t.get("user") or t.get("author") or {}).get("username"), None)
+        for t in rows if isinstance(t, dict)
+    ]
+
+
+def xcommunity(q, lang):
+    out = []
+    for cid in [c.strip() for c in (env("X_COMMUNITIES") or "").split(",") if c.strip()]:
+        out += tweets_of(get_json(TW, "/communities/tweets", community=cid, count=40))
+    return out
+
+
+def ighashtags(q, lang):
+    data = get_json(IG, "/hashtags/posts", tag=q)
+    rows = data.get("posts") or data.get("results") or data.get("data") or []
+    out = []
+    for p in rows:
+        owner = p.get("owner") or p.get("user") or {}
+        user = owner.get("username")
+        code = p.get("shortcode") or p.get("code")
+        out.append(item(p.get("caption") if isinstance(p.get("caption"), str) else (p.get("caption") or {}).get("text"),
+                        p.get("url") or (f"https://www.instagram.com/p/{code}/" if code else None), p.get("id") or code,
+                        p.get("taken_at") or p.get("timestamp"), user, f"https://www.instagram.com/{user}/" if user else None))
+    return out
+
+
+SOURCES = {"duckduckgo": duckduckgo, "fbsearch": fbsearch, "fbgroups": fbgroups, "reddit": reddit,
+           "x": x, "xcommunity": xcommunity, "ighashtags": ighashtags}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        # adbar/trafilatura: main text of a page the worker already fetched through its public-address guard.
+        size = int(self.headers.get("Content-Length") or 0)
+        if self.path != "/extract" or not 0 < size <= 2_000_000:
+            return self.reply(404, {"error": "unknown"})
+        import trafilatura
+
+        body = json.loads(self.rfile.read(size))
+        text = trafilatura.extract(body.get("html", ""), url=body.get("url"), include_comments=False, include_tables=False)
+        self.reply(200, {"text": (text or "")[:20000]})
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        qs = dict(urllib.parse.parse_qsl(u.query))
+        if u.path == "/health":
+            return self.reply(200, {"ok": True})
+        fn = SOURCES.get(qs.get("source", ""))
+        if u.path != "/search" or not fn:
+            return self.reply(404, {"error": "unknown source"})
+        try:
+            items = [i for i in fn(qs.get("q", ""), qs.get("lang", "en")) if len(i.get("text", "")) >= 4]
+            self.reply(200, {"items": items[:50]})
+        except subprocess.CalledProcessError as e:
+            self.reply(502, {"error": (e.stderr or b"").decode(errors="replace")[-300:]})
+        except Exception as e:  # report the scraper's own message so the dashboard shows why
+            self.reply(502, {"error": f"{type(e).__name__}: {e}"[:300]})
+
+    def reply(self, code, body):
+        data = json.dumps(body, default=str).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *a):
+        pass
+
+
+if __name__ == "__main__":
+    # The two omkarcloud APIs run as local child processes on fixed loopback ports.
+    for folder, port in (("/opt/tw", 8001), ("/opt/ig", 8002)):
+        subprocess.Popen(["python", "run.py"], cwd=folder, env={**os.environ, "PORT": str(port)})
+    time.sleep(1)
+    ThreadingHTTPServer(("0.0.0.0", 8090), Handler).serve_forever()
