@@ -1,0 +1,102 @@
+import pg from "pg";
+import fs from "node:fs";
+import { library, phrases } from "./intent.ts";
+import { templates } from "./writer.ts";
+export const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 6,
+  connectionTimeoutMillis: 5000,
+  statement_timeout: 15000,
+});
+pool.on("error", () =>
+  console.error(JSON.stringify({ error: "database connection lost" })),
+);
+export type DB = Pick<pg.PoolClient, "query">;
+export async function tx<T>(fn: (d: DB) => Promise<T>): Promise<T> {
+  const d = await pool.connect();
+  try {
+    await d.query("BEGIN");
+    const value = await fn(d);
+    await d.query("COMMIT");
+    return value;
+  } catch (e) {
+    await d.query("ROLLBACK");
+    throw e;
+  } finally {
+    d.release();
+  }
+}
+export async function rows(d: DB, sql: string, v: any[] = []) {
+  return (await d.query(sql, v)).rows;
+}
+export async function one(d: DB, sql: string, v: any[] = []) {
+  return (await rows(d, sql, v))[0];
+}
+export async function audit(
+  d: DB,
+  action: string,
+  ref: any = "",
+  actor = "owner",
+) {
+  await d.query("insert into audit_logs(action,ref,actor) values($1,$2,$3)", [
+    action,
+    String(ref),
+    actor,
+  ]);
+}
+export async function migrate() {
+  await tx(async (d) => {
+    await d.query("select pg_advisory_xact_lock(6100)");
+    await d.query(
+      "create table if not exists migrations(name text primary key, applied timestamptz default now())",
+    );
+    for (const name of fs
+      .readdirSync("migrations")
+      .filter((f) => f.endsWith(".sql"))
+      .sort()) {
+      if (await one(d, "select 1 from migrations where name=$1", [name]))
+        continue;
+      await d.query(fs.readFileSync("migrations/" + name, "utf8"));
+      await d.query("insert into migrations(name) values($1)", [name]);
+    }
+    for (const [id, name] of [...library, ["und", "Unknown"]])
+      await d.query(
+        "insert into languages values($1,$2) on conflict do nothing",
+        [id, name],
+      );
+    for (const [lang, parts] of Object.entries(templates))
+      await d.query(
+        "insert into rule_templates values($1,1,$2) on conflict do nothing",
+        [lang, parts],
+      );
+    await d.query(
+      "insert into discovery_queries(source,phrase,lang) select s.id,p.phrase,p.lang from jsonb_to_recordset($1) as p(phrase text,lang text) cross join sources s where s.kind='search' on conflict do nothing",
+      [JSON.stringify(phrases)],
+    );
+    await d.query(
+      "insert into discovery_queries(source,phrase,lang) select id,'','und' from sources where kind in ('page','feed','bot') on conflict do nothing",
+    );
+  });
+}
+export async function settings(d: DB) {
+  return (await one(d, "select jsonb_object_agg(key,value) as s from settings"))
+    .s;
+}
+export function check(v: any, msg = "Check the submitted values"): asserts v {
+  if (!v) throw new Problem(msg);
+}
+export class Problem extends Error {}
+export async function enqueue(
+  d: DB,
+  queue: string,
+  payload: any,
+  key: string,
+  priority = 1,
+  source?: string,
+) {
+  return one(
+    d,
+    "insert into worker_jobs(queue,payload,key,priority,source) values($1,$2,$3,$4,$5) on conflict(key) do nothing returning id",
+    [queue, payload, key, priority, source],
+  );
+}
