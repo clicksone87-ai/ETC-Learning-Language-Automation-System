@@ -1,0 +1,9 @@
+services:
+  postgres:
+    ports: ["127.0.0.1:55437:5432"]
+  web:
+    volumes: ["./src:/app/src:ro"]
+    command: ["node","--watch","src/server.ts"]
+  worker:
+    volumes: ["./src:/app/src:ro"]
+    command: ["node","--watch","src/worker.ts"]
