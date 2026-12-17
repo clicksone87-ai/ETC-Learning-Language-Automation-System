@@ -1,0 +1,401 @@
+import express from "express";
+import type { PoolClient } from "pg";
+import helmet from "helmet";
+import compression from "compression";
+import { timingSafeEqual } from "node:crypto";
+import { pathToFileURL } from "node:url";
+import { z } from "zod";
+import {
+  pool,
+  one,
+  rows,
+  settings,
+  migrate,
+  tx,
+  Problem,
+  check,
+} from "./db.ts";
+import { sha, itemSchema } from "./intent.ts";
+import { action, dataset, id, providers } from "./workflow.ts";
+import { ingest } from "./ingest.ts";
+import { health, missing } from "./adapters.ts";
+import { dmLink, gmailLink, platform, whatsappLink } from "./contacts.ts";
+import { gmailReady } from "./gmail.ts";
+const env = process.env;
+const same = (a: unknown, b?: string) =>
+  typeof a === "string" &&
+  !!b &&
+  timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
+const live = new Set<express.Response>();
+let listening: Promise<PoolClient | undefined> | undefined;
+function listen() {
+  listening ??= pool
+    .connect()
+    .then(async (c) => {
+      c.on("notification", (n) => {
+        for (const r of live) r.write("data: " + n.payload + "\n\n");
+      });
+      // A dropped connection is replaced on the next browser connect.
+      c.on("error", () => {
+        listening = undefined;
+        c.release(true);
+      });
+      await c.query("listen leads");
+      return c;
+    })
+    .catch(() => (listening = undefined));
+}
+export async function closeLive() {
+  for (const r of live) r.end();
+  live.clear();
+  const c = await listening;
+  listening = undefined;
+  c?.release();
+}
+setInterval(() => {
+  for (const r of live) r.write(": ping\n\n");
+}, 25000).unref();
+export function app() {
+  const api = express();
+  api.disable("x-powered-by");
+  api.set("json escape", true);
+  api.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          "upgrade-insecure-requests": null,
+          "default-src": ["'self'"],
+          "script-src": ["'self'"],
+          "frame-ancestors": ["'none'"],
+        },
+      },
+      strictTransportSecurity: false,
+    }),
+    // The live event stream must not be buffered by compression.
+    compression({ filter: (req, res) => req.path !== "/api/live" && compression.filter(req, res) }),
+  );
+  api.get("/health", async (req, res) => {
+    await pool.query("select 1");
+    res.json({ ok: true });
+  });
+  // No login by owner request: access relies on the loopback-only port plus the host, origin and header checks below.
+  api.use("/api", express.json({ limit: "800kb" }), async (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    const host = req.headers.host || "";
+    if (
+      !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ||
+      (req.headers.origin && req.headers.origin !== "http://" + host) ||
+      (req.method !== "GET" &&
+        (!req.is("application/json") || req.get("X-ETC") !== "1"))
+    ) {
+      res.sendStatus(403);
+      return;
+    }
+    if (req.path === "/inbound" && req.method === "POST") {
+      if (
+        !same(
+          req.get("Authorization")?.replace(/^Bearer /, ""),
+          env.INBOUND_TOKEN,
+        ) ||
+        (env.INBOUND_TOKEN?.length ?? 0) < 24 ||
+        env.DISCOVERY_ENABLED !== "true"
+      ) {
+        res.sendStatus(403);
+        return;
+      }
+      check(
+        await one(
+          pool,
+          "select 1 from sources join source_credentials_metadata on source=id where id='inbound' and enabled and authorized",
+        ),
+      );
+      await tx((d) => ingest(d, "inbound", [itemSchema.parse(req.body)]));
+      res.json({ accepted: true });
+      return;
+    }
+    next();
+  });
+  api.post("/api/action", async (req, res) => {
+    const out = await tx(async (d) => {
+      await d.query("select pg_advisory_xact_lock(6124)");
+      return action(d, req.body);
+    });
+    res.json(out);
+  });
+  api.get("/api/leads", async (req, res) => {
+    const q = z
+      .object({
+        search: z.string().max(160).default(""),
+        filter: z.string().max(80).default(""),
+        page: z.coerce.number().int().min(1).max(100000).default(1),
+        sort: z.enum(["score", "created"]).default("created"),
+        source: z.string().max(40).default(""),
+        lang: z.string().max(8).default(""),
+      })
+      .parse(req.query);
+    const v = [q.search, q.filter, q.source, q.lang, (q.page - 1) * 15];
+    const data = await rows(
+      pool,
+      "select *,count(*) over()::int total from leads where ($1='' or position(lower($1) in lower(body||' '||need||' '||source_name))>0) and ($2='' or stage=$2 or ($2='Hot' and score>=75 and qualified) or ($2='Eligible' and contactable) or ($2='All qualified' and qualified)) and ($3='' or source=$3) and ($4='' or lang=$4) order by " +
+        (q.sort === "score" ? "score desc," : "") +
+        "id desc limit 15 offset $5",
+      v,
+    );
+    res.json(data);
+  });
+  api.get("/api/leads/:id", async (req, res) => {
+    const v = [id.parse(Number(req.params.id))];
+    const lead = await one(pool, "select * from leads where id=$1", v);
+    check(lead, "Opportunity no longer available");
+    res.json({
+      ...lead,
+      related: await rows(
+        pool,
+        "select case when opportunity=$1 then candidate else opportunity end id,reason from semantic_matches where opportunity=$1 or candidate=$1",
+        v,
+      ),
+      channels: await rows(
+        pool,
+        "select * from channels where opportunity=$1",
+        v,
+      ),
+      evidence: await rows(
+        pool,
+        "select r.*,e.reason from raw_events r join opportunity_evidence e on r.id=e.event where opportunity=$1 order by id",
+        v,
+      ),
+      drafts: await rows(
+        pool,
+        "select d.*,r.correction,h.channel,h.allowed from communication_drafts d left join communication_reviews r on r.draft=d.id join channels h on h.id=d.channel_id where d.opportunity=$1 order by d.id desc",
+        v,
+      ),
+      events: await rows(
+        pool,
+        "select * from communication_events where opportunity=$1 order by id desc",
+        v,
+      ),
+    });
+  });
+  const real = "c.intent='Demand' and o.qualified and not o.synthetic and o.removed_at is null";
+  api.get("/api/dash", async (req, res) => {
+    const q = (s: string) => rows(pool, s);
+    const [totals, bySource, byCountry, byDay, beat] = await Promise.all([
+      one(
+        pool,
+        `select count(*)::int leads,count(*) filter(where o.created>=current_date)::int today,
+          count(*) filter(where o.contacted_at is null)::int open,
+          (select count(*)::int from opportunities x where x.contacted_at is not null and not x.synthetic) contacted,
+          count(*) filter(where o.contacted_at is null and exists(select 1 from contact_channels h where h.opportunity=o.id and h.channel='WhatsApp'))::int whatsapp,
+          count(*) filter(where o.contacted_at is null and exists(select 1 from contact_channels h where h.opportunity=o.id and h.channel='Email'))::int email,
+          count(*) filter(where o.contacted_at is null and exists(select 1 from contact_channels h where h.opportunity=o.id and h.channel='Social'))::int dm
+         from opportunities o join classifications c on c.opportunity=o.id where ${real}`,
+      ),
+      q(
+        `select s.id,s.name,s.kind,s.enabled,count(o.id)::int leads,count(o.id) filter(where o.created>=current_date)::int today,
+          (select max(created) from discovery_runs r where r.source=s.id and r.failure is null) last_ok,
+          (select failure from discovery_runs r where r.source=s.id order by id desc limit 1) last_error
+         from sources s left join (opportunities o join classifications c on c.opportunity=o.id and ${real}) on o.source=s.id
+         group by s.id order by leads desc,s.priority desc`,
+      ),
+      q(
+        `select coalesce(o.country,'Unknown') country,count(*)::int leads from opportunities o join classifications c on c.opportunity=o.id where ${real} group by 1 order by (coalesce(o.country,'Unknown')='Unknown'),leads desc limit 12`,
+      ),
+      q(
+        `select d::date::text as day,count(o.id)::int leads from generate_series(current_date-13,current_date,interval '1 day') d
+         left join (opportunities o join classifications c on c.opportunity=o.id and ${real}) on o.created::date=d::date group by d order by d`,
+      ),
+      one(pool, "select seen>now()-interval '1 minute' healthy from heartbeats where name='worker'"),
+    ]);
+    res.json({
+      totals,
+      // Manual-import and switched-off sources (e.g. YouTube) only show once they hold leads; discovery sources show when their keys are present.
+      bySource: bySource
+        .map((s) => ({ ...s, ready: s.kind !== "import" && !missing(s.id).length }))
+        .filter((s) => s.leads || (s.kind !== "import" && s.enabled)),
+      byCountry,
+      byDay,
+      worker: !!beat?.healthy,
+      discovery: env.DISCOVERY_ENABLED === "true",
+      gmail: gmailReady(),
+    });
+  });
+  // Live updates: one LISTEN connection fans out to every open dashboard.
+  api.get("/api/live", async (req, res) => {
+    listen();
+    await listening;
+    res.set({ "Content-Type": "text/event-stream", Connection: "keep-alive" }).flushHeaders();
+    res.write("retry: 3000\n\n");
+    live.add(res);
+    req.on("close", () => live.delete(res));
+  });
+  const tabs: Record<string, string> = {
+    leads: "o.removed_at is null and o.contacted_at is null",
+    whatsapp: "o.removed_at is null and o.contacted_at is null and exists(select 1 from contact_channels h where h.opportunity=o.id and h.channel='WhatsApp')",
+    dm: "o.removed_at is null and o.contacted_at is null and exists(select 1 from contact_channels h where h.opportunity=o.id and h.channel='Social')",
+    email: "o.removed_at is null and o.contacted_at is null and exists(select 1 from contact_channels h where h.opportunity=o.id and h.channel='Email')",
+    contacted: "o.contacted_at is not null",
+  };
+  api.get("/api/list", async (req, res) => {
+    const p = z
+      .object({
+        tab: z.enum(["leads", "whatsapp", "dm", "email", "contacted"]),
+        page: z.coerce.number().int().min(1).max(100000).default(1),
+        q: z.string().max(120).default(""),
+      })
+      .parse(req.query);
+    const data = await rows(
+      pool,
+      `select o.id,o.created,o.country,o.author,o.contacted_at,o.removed_at,o.synthetic,s.id source,s.name source_name,l.name language,c.need,a.score,left(r.body,1500) body,r.url,
+        coalesce((select json_agg(json_build_object('id',h.id,'channel',h.channel,'ref',h.contact_ref,'draft',
+          (select json_build_object('id',x.id,'subject',x.subject,'body',x.body,'gmail',x.gmail_state,'error',x.gmail_error) from communication_drafts x where x.channel_id=h.id and x.status<>'Revoked' order by x.id desc limit 1)) order by h.channel)
+          from contact_channels h where h.opportunity=o.id),'[]') channels,
+        count(*) over()::int total
+       from opportunities o join classifications c on c.opportunity=o.id and c.intent='Demand' and o.qualified join lead_scores a on a.opportunity=o.id
+       join sources s on s.id=o.source join languages l on l.id=o.lang
+       join lateral (select body,url from raw_events where opportunity=o.id order by id limit 1) r on true
+       where ${tabs[p.tab]} and ($1='' or position(lower($1) in lower(r.body||' '||coalesce(o.country,'')||' '||s.name))>0)
+       order by ${p.tab === "contacted" ? "o.contacted_at desc," : ""}o.id desc limit 50 offset $2`,
+      [p.q, (p.page - 1) * 50],
+    );
+    res.json(
+      data.map((r) => ({
+        ...r,
+        channels: r.channels.map((h: any) => {
+          const body = h.draft?.body ?? "";
+          return {
+            ...h,
+            platform: h.channel === "Social" ? platform(h.ref) : h.channel,
+            link:
+              h.channel === "WhatsApp"
+                ? whatsappLink(h.ref, body)
+                : h.channel === "Email"
+                  ? gmailLink(h.ref, h.draft?.subject ?? "", body)
+                  : dmLink(h.ref, body),
+          };
+        }),
+      })),
+    );
+  });
+  api.get("/api/datasets/:id", async (req, res) => {
+    res.json(await dataset(pool, id.parse(Number(req.params.id))));
+  });
+  api.get("/api/state", async (req, res) => {
+    const lookup = (s: string) => rows(pool, s);
+    const today = await one(
+      pool,
+      "select count(*)::int as unique,count(*) filter(where qualified)::int qualified,count(*) filter(where contactable)::int contactable,count(distinct lang) filter(where lang<>'und')::int languages,count(distinct country)::int countries,count(*) filter(where stage='Converted')::int converted,(select count(*)::int from raw_events r join opportunities o on o.id=r.opportunity where r.created>=current_date and not o.synthetic) discovered from leads where created>=current_date and not synthetic",
+    );
+    const sources = (
+      await lookup(
+        "select s.*,f.interval_min,f.retry_after,c.authorized,h.* from sources s join source_configs f on s.id=f.source join source_credentials_metadata c on c.source=s.id left join source_health h on h.source=s.id order by priority desc,name",
+      )
+    ).map((s) => ({ ...s, status: health(s), missing: missing(s.id) }));
+    const ai = await providers(pool);
+    const deployments = await lookup(
+      "select * from model_deployments order by id desc limit 25",
+    );
+    ai.find((x) => x.id === "local").available =
+      !!deployments[0]?.model && env.LOCAL_MODEL_ENABLED === "true";
+    res.json({
+      today,
+      sources,
+      ai,
+      deployments,
+      target: Number(env.DAILY_QUALIFIED_TARGET || 500),
+      order: env.AI_PROVIDER_PRIORITY || "gemini,groq,mistral,openrouter,local,rules",
+      discovery: env.DISCOVERY_ENABLED === "true",
+      training: env.TRAINING_ENABLED === "true",
+      cfg: await settings(pool),
+      chart: await lookup(
+        "select day::date::text AS day,count(o.id)::int total,count(o.id) filter(where qualified)::int qualified,count(o.id) filter(where contactable)::int contactable from generate_series(current_date-13,current_date,interval '1 day') day left join leads o on o.created::date=day::date and not synthetic group by day order by day",
+      ),
+      recent: await lookup(
+        "select * from leads where intent='Demand' and not synthetic and stage not in ('Suppressed','Archived','Not interested') order by score desc,id desc limit 5",
+      ),
+      distribution: await lookup(
+        "select stage,count(*)::int n from leads where not synthetic group by stage order by n desc",
+      ),
+      languages: await lookup("select * from languages order by name"),
+      stages: (await lookup("select * from crm_status order by position")).map(
+        (s) => s.name,
+      ),
+      services: await lookup(
+        "select *,valid_from::text,valid_until::text from company_knowledge order by name",
+      ),
+      runs: await lookup(
+        "select * from discovery_runs order by id desc limit 100",
+      ),
+      queries: await lookup(
+        "select * from query_metrics order by enabled desc,yield desc,id desc",
+      ),
+      drafts: await lookup(
+        "select d.*,h.channel,l.synthetic,r.correction from communication_drafts d join channels h on h.id=d.channel_id join leads l on l.id=d.opportunity left join communication_reviews r on r.draft=d.id order by (d.status='Pending') desc,d.id desc limit 100",
+      ),
+      events: await lookup(
+        "select e.*,l.synthetic from communication_events e join leads l on l.id=e.opportunity order by id desc limit 100",
+      ),
+      usage: await lookup("select * from ai_usage order by id desc limit 100"),
+      templates: await lookup(
+        "select distinct on(lang) * from rule_templates order by lang,version desc",
+      ),
+      examples: await lookup(
+        "select * from training_examples order by id desc limit 100",
+      ),
+      datasets: await lookup(
+        "select d.*,count(*)::int examples,count(*) filter(where split='train')::int train,count(*) filter(where split='validation')::int validation,count(*) filter(where split='test')::int test from datasets d join dataset_rows r on d.id=r.dataset group by d.id order by d.id desc",
+      ),
+      trainingRuns: await lookup(
+        "select * from training_runs order by id desc limit 100",
+      ),
+      models: await lookup(
+        "select id,run,created from model_registry order by id desc",
+      ),
+      evaluations: await lookup(
+        "select * from model_evaluations order by id desc",
+      ),
+      jobs: await lookup(
+        "select id,queue,source,state,attempts,error,created from worker_jobs order by id desc limit 100",
+      ),
+      heartbeat: await one(
+        pool,
+        "select seen,seen>now()-interval '1 minute' healthy from heartbeats where name='worker'",
+      ),
+      logs: await lookup("select * from audit_logs order by id desc limit 100"),
+    });
+  });
+  api.use(express.static("dist"));
+  api.use(((err: any, req: any, res: any, next: any) => {
+    const problem =
+      err instanceof Problem
+        ? err.message
+        : err instanceof z.ZodError
+          ? "Check " +
+            (err.issues[0]?.path.join(".") || "input") +
+            " for invalid or missing information"
+          : err.code === "23505"
+            ? "Already recorded"
+            : err.code === "23503"
+              ? "Check linked record"
+              : null;
+    if (!problem)
+      console.error(
+        JSON.stringify({
+          error: "Request failed",
+          code: String(err.code || "invalid").slice(0, 8),
+        }),
+      );
+    res
+      .status(problem ? 400 : err.status === 413 ? 413 : 500)
+      .json({ error: problem || "Unable to complete this request" });
+  }) as express.ErrorRequestHandler);
+  return api;
+}
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  await migrate();
+  app().listen(4317, "0.0.0.0", () =>
+    console.log(JSON.stringify({ status: "web started" })),
+  );
+}
