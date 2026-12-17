@@ -1,6 +1,14 @@
 # ETC takeover
 
-## Latest · 17 December 2026 · 19:10 PKT · Codex coordinator
+## Latest · 17 December 2026 · 19:15 PKT · Codex coordinator
+
+Frozen tests/intent-holdout.ts (SHA256 f18a6e5fe78a7a97b7e1f578ba855ef378ad800fc404051543b0d3c6ce58b21c). On 7e25a23 the 64 synthetic examples across 16 languages gave 10 true positives, 22 misses, 3 false positives and 29 true negatives. Independent author had inherited project context. Subsequent scores on these examples measure regressions only. etc-qualification owns intent.ts and qualification tests. etc-drafts owns writer.ts, generate() and AI accounting tests. Coordinator owns the rest and will edit workflow actions after the draft task. Verify last-slot races, cooled retries, durable reservations and recording a positive judgment separately from service assignment. No live changes.
+
+## 17 December 2026 · 19:13 PKT · Codex coordinator
+
+Continuing on main at 7e25a23. At start the tree was clean and five pilot services were running. No new test jobs. etc-qualification owns a new synthetic multilingual holdout file. Independent etc-privacy review found risks around quota reservations on rollback and concurrent retries. Coordinator owns integration, quota and explicit demand review changes, tests and records. Freeze the holdout, measure initial results, then verify changes on disposable infrastructure. Previous external dependencies and restrictions still apply. The pilot stays unchanged.
+
+## 17 December 2026 · 19:10 PKT · Codex coordinator
 
 Local main contains f7de1f7 (nine agent pairs), d4bd1db (core, scraper, migration and privacy fixes) and 7de7d87 (quota and source health dialog, inspected baselines). This checkpoint is committed alongside the evidence. Use git log -1 and git status --short --branch to confirm the documentation commit before resuming. No push. No active editing specialists or QA jobs.
 
