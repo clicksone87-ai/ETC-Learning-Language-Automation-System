@@ -1,6 +1,12 @@
 # ETC takeover
 
-## Latest · 17 December 2026 · 19:15 PKT · Codex coordinator
+## Latest · 17 December 2026 · 19:19 PKT · Codex coordinator
+
+After 020f8bd the tuned rules detect all 32 intended requests and reject all 32 negatives on the now-known synthetic sample. Ten qualification tests passed locally. Freeze these rules before the separate unseen audit. The audit specialist owns tests/intent-audit.ts only. Coordinator integrated additive 014, the explicit confirmation control, source and provider accounting. Shared browser and Compose suites are running on temporary etc_test instances. Build passed before final language changes. Repeat all affected suites, recovery and audit. No live rollout or credentials changed.
+
+Read-only replay of the original cohort still yields five matches. The overlapping window ending 19:15 PKT has 301 runs, 13 failures, 937 unique, 269 age-eligible and six replay candidates. Zero have verified demand and no retained replay has confirmed permission plus a service. The 010 pilot has no explicit demand confirmation field.
+
+## 17 December 2026 · 19:15 PKT · Codex coordinator
 
 Frozen tests/intent-holdout.ts (SHA256 f18a6e5fe78a7a97b7e1f578ba855ef378ad800fc404051543b0d3c6ce58b21c). On 7e25a23 the 64 synthetic examples across 16 languages gave 10 true positives, 22 misses, 3 false positives and 29 true negatives. Independent author had inherited project context. Subsequent scores on these examples measure regressions only. etc-qualification owns intent.ts and qualification tests. etc-drafts owns writer.ts, generate() and AI accounting tests. Coordinator owns the rest and will edit workflow actions after the draft task. Verify last-slot races, cooled retries, durable reservations and recording a positive judgment separately from service assignment. No live changes.
 
