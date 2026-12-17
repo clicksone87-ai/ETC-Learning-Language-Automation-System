@@ -21,6 +21,18 @@ import { ago, handle } from "../web/lib.ts";
 import { extract, whatsappLink, dmLink, gmailLink, platform } from "../src/contacts.ts";
 import { message } from "../src/gmail.ts";
 import { enrich, readPage } from "../src/reader.ts";
+import { fresh } from "../src/adapters.ts";
+test("owner age rule: social 24 hours, web 7 days, undated only from week-filtered APIs", () => {
+  const now = Date.parse("2026-12-17T12:00:00Z");
+  const at = (h: number) => ({ text: "SYNTHETIC post", synthetic: true, published: new Date(now - h * 3600000).toISOString() });
+  assert.equal(fresh("bluesky", at(23), now), true);
+  assert.equal(fresh("apifyfb", at(25), now), false);
+  assert.equal(fresh("fbsearch", { text: "SYNTHETIC undated", synthetic: true }, now), false);
+  assert.equal(fresh("exa", at(6 * 24), now), true);
+  assert.equal(fresh("exa", at(8 * 24), now), false);
+  assert.equal(fresh("google", { text: "SYNTHETIC undated", synthetic: true }, now), true);
+  assert.equal(fresh("contextdev", { text: "SYNTHETIC undated", synthetic: true }, now), false);
+});
 test("page readers: monthly cap, fallback order and short-snippet enrichment", async () => {
   const calls: Record<string, number> = {};
   // Fake database: counts calls per reader like the api_usage upsert.
