@@ -1,0 +1,739 @@
+import { z } from "zod";
+import { sha, itemSchema } from "./intent.ts";
+import { ingest } from "./ingest.ts";
+import { parseCSV, missing } from "./adapters.ts";
+import { one, rows, check, audit, enqueue, type DB } from "./db.ts";
+import { cloud, limit, route, templates, type Context } from "./writer.ts";
+import { fit, evaluate, predict } from "./model.ts";
+const env = process.env;
+export const id = z.number().int().positive();
+const short = z.string().trim().min(1).max(120),
+  note = z.string().trim().min(4).max(900);
+const channel = z.enum([
+  "Email",
+  "WhatsApp",
+  "Phone",
+  "Social",
+  "Platform reply",
+  "Inbound",
+]);
+const safeNote = note.refine(
+  (t) => !/(?:https?:|@|\d{5}|[{}<>$]|guarantee|discount)/i.test(t),
+);
+const fields = z.object({
+  hello: short,
+  alt: short,
+  intro: short,
+  team: short,
+  follow: short,
+  focus: z.record(short, short),
+  services: z.record(short, short),
+  cta: z.string().max(140),
+  subject: short,
+  more: note,
+  call: note,
+});
+export async function providers(d: DB) {
+  const state = await rows(
+    d,
+    "select p.id,coalesce(sum(tokens),0)::int tpd,coalesce(sum(tokens) filter(where created>now()-interval '1 minute'),0)::int tpm,count(u.id)::int rpd,count(u.id) filter(where created>now()-interval '1 minute')::int rpm,count(u.id) filter(where status<>'ok')::int errors, w.until_at,w.remaining,w.reset_info,w.retry_after from ai_providers p left join ai_usage u on u.provider=p.id and created>now()-interval '24 hours' left join quota_windows w on p.id=w.provider group by p.id,w.provider",
+  );
+  return state.map((s) => {
+    const p = cloud(s.id, s),
+      local = s.id === "local",
+      rules = s.id === "rules";
+    return {
+      ...s,
+      model: rules
+        ? "Versioned templates"
+        : local
+          ? "Tone classifier"
+          : p.model,
+      configured:
+        rules ||
+        (local
+          ? env.LOCAL_MODEL_ENABLED === "true"
+          : p.validateConfiguration()),
+      available: rules || (!local && p.health()),
+      limits: ["RPM", "RPD", "TPM", "TPD"].map((k) => limit(s.id, k)),
+    };
+  });
+}
+export async function generate(d: DB, payload: any) {
+  const { lead, channelId, kind } = payload;
+  await d.query("select id from opportunities where id=$1 for update", [lead]);
+  const l = await one(
+    d,
+    // General learners get the closest verified offer (individual Professional English); unsupported languages use English templates.
+    "select l.*,k.id service,t.lang,k.wording,k.cta,h.channel,t.parts,t.version from leads l join valid_services k on k.id=coalesce(l.service,'professional') join channels h on h.opportunity=l.id and h.allowed join lateral (select * from rule_templates where lang in (l.lang,'en') order by lang=l.lang desc,version desc limit 1)t on true where l.id=$1 and h.id=$2 and l.contactable and l.intent='Demand' and l.removed_at is null",
+    [lead, channelId],
+  );
+  check(
+    l,
+    "A genuine request, active service and a contact for this channel are required",
+  );
+  const previous = !!(await one(
+    d,
+    "select 1 from communication_events where opportunity=$1 and kind in ('Contacted','Replied')",
+    [lead],
+  ));
+  check(kind !== "Follow-up" || previous, "A prior conversation is required");
+  const ctx: Context = { ...l, kind, previous };
+  await d.query("select pg_advisory_xact_lock(6111)");
+  const list = (await providers(d)).map((s) => cloud(s.id, s));
+  const model =
+    env.LOCAL_MODEL_ENABLED === "true"
+      ? await one(
+          d,
+          "select m.artifact from (select model from model_deployments order by id desc limit 1) a join model_registry m on m.id=a.model",
+        )
+      : null;
+  const draft = await route(
+    ctx,
+    list,
+    async (u) => {
+      await d.query(
+        "insert into ai_models values($1,$2) on conflict do nothing",
+        [u.name, u.model],
+      );
+      await d.query(
+        "insert into ai_usage(provider,model,status,tokens,ms) values($1,$2,$3,$4,$5)",
+        [u.name, u.model, u.status, u.tokens, u.ms],
+      );
+      await d.query(
+        "insert into quota_windows values($1,$2,$3,$4,$5) on conflict(provider) do update set until_at=$2,remaining=$3,reset_info=$4,retry_after=$5",
+        [u.name, u.until, u.remaining, u.reset, u.retry],
+      );
+    },
+    () =>
+      model
+        ? predict(model.artifact, {
+            input: l.need,
+            lang: l.lang,
+            channel: l.channel,
+            service: l.service,
+          })
+        : undefined,
+  );
+  const row = await one(
+    d,
+    "insert into communication_drafts(opportunity,channel_id,kind,provider,subject,body,version) values($1,$2,$3,$4,$5,$6,$7) returning id",
+    [
+      lead,
+      channelId,
+      kind,
+      draft.provider,
+      draft.subject,
+      draft.body,
+      l.version,
+    ],
+  );
+  await d.query("update opportunities set stage='Drafted' where id=$1", [lead]);
+  await audit(d, "Draft generated", row.id, "worker");
+  return row;
+}
+export async function train(d: DB, run: number) {
+  check(env.TRAINING_ENABLED === "true", "Training disabled");
+  const r = await one(d, "select * from training_runs where id=$1 for update", [
+    run,
+  ]);
+  if (r.status === "Completed") return;
+  const data = await dataset(d, r.dataset);
+  const model = fit(data);
+  const row = await one(
+    d,
+    "insert into model_registry(run,artifact) values($1,$2) returning id",
+    [run, model],
+  );
+  const deployed = await one(
+    d,
+    "select a.model,m.artifact from (select model from model_deployments order by id desc limit 1) a left join model_registry m on m.id=a.model",
+  );
+  const test = data.filter((x) => x.split === "test");
+  const metrics = {
+    candidate: evaluate(model, test),
+    rules: evaluate(undefined, test),
+    current: evaluate(deployed?.artifact, test),
+    validation: evaluate(
+      model,
+      data.filter((x) => x.split === "validation"),
+    ),
+  };
+  const passed =
+    test.length >= 2 &&
+    metrics.candidate.accuracy > metrics.rules.accuracy &&
+    metrics.candidate.accuracy >= metrics.current.accuracy;
+  await d.query(
+    "insert into model_evaluations(model,baseline,metrics,passed) values($1,$2,$3,$4)",
+    [row.id, deployed?.model, metrics, passed],
+  );
+  await d.query(
+    "update training_runs set status='Completed',log=$1,checkpoint=$2 where id=$3",
+    [
+      "Trained on " + model.counts.join(" / ") + " standard / warm examples",
+      "model/" + row.id,
+      run,
+    ],
+  );
+  await audit(d, "Model evaluated", row.id, "worker");
+}
+export const dataset = (d: DB, n: number) =>
+  rows(
+    d,
+    "select input,output,lang,service,channel,split from dataset_rows r join training_examples e on e.id=r.example where r.dataset=$1 and e.eligible order by e.id",
+    [n],
+  );
+export async function action(d: DB, a: any) {
+  const key = short.parse(a.action);
+  let ref = String(a.id ?? "").slice(0, 50);
+  let result: any = {};
+  switch (key) {
+    case "import": {
+      const source = short.parse(a.source);
+      const s = await one(
+        d,
+        "select * from sources join source_credentials_metadata on id=source where id=$1",
+        [source],
+      );
+      check(s?.enabled && s.authorized, "Approve the source before importing");
+      const items = a.csv
+        ? parseCSV(z.string().max(600000).parse(a.csv))
+        : [itemSchema.parse(a.item)];
+      result = await ingest(d, source, items);
+      ref = source;
+      break;
+    }
+    case "source": {
+      const source = short.parse(a.id);
+      const { enabled, authorized, interval } = z
+        .object({
+          enabled: z.boolean(),
+          authorized: z.boolean(),
+          interval: z.number().int().min(15).max(43200),
+        })
+        .parse(a);
+      check(!enabled || authorized, "Confirm source permission");
+      check(
+        await one(d, "update sources set enabled=$2 where id=$1 returning id", [
+          source,
+          enabled,
+        ]),
+      );
+      await d.query(
+        "update source_credentials_metadata set authorized=$2 where source=$1",
+        [source, authorized],
+      );
+      await d.query(
+        "update source_configs set interval_min=$2 where source=$1",
+        [source, interval],
+      );
+      ref = source + " " + (enabled ? "enabled" : "disabled");
+      break;
+    }
+    case "query": {
+      const { source, phrase, lang, market, interval } = z
+        .object({
+          source: short,
+          phrase: short,
+          lang: short,
+          market: short,
+          interval: z.number().int().min(15).max(43200),
+        })
+        .parse(a);
+      check(
+        await one(d, "select 1 from sources where id=$1 and kind='search'", [
+          source,
+        ]),
+      );
+      await d.query(
+        "insert into discovery_queries(source,phrase,lang,market,interval_min) values($1,$2,$3,$4,$5) on conflict(source,phrase,lang,market) do update set interval_min=$5",
+        [source, phrase, lang, market, interval],
+      );
+      ref = source;
+      break;
+    }
+    case "toggleQuery":
+      await d.query(
+        "update discovery_queries set enabled=not enabled,next_run=now() where id=$1",
+        [id.parse(a.id)],
+      );
+      break;
+    case "permission": {
+      const { lead, type, evidence, contact } = z
+        .object({
+          lead: id,
+          type: channel,
+          evidence: note,
+          contact: z.string().trim().min(3).max(180),
+        })
+        .parse(a);
+      const allowed = await one(
+        d,
+        "select id from opportunities where id=$1 and stage not in ('Suppressed','Not interested','Archived') for update",
+        [lead],
+      );
+      check(allowed, "This record is closed");
+      check(
+        !(await one(d, "select 1 from suppression_list where fingerprint=$1", [
+          sha(contact.toLowerCase()),
+        ])),
+        "Contact is suppressed",
+      );
+      const row = await one(
+        d,
+        "insert into contact_channels(opportunity,channel,contact_ref) values($1,$2,$3) on conflict(opportunity,channel) do update set contact_ref=$3 returning id",
+        [lead, type, contact],
+      );
+      await d.query(
+        "insert into contact_permissions values($1,'Granted',$2) on conflict(channel_id) do update set status='Granted',evidence=$2,updated=now()",
+        [row.id, evidence],
+      );
+      await d.query(
+        "update communication_drafts set status='Revoked' where channel_id=$1 and status in ('Approved','Pending')",
+        [row.id],
+      );
+      await d.query(
+        "update opportunities set stage='Contactable' where id=$1",
+        [lead],
+      );
+      ref = String(lead);
+      break;
+    }
+    case "revoke": {
+      const n = id.parse(a.id);
+      await d.query(
+        "update contact_permissions set status='Revoked',updated=now() where channel_id=$1",
+        [n],
+      );
+      await d.query(
+        "update communication_drafts set status='Revoked' where channel_id=$1 and status in ('Approved','Pending')",
+        [n],
+      );
+      await d.query(
+        "update opportunities set stage='Review' where id=(select opportunity from channels where id=$1) and stage in ('Contactable','Approved','Drafted')",
+        [n],
+      );
+      break;
+    }
+    case "stage": {
+      const lead = id.parse(a.id),
+        stage = short.parse(a.stage);
+      check(await one(d, "select 1 from crm_status where name=$1", [stage]));
+      const l = await one(d, "select * from leads where id=$1", [lead]);
+      check(l && l.stage !== "Suppressed", "Suppression is permanent");
+      check(
+        ![
+          "Drafted",
+          "Approved",
+          "Contacted",
+          "Contactable",
+          "Qualified",
+        ].includes(stage),
+        "Use the corresponding review action",
+      );
+      if (["Suppressed", "Not interested"].includes(stage)) {
+        await d.query(
+          "insert into suppression_list select encode(sha256(convert_to(lower(trim(contact_ref)),'UTF8')),'hex') from contact_channels where opportunity=$1 on conflict do nothing",
+          [lead],
+        );
+        await d.query(
+          "update contact_permissions set status='Revoked',updated=now() where channel_id in (select id from channels where opportunity=$1)",
+          [lead],
+        );
+        await d.query(
+          "update communication_drafts set status='Revoked' where channel_id in(select id from channels where not allowed) and status in ('Pending','Approved')",
+        );
+      }
+      await d.query("update opportunities set stage=$1 where id=$2", [
+        stage,
+        lead,
+      ]);
+      await d.query(
+        "insert into communication_events(opportunity,kind,note) values($1,$2,$3)",
+        [lead, stage, z.string().max(600).optional().parse(a.note)],
+      );
+      ref = lead + " " + stage;
+      break;
+    }
+    case "review": {
+      const { lead, qualified, service } = z
+        .object({ lead: id, qualified: z.boolean(), service: short.nullable() })
+        .parse(a);
+      if (service)
+        check(
+          await one(d, "select 1 from valid_services where id=$1", [service]),
+        );
+      check(
+        await one(
+          d,
+          "update opportunities set qualified=$2,review_status='Reviewed',service=$3,stage=case when $2 then 'Qualified' else 'Archived' end where id=$1 and stage not in ('Suppressed','Not interested') returning id",
+          [lead, qualified, service],
+        ),
+      );
+      await d.query(
+        "update communication_drafts set status='Revoked' where opportunity=$1 and status in ('Pending','Approved')",
+        [lead],
+      );
+      ref = String(lead);
+      break;
+    }
+    case "bulk": {
+      const ids = z.array(id).min(1).max(50).parse(a.ids);
+      await d.query(
+        "update opportunities set stage='Review' where id=any($1) and stage in ('New','Qualified','Processing')",
+        [ids],
+      );
+      ref = ids.join(",");
+      break;
+    }
+    case "queueDraft": {
+      const { lead, channelId, kind, requestId } = z
+        .object({
+          lead: id,
+          channelId: id,
+          kind: z.enum(["Short", "Medium", "Follow-up"]),
+          requestId: z.uuid(),
+        })
+        .parse(a);
+      check(
+        await one(
+          d,
+          "select 1 from leads l join channels h on l.id=h.opportunity and h.allowed join valid_services v on l.service=v.id where l.id=$1 and h.id=$2 and l.qualified and l.contactable",
+          [lead, channelId],
+        ),
+      );
+      result = (await enqueue(
+        d,
+        "writing",
+        { lead, channelId, kind },
+        "draft:" + requestId,
+        5,
+      )) ?? { queued: true };
+      ref = String(lead);
+      break;
+    }
+    case "draft": {
+      const { lead, channelId, kind } = z
+        .object({
+          lead: id,
+          channelId: id,
+          kind: z.enum(["Short", "Medium", "Follow-up"]),
+        })
+        .parse(a);
+      result = await generate(d, { lead, channelId, kind });
+      ref = String(lead);
+      break;
+    }
+    case "decision": {
+      const { draft, decision, body } = z
+        .object({
+          draft: id,
+          decision: z.enum(["Approved", "Rejected"]),
+          body: z.string().trim().min(5).max(1200),
+        })
+        .parse(a);
+      const row = await one(
+        d,
+        "select c.* from communication_drafts c join channels h on h.id=c.channel_id join leads l on l.id=c.opportunity join valid_services k on k.id=l.service where c.id=$1 and c.status='Pending' and h.allowed and l.contactable and l.qualified for update of c",
+        [draft],
+      );
+      check(row, "Permission, service or draft changed");
+      await d.query(
+        "insert into communication_reviews(draft,decision,correction) values($1,$2,$3)",
+        [draft, decision, body],
+      );
+      await d.query("update communication_drafts set status=$2 where id=$1", [
+        draft,
+        decision,
+      ]);
+      await d.query("update opportunities set stage=$2 where id=$1", [
+        row.opportunity,
+        decision === "Approved" ? "Approved" : "Review",
+      ]);
+      ref = draft + " " + decision;
+      break;
+    }
+    case "contact": {
+      const draft = id.parse(a.id);
+      const row = await one(
+        d,
+        "select c.* from communication_drafts c join channels h on h.id=c.channel_id join leads l on l.id=c.opportunity join valid_services k on k.id=l.service where c.id=$1 and c.status='Approved' and h.allowed and l.contactable and l.qualified and not l.synthetic for update of c",
+        [draft],
+      );
+      check(row, "Only approved, permitted, real messages can be logged");
+      await d.query(
+        "update communication_drafts set status='Logged' where id=$1",
+        [draft],
+      );
+      await d.query(
+        "insert into communication_events(opportunity,draft,kind,note) values($1,$2,'Contacted',$3)",
+        [row.opportunity, draft, note.parse(a.note)],
+      );
+      await d.query("update opportunities set stage='Contacted' where id=$1", [
+        row.opportunity,
+      ]);
+      break;
+    }
+    case "template": {
+      const lang = z.enum(["en", "es", "pt", "fr"]).parse(a.lang);
+      const p = fields.parse(a.parts);
+      check(
+        Object.keys(templates[lang].focus).every((k) => p.focus[k]) &&
+          Object.keys(templates[lang].services).every((k) => p.services[k]),
+      );
+      await d.query(
+        "insert into rule_templates select $1,max(version)+1,$2 from rule_templates where lang=$1",
+        [lang, p],
+      );
+      ref = lang;
+      break;
+    }
+    case "service": {
+      const k = z
+        .object({
+          id: short,
+          name: short,
+          description: note,
+          audience: short,
+          benefits: note,
+          wording: short,
+          cta: note,
+          active: z.boolean(),
+          verified: z.boolean(),
+          url: z.url(),
+          webpage: z.url(),
+          valid_from: z.iso.date(),
+          valid_until: z.iso.date().nullable(),
+        })
+        .parse(a);
+      check(
+        [k.url, k.webpage].every(
+          (x) =>
+            new URL(x).origin === "https://www.evolvingtheconversation.com",
+        ),
+      );
+      await d.query(
+        "update company_knowledge set name=$2,description=$3,audience=$4,benefits=$5,wording=$6,cta=$7,active=$8,verified=$9,url=$10,webpage=$11,valid_from=$12,valid_until=$13 where id=$1",
+        Object.values(k),
+      );
+      await d.query(
+        "update communication_drafts set status='Revoked' where opportunity in (select id from opportunities where service=$1) and status in ('Approved','Pending')",
+        [k.id],
+      );
+      break;
+    }
+    case "settings": {
+      const cfg = z
+        .object({
+          paused: z.boolean(),
+          retention_days: z.number().int().min(1).max(3650),
+          min_score: z.number().int().min(1).max(100),
+          weights: z.array(z.number().int().min(0).max(100)).length(8),
+        })
+        .parse(a);
+      check(
+        cfg.weights.reduce((n, w) => n + w, 0) === 100,
+        "Weights must total 100",
+      );
+      for (const [k, v] of Object.entries(cfg))
+        await d.query("update settings set value=$2 where key=$1", [
+          k,
+          JSON.stringify(v),
+        ]);
+      ref = JSON.stringify(cfg);
+      break;
+    }
+    case "retry":
+      await d.query(
+        "update worker_jobs set state='ready',run_at=now(),attempts=0 where id=$1 and state='dead'",
+        [id.parse(a.id)],
+      );
+      break;
+    case "example": {
+      const { draft, tone, license, quality, approved } = z
+        .object({
+          draft: id,
+          tone: z.enum(["standard", "warm"]),
+          license: safeNote,
+          quality: z.number().int().min(1).max(5),
+          approved: z.boolean(),
+        })
+        .parse(a);
+      const r = await one(
+        d,
+        "select c.kind,h.channel,l.lang,l.need,l.service,l.synthetic,c.status from communication_drafts c join leads l on l.id=c.opportunity join channels h on h.id=c.channel_id where c.id=$1 and c.status in ('Approved','Logged','Rejected')",
+        [draft],
+      );
+      check(r, "Review the draft first");
+      const digest = sha(
+        [r.need, r.lang, r.service, r.channel, tone].join("|"),
+      );
+      await d.query(
+        "insert into training_examples(draft,provenance,lang,channel,service,quality,license,input,output,digest,eligible) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+        [
+          draft,
+          r.synthetic ? "SYNTHETIC" : "Reviewed draft",
+          r.lang,
+          r.channel,
+          r.service,
+          quality,
+          license,
+          r.need,
+          tone,
+          digest,
+          approved && quality >= 4 && r.status !== "Rejected",
+        ],
+      );
+      ref = String(draft);
+      break;
+    }
+    case "dataset": {
+      const row = await one(
+        d,
+        "insert into datasets(name) values($1) returning id",
+        [short.parse(a.name)],
+      );
+      const count = await d.query(
+        "insert into dataset_rows select $1,id,case row_number() over(partition by output order by digest) % 5 when 0 then 'test' when 4 then 'validation' else 'train' end from training_examples where eligible",
+        [row.id],
+      );
+      check(count.rowCount, "No eligible examples");
+      ref = String(row.id);
+      break;
+    }
+    case "train": {
+      check(env.TRAINING_ENABLED === "true", "Training disabled");
+      const n = id.parse(a.id),
+        data = await dataset(d, n);
+      check(
+        ["warm", "standard"].every((v) =>
+          data.some((x) => x.split === "test" && x.output === v),
+        ),
+        "Need at least five examples of each tone",
+      );
+      const r = await one(
+        d,
+        "insert into training_runs(dataset,config,status) values($1,$2,'Queued') returning id",
+        [
+          n,
+          {
+            algorithm: "centroid",
+            features: ["need", "channel", "service", "lang"],
+          },
+        ],
+      );
+      await enqueue(d, "training", { run: r.id }, "train:" + r.id);
+      break;
+    }
+    case "deploy":
+    case "rollback": {
+      await d.query("select pg_advisory_xact_lock(6143)");
+      const current = await one(
+        d,
+        "select * from model_deployments order by id desc limit 1",
+      );
+      const model = key === "deploy" ? id.parse(a.id) : current?.previous;
+      if (key === "deploy")
+        check(
+          await one(
+            d,
+            "select 1 from model_evaluations where model=$1 and passed and baseline is not distinct from $2",
+            [model, current?.model],
+          ),
+          "Benchmark must beat rules and match or beat current deployment",
+        );
+      else check(current, "No deployment");
+      await d.query(
+        "insert into model_deployments(model,previous,action) values($1,$2,$3)",
+        [model, current?.model, key],
+      );
+      ref = String(model ?? "rules");
+      break;
+    }
+    case "delete": {
+      const lead = id.parse(a.id);
+      await d.query(
+        "delete from duplicate_clusters where id=(select cluster from opportunities where id=$1)",
+        [lead],
+      );
+      break;
+    }
+    case "contacted": {
+      const lead = id.parse(a.id),
+        on = z.boolean().parse(a.on);
+      check(
+        await one(
+          d,
+          "update opportunities set contacted_at=case when $2 then coalesce(contacted_at,now()) end,stage=case when $2 then 'Contacted' else 'Qualified' end where id=$1 returning id",
+          [lead, on],
+        ),
+        "Lead not found",
+      );
+      await d.query(
+        "insert into communication_events(opportunity,kind,note) values($1,$2,'Dashboard')",
+        [lead, on ? "Contacted" : "Not contacted"],
+      );
+      ref = lead + (on ? " contacted" : " not contacted");
+      break;
+    }
+    case "remove": {
+      // Hidden everywhere except the Contacted history; its contacts are suppressed so rediscovery cannot bring it back.
+      const lead = id.parse(a.id);
+      check(
+        await one(
+          d,
+          "update opportunities set removed_at=now() where id=$1 and removed_at is null returning id",
+          [lead],
+        ),
+        "Lead not found",
+      );
+      await d.query(
+        "insert into suppression_list select encode(sha256(convert_to(lower(trim(contact_ref)),'UTF8')),'hex') from contact_channels where opportunity=$1 on conflict do nothing",
+        [lead],
+      );
+      await d.query(
+        "update communication_drafts set status='Revoked' where opportunity=$1 and status='Pending'",
+        [lead],
+      );
+      ref = String(lead);
+      break;
+    }
+    case "gmailSent": {
+      const draft = id.parse(a.id);
+      const row = await one(
+        d,
+        "update communication_drafts set gmail_state='Sent',status='Logged' where id=$1 and gmail_state is not null returning opportunity",
+        [draft],
+      );
+      check(row, "Draft not found");
+      await d.query(
+        "update opportunities set contacted_at=coalesce(contacted_at,now()),stage='Contacted' where id=$1",
+        [row.opportunity],
+      );
+      await d.query(
+        "insert into communication_events(opportunity,draft,kind,note) values($1,$2,'Contacted','Sent from Gmail')",
+        [row.opportunity, draft],
+      );
+      ref = String(draft);
+      break;
+    }
+    case "gmailRetry": {
+      const draft = id.parse(a.id);
+      check(env.GMAIL_USER && env.GMAIL_APP_PASSWORD, "Connect Gmail first");
+      check(
+        await one(
+          d,
+          "update communication_drafts set gmail_state='Queued' where id=$1 and gmail_state in ('Failed','Not connected') returning id",
+          [draft],
+        ),
+      );
+      await enqueue(d, "gmail", { draft }, "gmail:" + draft + ":" + Date.now(), 3);
+      ref = String(draft);
+      break;
+    }
+    default:
+      check(false, "Unknown action");
+  }
+  await audit(d, key, ref);
+  return result;
+}
