@@ -10,9 +10,9 @@ import {
   audit,
 } from "./db.ts";
 import { classify, itemSchema, norm, sha } from "./intent.ts";
-import { adapter, missing, safeGet, fresh, meter } from "./adapters.ts";
+import { adapter, missing, safeGet, fresh } from "./adapters.ts";
 import { ingest } from "./ingest.ts";
-import { enrich, reserveJina } from "./reader.ts";
+import { enrich } from "./reader.ts";
 import { train, generate, approvedEmail } from "./workflow.ts";
 import { gmailReady, saveDraft } from "./gmail.ts";
 import { setTimeout as delay } from "node:timers/promises";
@@ -73,6 +73,8 @@ export async function execute(get = safeGet) {
     pool,
     `update worker_jobs set attempts=attempts+1,lease=now()+interval '4 minutes',state='running' where id=(
  select id from worker_jobs w where state='ready' and run_at<=now() and not (select value::boolean from settings where key='paused') and not exists(select 1 from worker_jobs j where j.state='running' and j.source=w.source)
+ and (w.queue<>'discovery' or not exists(select 1 from source_configs f
+   where f.source=w.source and f.retry_after>now()))
  order by priority desc,run_at,id limit 1 for update skip locked) returning *`,
   );
   if (!job) return false;
@@ -91,20 +93,6 @@ export async function execute(get = safeGet) {
         );
         check(q && process.env.DISCOVERY_ENABLED === "true", "Disabled");
         check(q.source === job.source && !missing(job.source).length, "Disabled");
-        const service = meter(job.source);
-        if (service) {
-          // Reserve before a network request, including retries. A failed job
-          // transaction must not refund a vendor call that already happened.
-          const reserved = await one(pool, `insert into api_usage(provider,month,calls)
-            select 'search:'||source,date_trunc('month',now()),1 from source_configs
-            where source=$1 and monthly_cap>0
-            and ($2::int is null or (select coalesce(sum(calls),0) from api_usage where provider='search:'||$1)<$2)
-            on conflict(provider,month) do update set calls=api_usage.calls+1
-            where api_usage.calls < (select monthly_cap from source_configs where source=$1) returning calls`,
-            [job.source, ({ searchapi: 100, serper: 2500, exa: 280, scrapingbee: Number(process.env.SCRAPINGBEE_TRIAL_CALLS || 0) } as Record<string,number>)[service]]);
-          check(reserved, "Source quota exhausted");
-          if (service === "jina") check(await reserveJina(pool), "Source quota exhausted");
-        }
         const a = adapter(job.source, get);
         a.initialize();
         try {

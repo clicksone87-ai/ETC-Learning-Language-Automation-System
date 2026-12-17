@@ -3,8 +3,8 @@ import { z } from "zod";
 import { sha, itemSchema } from "./intent.ts";
 import { ingest } from "./ingest.ts";
 import { parseCSV, missing } from "./adapters.ts";
-import { one, rows, check, audit, enqueue, type DB } from "./db.ts";
-import { cloud, limit, route, templates, type Context } from "./writer.ts";
+import { one, rows, check, audit, enqueue, tx, type DB } from "./db.ts";
+import { cloud, limit, route, templates, type Context, type Usage } from "./writer.ts";
 import { fit, evaluate, predict } from "./model.ts";
 const env = process.env;
 export async function mailboxConfigured(d: DB) {
@@ -92,22 +92,39 @@ export async function generate(d: DB, payload: any) {
           "select m.artifact from (select model from model_deployments order by id desc limit 1) a join model_registry m on m.id=a.model",
         )
       : null;
+  async function insertUsage(conn: DB, u: Usage): Promise<number> {
+    await conn.query(
+      "insert into ai_models values($1,$2) on conflict do nothing",
+      [u.name, u.model],
+    );
+    const usage = await one(
+      conn,
+      "insert into ai_usage(provider,model,status,tokens,ms) values($1,$2,$3,$4,$5) returning id",
+      [u.name, u.model, u.status, u.tokens, u.ms],
+    );
+    return usage.id;
+  }
   const draft = await route(
     ctx,
     list,
-    async (u) => {
-      await d.query(
-        "insert into ai_models values($1,$2) on conflict do nothing",
-        [u.name, u.model],
-      );
-      await d.query(
-        "insert into ai_usage(provider,model,status,tokens,ms) values($1,$2,$3,$4,$5)",
-        [u.name, u.model, u.status, u.tokens, u.ms],
-      );
-      await d.query(
-        "insert into quota_windows values($1,$2,$3,$4,$5) on conflict(provider) do update set until_at=$2,remaining=$3,reset_info=$4,retry_after=$5",
-        [u.name, u.until, u.remaining, u.reset, u.retry],
-      );
+    async (u, reservation) => {
+      // Offline writes roll back with the draft. A remote call consumes quota
+      // independently, even if the worker crashes before writing the draft.
+      if (reservation === undefined) {
+        await insertUsage(d, u);
+        return;
+      }
+      await tx(async (conn) => {
+        const updated = await conn.query(
+          "update ai_usage set status=$2,tokens=$3,ms=$4 where id=$1 and status='pending'",
+          [reservation, u.status, u.tokens, u.ms],
+        );
+        check(updated.rowCount === 1, "Missing provider reservation");
+        await conn.query(
+          "insert into quota_windows values($1,$2,$3,$4,$5) on conflict(provider) do update set until_at=$2,remaining=$3,reset_info=$4,retry_after=$5",
+          [u.name, u.until, u.remaining, u.reset, u.retry],
+        );
+      });
     },
     () =>
       model
@@ -118,6 +135,8 @@ export async function generate(d: DB, payload: any) {
             service: l.service,
           })
         : undefined,
+    undefined,
+    (u) => tx((conn) => insertUsage(conn, u)),
   );
   const row = await one(
     d,
@@ -373,6 +392,18 @@ export async function action(d: DB, a: any) {
       ref = lead + " " + stage;
       break;
     }
+    case "confirmDemand": {
+      const lead = id.parse(a.id);
+      // A positive intent label must not grant contact, pick a service, or
+      // invalidate a reviewed message. Recheck eligibility even for retries.
+      const row = await one(d, `select o.demand_confirmed_at from opportunities o
+        join leads l on l.id=o.id where o.id=$1 and l.qualified
+        and o.contacted_at is null for update of o`, [lead]);
+      check(row, "Only current open requests can be confirmed");
+      if (row.demand_confirmed_at) return { unchanged: true };
+      await d.query("update opportunities set demand_confirmed_at=now() where id=$1", [lead]);
+      break;
+    }
     case "review": {
       const { lead, qualified, service } = z
         .object({ lead: id, qualified: z.boolean(), service: short.nullable() })
@@ -388,7 +419,7 @@ export async function action(d: DB, a: any) {
       check(
         await one(
           d,
-          "update opportunities set qualified=$2,review_status='Reviewed',service=$3,stage=case when $2 then 'Qualified' else 'Archived' end where id=$1 and removed_at is null and stage not in ('Suppressed','Not interested') returning id",
+          "update opportunities set qualified=$2,review_status='Reviewed',service=$3,demand_confirmed_at=case when $2 then demand_confirmed_at end,stage=case when $2 then 'Qualified' else 'Archived' end where id=$1 and removed_at is null and stage not in ('Suppressed','Not interested') returning id",
           [lead, qualified, service],
         ),
       );

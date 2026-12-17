@@ -102,6 +102,8 @@ test("SYNTHETIC eligibility from ingestion through review", async (t) => {
       assert.equal(listed.length, 1);
       assert.equal(listed[0].channels[0].link, null);
 
+      const confirm = { action: "confirmDemand", id: lead };
+      assert.equal(listed[0].demand_confirmed_at, null);
       if (scenario === "approved") {
         // Even a configured mailbox must never receive a synthetic draft.
         process.env.GMAIL_USER = "synthetic@fixture.invalid";
@@ -115,7 +117,14 @@ test("SYNTHETIC eligibility from ingestion through review", async (t) => {
           delete process.env.GMAIL_APP_PASSWORD;
           delete process.env.GMAIL_USER;
         }
-        const channel = (await active())[0].channels[0];
+        await call("action", confirm);
+        const confirmed = (await active())[0];
+        assert.ok(confirmed.demand_confirmed_at);
+        assert.ok((await call("action", confirm)).unchanged);
+        assert.equal((await active())[0].demand_confirmed_at, confirmed.demand_confirmed_at);
+        assert.equal((await detail()).stage, "Approved");
+        assert.equal((await call("dash")).totals.confirmed, 0, "SYNTHETIC confirmations stay out of real totals");
+        const channel = confirmed.channels[0];
         assert.equal(channel.draft.correction, decision.body);
         assert.equal(channel.draft.gmail, null);
         assert.equal(channel.link, null);
@@ -146,6 +155,7 @@ test("SYNTHETIC eligibility from ingestion through review", async (t) => {
           await call("action", { action: "remove", id: lead });
           await call("action", { action: "contacted", id: lead, on: true }, 400);
         }
+        if (scenario !== "revoked") await call("action", confirm, 400);
         assert.equal((await active()).length, 0);
         assert.equal((await detail()).contactable, false);
         const request = { lead, channelId, kind: "Medium" };

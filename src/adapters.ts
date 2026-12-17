@@ -5,6 +5,7 @@ import ipaddr from "ipaddr.js";
 import { XMLParser } from "fast-xml-parser";
 import { parse } from "csv-parse/sync";
 import { itemSchema, type Item } from "./intent.ts";
+import { actorBudget, reserveActor, reserveSearch, trialCalls } from "./usage.ts";
 import { check } from "./db.ts";
 
 const env = process.env;
@@ -51,7 +52,7 @@ export function confirmedFree(service: string) {
 export function meter(id: string) {
   if (id === "google") {
     if (env.SERPER_API_KEY && confirmedFree("serper")) return "serper";
-    if (env.SCRAPINGBEE_API_KEY && confirmedFree("scrapingbee") && Number(env.SCRAPINGBEE_TRIAL_CALLS)>0) return "scrapingbee";
+    if (env.SCRAPINGBEE_API_KEY && confirmedFree("scrapingbee") && trialCalls() > 0) return "scrapingbee";
   }
   return metered.has(id) ? id : undefined;
 }
@@ -192,7 +193,8 @@ export async function apifyBudget(get = fetch) {
   if (!r.ok) throw Error("HTTP " + r.status);
   const used = (await r.json()).data?.current?.monthlyUsageUsd;
   const cap = Math.min(4.5, Number(env.APIFY_BUDGET_USD || 4.5));
-  check(typeof used === "number" && used >= 0 && used + 0.10 <= cap, "Apify monthly budget reached");
+  actorBudget(used, cap);
+  return { used, cap };
 }
 // One search engine per hour in turn, all sharing SerpApi's 250 free searches a month.
 // Only engines that filter to the past week server-side (Bing and Yahoo results carry no date).
@@ -508,6 +510,8 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
     async discover(q) {
       const t = performance.now();
       check(this.validateConfiguration(), "Source configuration missing");
+      const service = meter(id);
+      if (service) check(await reserveSearch(id, service), "Source quota exhausted");
       let base = "",
         body: any,
         params: Record<string, string> = {},
@@ -719,7 +723,10 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "apifyfb":
           case "apifyli":
           case "apifyx":
-            await apifyBudget();
+            {
+              const { used, cap } = await apifyBudget();
+              await reserveActor(used, cap);
+            }
             base = "https://api.apify.com/v2/acts/" + actors[id] + "/run-sync-get-dataset-items";
             // A run can never spend more than 10 cents, even if the actor misbehaves.
             base += "?timeout=100&maxTotalChargeUsd=0.10";

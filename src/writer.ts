@@ -205,6 +205,7 @@ export type Usage = {
   retry?: string;
 };
 const env = process.env;
+const reservationTokens = 2000;
 export function limit(name: string, key: string) {
   const value = Number(
     env[name.toUpperCase() + "_" + key] ??
@@ -238,8 +239,8 @@ export function cloud(name: string, state: State, request = fetch): Provider {
       (!state.until_at || +new Date(state.until_at) <= Date.now()) &&
       state.rpm < limit(name, "RPM") &&
       state.rpd < limit(name, "RPD") &&
-      state.tpm + 2000 <= limit(name, "TPM") &&
-      state.tpd + 2000 <= limit(name, "TPD"),
+      state.tpm + reservationTokens <= limit(name, "TPM") &&
+      state.tpd + reservationTokens <= limit(name, "TPD"),
     generate: async (choices) => {
       if (!validateConfiguration()) throw Error("Provider disabled");
       const prompt =
@@ -314,10 +315,11 @@ function resetDelay(value: string | null) {
 export async function route(
   c: Context,
   providers: Provider[],
-  record: (u: Usage) => Promise<void>,
+  record: (u: Usage, reservation?: number) => Promise<void>,
   local?: () => number | undefined,
   order = env.AI_PROVIDER_PRIORITY ||
     "gemini,groq,mistral,openrouter,local,rules",
+  reserve?: (u: Usage) => Promise<number>,
 ) {
   const choices = [write(c), write(c, 1)];
   if (!choices.every((d) => valid(d, choices, c.channel)))
@@ -348,15 +350,17 @@ export async function route(
     }
     const p = providers.find((p) => p.name === name);
     if (!p?.health()) continue;
-    const start = performance.now();
     const usage: Usage = {
       name,
       model: p.model,
       status: "error",
       ms: 0,
       // A timeout may still have consumed the reserved tokens remotely.
-      tokens: 2000,
+      tokens: reservationTokens,
     };
+    // Fail before dispatch if the durable reservation cannot be recorded.
+    const reservation = await reserve?.({ ...usage, status: "pending" });
+    const start = performance.now();
     let out: Draft | undefined;
     try {
       const res = await p.generate(choices);
@@ -416,7 +420,7 @@ export async function route(
     }
     if (!out && !usage.until) usage.until = new Date(Date.now() + 60000);
     usage.ms = Math.round(performance.now() - start);
-    await record(usage);
+    await record(usage, reservation);
     if (out) return { subject: out.subject, body: out.body, provider: name };
   }
   throw Error("Missing fallback");

@@ -72,6 +72,7 @@ export type Lead = {
   removed_at: string | null;
   synthetic: boolean;
   current: boolean;
+  demand_confirmed_at: string | null;
   published: string | null;
   reasons: string[];
   service: string | null;

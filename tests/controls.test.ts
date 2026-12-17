@@ -9,6 +9,7 @@ import { action } from "../src/workflow.ts";
 import { readPage, reserveJina } from "../src/reader.ts";
 import { execute } from "../src/worker.ts";
 import { safeProfile } from "../src/contacts.ts";
+import { reserveActor, reserveReader, reserveSearch } from "../src/usage.ts";
 import { gmailReady } from "../src/gmail.ts";
 
 test("SYNTHETIC copied variable assignment is not a Gmail password", () => {
@@ -26,6 +27,12 @@ test("SYNTHETIC keys alone do not enable metered routes, reserve full charge", a
   process.env.CONFIRMED_FREE_SOURCES = "serper,exa";
   assert.equal(meter("google"), "serper");
   assert.deepEqual(missing("exa"), []);
+  process.env.SCRAPINGBEE_API_KEY = "synthetic";
+  process.env.CONFIRMED_FREE_SOURCES = "scrapingbee";
+  for (const value of ["0","1","66","67","1.1","NaN","Infinity"]) {
+    process.env.SCRAPINGBEE_TRIAL_CALLS = value;
+    assert.equal(meter("google"), ["1","66"].includes(value) ? "scrapingbee" : undefined);
+  }
   process.env.APIFY_BUDGET_USD = "99999";
   const balance = (n: unknown) => async () => Response.json({data:{current:{monthlyUsageUsd:n}}});
   await apifyBudget(balance(4.4));
@@ -62,12 +69,42 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
   process.env.SEARCHAPI_API_KEY = "synthetic";
   process.env.DISCOVERY_ENABLED = "true";
   const query = await one(pool,"select id from discovery_queries where source='searchapi' limit 1");
-  await pool.query("insert into api_usage values('search:searchapi','2025-01-01',100) on conflict do nothing");
+  await t.test("only one competing search can reserve the final lifetime slot", async () => {
+    await pool.query(`insert into api_usage values
+      ('search:searchapi',date_trunc('month',now())-interval '1 month',98),
+      ('search:searchapi',date_trunc('month',now()),1)`);
+    const reserve = () => reserveSearch("searchapi","searchapi");
+    assert.equal((await Promise.all([reserve(),reserve()])).filter(Boolean).length,1);
+    assert.equal((await one(pool, "select sum(calls)::int n from api_usage where provider='search:searchapi'")).n,100);
+  });
+  await t.test("reader and search contend for a single shared allowance", async () => {
+    await pool.query("insert into api_usage values('search:firecrawl',date_trunc('month',now()),279)");
+    const results = await Promise.all([reserveSearch("firecrawl","firecrawl"),reserveReader(pool,"firecrawl",150)]);
+    assert.equal(results.filter(Boolean).length,1);
+    assert.equal(await reserveReader(pool,"firecrawl",150),false);
+    const limited = () => reserveReader(pool,"SYNTHETIC",1);
+    assert.equal((await Promise.all([limited(),limited()])).filter(Boolean).length,1);
+    assert.equal((await one(pool, "select calls from api_usage where provider='SYNTHETIC'")).calls,1);
+  });
+  await t.test("competing actors cannot reuse a stale balance", async () => {
+    const attempts = await Promise.allSettled([reserveActor(4.40,4.5),reserveActor(4.40,4.5)]);
+    assert.equal(attempts.filter(x => x.status === "fulfilled").length,1);
+    await assert.rejects(reserveActor(0,4.5), /quota exhausted/);
+    assert.equal((await one(pool, "select calls from api_usage where provider='apify:cents'")).calls,450);
+  });
   const job = await enqueue(pool,"discovery",{query:query.id},randomUUID(),10000,"searchapi");
   let requests = 0;
   await execute(async () => { requests++; return "{}"; });
   assert.equal(requests,0);
   assert.equal((await one(pool,"select error from worker_jobs where id=$1",[job.id])).error,"Source quota exhausted");
+  await t.test("manual discovery retry waits for the active source cooldown", async () => {
+    await pool.query("update worker_jobs set state='ready',run_at=now() where id=$1", [job.id]);
+    await execute(async () => { requests++; return "{}"; });
+    const waiting = await one(pool,"select state,attempts from worker_jobs where id=$1",[job.id]);
+    assert.deepEqual(waiting,{state:"ready",attempts:1});
+    assert.equal(requests,0);
+    await pool.query("update worker_jobs set state='dead' where id=$1",[job.id]);
+  });
   process.env.DISCOVERY_ENABLED = "false";
   await pool.query("update api_usage set calls=279 where provider='lifetime:jina'");
   assert.equal((await Promise.all([reserveJina(pool),reserveJina(pool)])).filter(Boolean).length,1);
@@ -77,12 +114,30 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     {fetched:1,dated:0,fresh:1,original_lengths:{[sha(text)]:original.length}}));
   assert.equal((await one(pool,"select count(*)::int n from channels where opportunity=$1",[web.id])).n,0);
   const act = (a:object) => tx(d=>action(d,a));
+  await t.test("service assignment does not imply demand confirmation and rejection clears the label", async () => {
+    const { id } = await tx(d=>ingest(d,"manual",[{
+      text:"SYNTHETIC. I need English lessons to prepare for work "+randomUUID(),synthetic:true,
+    }]));
+    const review = {action:"review",lead:id,service:"professional",qualified:true};
+    const confirmed = async () => (await one(pool,"select demand_confirmed_at from opportunities where id=$1",[id])).demand_confirmed_at;
+    await act(review);
+    assert.equal(await confirmed(),null);
+    await act({action:"confirmDemand",id:id});
+    assert.ok(await confirmed());
+    await act({...review,service:null,qualified:false});
+    assert.equal(await confirmed(),null);
+    await assert.rejects(act({action:"confirmDemand",id:id}));
+  });
   for (const [index,ref] of ["https://www.instagram.com/fixture_a/","https://instagram.com/fixture_b"].entries()) {
     const item = {text:"SYNTHETIC. I need English classes for job interviews "+randomUUID(),synthetic:true,authorUrl:ref};
     const { id } = await tx(d=>ingest(d,"manual",[item]));
     const ch = await one(pool,"select * from channels where opportunity=$1",[id]);
     assert.ok(ch.needs_permission && !ch.allowed);
     const permission = {action:"permission",lead:id,type:"Social",contact:ref,evidence:"SYNTHETIC permission"};
+    const confirm = {action:"confirmDemand",id};
+    await act(confirm);
+    assert.equal((await one(pool,"select allowed from channels where id=$1",[ch.id])).allowed,false);
+    assert.equal((await one(pool,"select count(*)::int n from worker_jobs where queue='writing' and payload->>'lead'=$1",[String(id)])).n,0);
     await act(permission);
     const review = {action:"review",lead:id,service:"professional",qualified:true};
     await act(review);

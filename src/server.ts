@@ -201,11 +201,12 @@ export function app() {
         pool,
         `select count(*)::int leads,count(*) filter(where o.created>=current_date)::int today,
           count(*) filter(where o.contacted_at is null)::int open,
+          count(*) filter(where review.demand_confirmed_at is not null)::int confirmed,
           (select count(*)::int from opportunities x where x.contacted_at is not null and not x.synthetic) contacted,
           count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='WhatsApp'))::int whatsapp,
           count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Email'))::int email,
           count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Social'))::int dm
-         from leads o where ${real}`,
+         from leads o join opportunities review on review.id=o.id where ${real}`,
       ),
       q(
         `select s.id,s.name,s.kind,s.enabled,count(o.id)::int leads,count(o.id) filter(where o.created>=current_date)::int today,
@@ -265,7 +266,7 @@ export function app() {
     const data = await rows(
       pool,
       `select o.id,o.created,o.country,o.author,o.contacted_at,o.removed_at,o.synthetic,o.source,o.source_name,
-        o.language,o.need,o.score,o.reasons,o.published,o.qualified as current,k.id service,left(o.body,1500) body,o.url,
+        o.language,o.need,o.score,o.reasons,o.published,o.qualified as current,review.demand_confirmed_at,k.id service,left(o.body,1500) body,o.url,
         coalesce((select json_agg(json_build_object('id',h.id,'channel',h.channel,'ref',h.contact_ref,
           'allowed',coalesce(h.allowed and o.qualified,false),'needsPermission',h.needs_permission and o.qualified,'draft',
           (select json_build_object('id',x.id,'subject',x.subject,'body',x.body,'status',x.status,
@@ -275,7 +276,7 @@ export function app() {
            order by x.id desc limit 1)) order by h.channel)
           from channels h where h.opportunity=o.id and h.channel in ('WhatsApp','Email','Social')),'[]') channels,
         count(*) over()::int total
-       from leads o left join valid_services k on k.id=o.service
+       from leads o join opportunities review on review.id=o.id left join valid_services k on k.id=o.service
        where ($3::boolean or not o.synthetic) and ${p.tab === "contacted" ? "true" : "o.qualified"} and ${tabs[p.tab]}
        and ($1='' or position(lower($1) in lower(o.body||' '||coalesce(o.country,'')||' '||o.source_name))>0)
        order by ${p.tab === "contacted" ? "o.contacted_at desc," : ""}o.id desc limit 50 offset $2`,

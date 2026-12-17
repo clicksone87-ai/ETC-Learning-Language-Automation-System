@@ -1,6 +1,8 @@
 // Web extraction: reads the main text of a page when a search result's snippet is too short to judge.
 // Readers are tried in order; each has a monthly call cap below its free allowance (api_usage table).
 import { confirmedFree, publicEndpoint, safeGet } from "./adapters.ts";
+import { reserveReader } from "./usage.ts";
+export { reserveJina } from "./usage.ts";
 import type { DB } from "./db.ts";
 import { canonical, type Item } from "./intent.ts";
 
@@ -80,23 +82,6 @@ export const readers: Reader[] = [
         .data?.markdown,
   },
 ];
-async function take(d: DB, r: Reader) {
-  if (r.name === "jina" && !(await reserveJina(d))) return false;
-  const { rows } = await d.query(
-    "insert into api_usage(provider,month,calls) values($1,date_trunc('month',now()),1) on conflict(provider,month) do update set calls=api_usage.calls+1 returning calls",
-    [r.name],
-  );
-  return rows[0].calls <= r.cap;
-}
-// One-time allowance shared by the reader and search, never reset by month.
-// This call ceiling is deliberately conservative. It cannot track vendor tokens.
-export async function reserveJina(d: DB) {
-  const result = await d.query(`insert into api_usage(provider,month,calls)
-    values('lifetime:jina',date '2000-01-01',1)
-    on conflict(provider,month) do update set calls=api_usage.calls+1
-    where api_usage.calls<280 returning calls`);
-  return !!result.rowCount;
-}
 export async function readPage(d: DB, url: string, list = readers) {
   const deadline = Date.now() + 50000;
   try {
@@ -111,7 +96,7 @@ export async function readPage(d: DB, url: string, list = readers) {
   for (const r of list) {
     if (Date.now() > deadline) break;
     if (readers.includes(r) && r.name !== "trafilatura" && !confirmedFree(r.name)) continue;
-    if (!env[r.key] || !(await take(d, r))) continue;
+    if (!env[r.key] || !(await reserveReader(d, r.name, r.cap))) continue;
     try {
       const text = (await r.read(url))?.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
       if (text && text.length > 80) return text;
