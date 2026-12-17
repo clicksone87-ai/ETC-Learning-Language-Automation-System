@@ -53,7 +53,9 @@ test("SYNTHETIC lead tabs: contacts, drafts, contacted and delete", async (t) =>
   assert.equal(row.country, "Mexico");
   const wa = row.channels.find((c: any) => c.channel === "WhatsApp");
   assert.ok(wa.draft?.body.length > 20, "a pre-written message exists");
-  assert.match(wa.link, /^https:\/\/wa\.me\/52\d+\?text=.+/);
+  assert.equal(wa.link, null, "synthetic previews never open a real channel");
+  assert.equal(wa.draft.status, "Pending");
+  assert.ok(row.reasons.includes("Explicit request"));
   assert.equal(await find("email"), undefined);
   const start = performance.now();
   await call("list?tab=leads");

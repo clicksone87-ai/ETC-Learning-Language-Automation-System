@@ -116,7 +116,17 @@ export type Context = {
 export type Draft = { subject: string; body: string };
 export function write(c: Context, style = 0): Draft {
   const p = c.parts,
-    topic = p.focus[c.need] || p.focus["Workplace communication"];
+    // Even after a reviewer assigns a service, keep a general request general.
+    topic =
+      p.focus[c.need] ||
+      (
+        {
+          en: "your English skills",
+          es: "tu inglés",
+          pt: "seu inglês",
+          fr: "votre anglais",
+        } as Record<string, string>
+      )[c.lang];
   const service = c.lang === "en" ? c.wording : p.services[c.service];
   const cta = c.lang === "en" ? c.cta : p.cta;
   const intro =
@@ -161,8 +171,9 @@ export function valid(out: Draft, choices: Draft[], channel: string) {
     choices.some((c) => c.body === out.body && c.subject === out.subject) &&
     out.body.length <= (channel === "Email" ? 900 : 450) &&
     out.subject.length < 120 &&
+    !/[\r\n]/.test(out.subject) &&
     !/undefined|\{\{|\[.*\]|https?:|guarantee|discount|[$€]|\d{6}/i.test(
-      out.body,
+      out.subject + " " + out.body,
     )
   );
 }
@@ -283,22 +294,30 @@ export function cloud(name: string, state: State, request = fetch): Provider {
 export function delay(value: string | null) {
   if (!value) return 0;
   if (/^\d+(\.\d+)?$/.test(value)) return Number(value) * 1000;
-  if (/^\d/.test(value))
-    return Array.from(value.matchAll(/([\d.]+)(ms|s|m|h|d)/g)).reduce(
+  if (/^(?:\d+(?:\.\d+)?(?:ms|s|m|h|d))+$/.test(value))
+    return Array.from(value.matchAll(/(\d+(?:\.\d+)?)(ms|s|m|h|d)/g)).reduce(
       (n, m) =>
         n +
         Number(m[1]) *
           ({ ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 } as any)[m[2]],
       0,
     );
-  return Math.max(0, Date.parse(value) - Date.now()) || 0;
+  return /^\d/.test(value)
+    ? 0
+    : Math.max(0, Date.parse(value) - Date.now()) || 0;
+}
+function resetDelay(value: string | null) {
+  return value && /^(?:\d{10}|\d{13})$/.test(value)
+    ? Number(value) * (value.length === 10 ? 1000 : 1) - Date.now()
+    : delay(value);
 }
 export async function route(
   c: Context,
   providers: Provider[],
   record: (u: Usage) => Promise<void>,
   local?: () => number | undefined,
-  order = env.AI_PROVIDER_PRIORITY || "gemini,groq,mistral,openrouter,local,rules",
+  order = env.AI_PROVIDER_PRIORITY ||
+    "gemini,groq,mistral,openrouter,local,rules",
 ) {
   const choices = [write(c), write(c, 1)];
   if (!choices.every((d) => valid(d, choices, c.channel)))
@@ -335,7 +354,8 @@ export async function route(
       model: p.model,
       status: "error",
       ms: 0,
-      tokens: 0,
+      // A timeout may still have consumed the reserved tokens remotely.
+      tokens: 2000,
     };
     let out: Draft | undefined;
     try {
@@ -355,19 +375,15 @@ export async function route(
         remaining === "0" ||
         h.get("x-ratelimit-remaining-tokens") === "0"
       ) {
-        const resetMs =
-          reset && /^\d{10,13}$/.test(reset)
-            ? Number(reset) * (reset.length === 10 ? 1000 : 1) - Date.now()
-            : delay(reset);
         usage.until = new Date(
           Date.now() +
             Math.min(
               86400000,
               Math.max(
                 delay(retry),
-                resetMs,
-                delay(h.get("x-ratelimit-reset-tokens")),
-                60000,
+                resetDelay(reset),
+                resetDelay(h.get("x-ratelimit-reset-tokens")),
+                res.status === 402 ? 86400000 : 60000,
               ),
             ),
         );
@@ -376,11 +392,14 @@ export async function route(
         usage.status = "HTTP " + res.status;
         await res.body?.cancel();
       } else {
-        const v: any = await res.json();
-        usage.tokens = Number(
-          v.usageMetadata?.totalTokenCount ?? v.usage?.total_tokens ?? 2000,
-        );
         usage.status = "Invalid output";
+        const v: any = await res.json();
+        const tokens =
+          v?.usageMetadata?.totalTokenCount ?? v?.usage?.total_tokens;
+        // Malformed metadata must never break the usage insert and roll back
+        // the successful fallback draft.
+        if (Number.isSafeInteger(tokens) && tokens > 0 && tokens <= 100000)
+          usage.tokens = tokens;
         const value = JSON.parse(
           v.candidates?.[0]?.content?.parts?.[0]?.text ??
             v.choices?.[0]?.message?.content,
@@ -391,10 +410,11 @@ export async function route(
         }
       }
     } catch (e) {
-      if (usage.status === "error")
-        usage.status =
-          (e as Error).name === "TimeoutError" ? "Timeout" : "Unavailable";
+      if (e instanceof Error && e.name === "TimeoutError")
+        usage.status = "Timeout";
+      else if (usage.status === "error") usage.status = "Unavailable";
     }
+    if (!out && !usage.until) usage.until = new Date(Date.now() + 60000);
     usage.ms = Math.round(performance.now() - start);
     await record(usage);
     if (out) return { subject: out.subject, body: out.body, provider: name };

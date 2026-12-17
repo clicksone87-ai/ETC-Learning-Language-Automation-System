@@ -1,23 +1,28 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { Inbox, CalendarClock, CheckCircle2, Globe2, RefreshCw } from "@lucide/vue";
-import { api, tabs, prefetch, cache, type Tab } from "./lib";
+import { api, tabs, cache, type Tab } from "./lib";
 import Brand from "./Brand.vue";
 import LeadList from "./LeadList.vue";
 const dash = ref<any>(null),
   error = ref(""),
+  disconnected = ref(false),
   tab = ref<Tab>(fromHash()),
   version = ref(0);
 function fromHash(): Tab {
   const h = location.hash.slice(1);
   return (tabs.find((t) => t[0] === h)?.[0] ?? "overview") as Tab;
 }
+let request = 0;
 async function load() {
+  const id = ++request;
   try {
-    dash.value = await api("dash");
+    const result = await api("dash");
+    if (id !== request) return;
+    dash.value = result;
     error.value = "";
-    prefetch();
   } catch (e) {
+    if (id !== request) return;
     error.value = (e as Error).message;
   }
 }
@@ -36,6 +41,7 @@ const maxDay = computed(() => Math.max(1, ...(dash.value?.byDay ?? []).map((s: a
 let timer = 0,
   burst = 0,
   hideToast = 0,
+  reconnect = 0,
   stream: EventSource | undefined;
 const toast = ref("");
 const onHash = () => (tab.value = fromHash());
@@ -44,21 +50,42 @@ function onLive() {
   clearTimeout(burst);
   burst = window.setTimeout(() => {
     changed();
-    toast.value = "New lead found";
+    toast.value = "Lead activity updated";
     clearTimeout(hideToast);
     hideToast = window.setTimeout(() => (toast.value = ""), 4000);
   }, 400);
 }
+function connect() {
+  clearTimeout(reconnect);
+  stream?.close();
+  stream = new EventSource("/api/live");
+  stream.onmessage = onLive;
+  stream.onerror = () => {
+    disconnected.value = true;
+    // A closed stream will never retry on its own (e.g. after an HTTP error).
+    if (stream?.readyState === EventSource.CLOSED)
+      reconnect = window.setTimeout(connect, 3000);
+  };
+  stream.onopen = () => {
+    if (disconnected.value) changed();
+    disconnected.value = false;
+  };
+}
 onMounted(() => {
   void load();
   addEventListener("hashchange", onHash);
-  timer = window.setInterval(load, 30000);
-  stream = new EventSource("/api/live");
-  stream.onmessage = onLive;
+  addEventListener("online", connect);
+  // Expiry, suppression and edits in other windows may have no live event.
+  timer = window.setInterval(changed, 30000);
+  connect();
 });
 onUnmounted(() => {
   removeEventListener("hashchange", onHash);
+  removeEventListener("online", connect);
   clearInterval(timer);
+  clearTimeout(burst);
+  clearTimeout(hideToast);
+  clearTimeout(reconnect);
   stream?.close();
 });
 </script>
@@ -88,13 +115,14 @@ onUnmounted(() => {
   </header>
   <main id="main" tabindex="-1">
     <div v-if="error" role="alert" class="alert">
-      {{ error }} <button class="ghost" @click="load"><RefreshCw /> Retry</button>
+      {{ error }} <button class="ghost" @click="changed"><RefreshCw /> Retry</button>
     </div>
+    <p v-else-if="disconnected" role="status" class="alert">Live updates interrupted. Reconnecting…</p>
     <section v-if="tab === 'overview'" class="overview fade">
       <div class="intro">
         <p class="eyebrow">Global English intelligence</p>
         <h1>People asking to learn English, <em>found for you.</em></h1>
-        <p class="lede">Real requests from public posts, with ready-written messages for every contact we find.</p>
+        <p class="lede">Review recent requests and check the service match before approving a message.</p>
       </div>
       <div class="kpis" v-if="dash">
         <a href="#leads" class="kpi"><Inbox /><span>Open leads</span><strong>{{ dash.totals.open }}</strong></a>
@@ -120,7 +148,7 @@ onUnmounted(() => {
             </li>
           </ul>
           <p class="muted small" v-if="dash.bySource.some((s: any) => !s.ready)">
-            {{ dash.bySource.filter((s: any) => !s.ready).length }} more sources start when their free keys are added.
+            {{ dash.bySource.filter((s: any) => !s.ready).length }} sources need access or configuration.
           </p>
         </article>
         <article class="card">
@@ -146,7 +174,8 @@ onUnmounted(() => {
         </article>
       </div>
     </section>
-    <LeadList v-else :key="tab" :tab="tab" :version="version" :gmail="!!dash?.gmail" @changed="changed" />
+    <LeadList v-else :key="tab" :tab="tab" :version="version" :gmail="!!dash?.gmail"
+      :services="dash?.services ?? []" :offline="disconnected || !!error" @changed="changed" />
   </main>
   <div class="toast-wrap" role="status" aria-live="polite">
     <Transition name="toast"><p v-if="toast" class="toast">{{ toast }}</p></Transition>

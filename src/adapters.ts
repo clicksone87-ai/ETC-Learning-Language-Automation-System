@@ -16,7 +16,7 @@ const required: Record<string, string[]> = {
   // Served by the scrapers container (the owner's GitHub repositories plus ddgs).
   duckduckgo: ["SCRAPERS_URL"],
   fbsearch: ["SCRAPERS_URL", "FACEBOOK_COOKIES"],
-  fbgroups: ["SCRAPERS_URL", "FACEBOOK_GROUPS"],
+  fbgroups: ["SCRAPERS_URL", "FACEBOOK_GROUPS", "FACEBOOK_COOKIES"],
   x: ["SCRAPERS_URL", "X_USERNAME", "X_EMAIL", "X_PASSWORD"],
   xcommunity: ["SCRAPERS_URL", "X_COMMUNITIES"],
   ighashtags: ["SCRAPERS_URL"],
@@ -44,7 +44,20 @@ const anyOf: Record<string, string[][]> = {
   reddit: [["SCRAPERS_URL", "REDDIT_SESSION"], ["REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET"]],
 };
 const scraped = ["duckduckgo", "fbsearch", "fbgroups", "x", "xcommunity", "ighashtags"];
+const metered = new Set(["tavily", "exa", "serpapi", "searchapi", "you", "jina", "firecrawl", "crawl4ai", "contextdev", "apifyfb", "apifyli", "apifyx"]);
+export function confirmedFree(service: string) {
+  return !!env.CONFIRMED_FREE_SOURCES?.split(",").map((name) => name.trim()).includes(service);
+}
+export function meter(id: string) {
+  if (id === "google") {
+    if (env.SERPER_API_KEY && confirmedFree("serper")) return "serper";
+    if (env.SCRAPINGBEE_API_KEY && confirmedFree("scrapingbee") && Number(env.SCRAPINGBEE_TRIAL_CALLS)>0) return "scrapingbee";
+  }
+  return metered.has(id) ? id : undefined;
+}
 export function missing(id: string): string[] {
+  if (id === "google" && !meter(id)) return env.SEARX_URL ? [] : ["SEARX_URL"];
+  if (metered.has(id) && !confirmedFree(id)) return ["CONFIRMED_FREE_SOURCES"];
   if (anyOf[id])
     return anyOf[id].some((g) => g.every((k) => env[k]))
       ? []
@@ -89,6 +102,10 @@ export async function safeGet(
   headers: Record<string, string> = {},
   timeout = 30000, // search APIs often take 10-20 s
 ) {
+  const address = await publicEndpoint(u);
+  return readAt(u, headers, timeout, address);
+}
+export async function publicEndpoint(u: URL) {
   check(
     u.protocol === "https:" &&
       !u.username &&
@@ -107,7 +124,9 @@ export async function safeGet(
     all.length && all.every((x) => publicAddress(x.address)),
     "Private endpoint blocked",
   );
-  const address = all[0].address;
+  return all[0].address;
+}
+function readAt(u: URL, headers: Record<string, string>, timeout: number, address: string) {
   return new Promise<string>((resolve, reject) => {
     const req = https.get(
       u,
@@ -134,9 +153,13 @@ export async function safeGet(
         res.on("end", () => {
           // Stack Exchange always gzips, whatever the request asks for.
           const body = Buffer.concat(data);
-          resolve(
-            (res.headers["content-encoding"] === "gzip" ? gunzipSync(body, { maxOutputLength: 6000000 }) : body).toString("utf8"),
-          );
+          try {
+            resolve(
+              (res.headers["content-encoding"] === "gzip" ? gunzipSync(body, { maxOutputLength: 6000000 }) : body).toString("utf8"),
+            );
+          } catch (error) {
+            reject(error);
+          }
         });
       },
     );
@@ -147,6 +170,7 @@ export async function safeGet(
 async function post(url: string, init: { headers: Record<string, string>; body: string }, timeout = 10000) {
   const r = await fetch(url, {
     method: "POST",
+    redirect: "error",
     ...init,
     signal: AbortSignal.timeout(timeout),
   });
@@ -165,8 +189,9 @@ export async function apifyBudget(get = fetch) {
     signal: AbortSignal.timeout(10000),
   });
   if (!r.ok) throw Error("HTTP " + r.status);
-  const used = Number((await r.json()).data?.current?.monthlyUsageUsd);
-  check(Number.isFinite(used) && used < Number(env.APIFY_BUDGET_USD || 4.5), "Apify monthly budget reached");
+  const used = (await r.json()).data?.current?.monthlyUsageUsd;
+  const cap = Math.min(4.5, Number(env.APIFY_BUDGET_USD || 4.5));
+  check(typeof used === "number" && used >= 0 && used + 0.10 <= cap, "Apify monthly budget reached");
 }
 // One search engine per hour in turn, all sharing SerpApi's 250 free searches a month.
 // Only engines that filter to the past week server-side (Bing and Yahoo results carry no date).
@@ -181,9 +206,10 @@ export const social = [
 // These APIs already return only the past week, so an undated result from them is still recent.
 const weekFiltered = ["google", "search", "duckduckgo", "serpapi", "searchapi", "tavily", "exa", "firecrawl", "you"];
 export function fresh(source: string, x: Item, now = Date.now()) {
-  const t = x.published ? Date.parse(x.published) : NaN;
-  if (Number.isNaN(t)) return !social.includes(source) && weekFiltered.includes(source);
-  return now - t <= (social.includes(source) ? 86400000 : 7 * 86400000);
+  if (x.published === undefined)
+    return weekFiltered.includes(source) || ["manual", "csv", "owned", "inbound"].includes(source);
+  const t = Date.parse(x.published);
+  return Number.isFinite(t) && t <= now && now - t <= (social.includes(source) ? 86400000 : 7 * 86400000);
 }
 const list = (v: any): any[] => (Array.isArray(v) ? v : v ? [v] : []);
 function clean(v: any) {
@@ -267,6 +293,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
             events = (data.organic ?? data.organic_results).map((r: any) => ({
               text: r.title + " " + (r.snippet ?? r.description ?? ""),
               url: r.link ?? r.url,
+              published: r.published_at ?? r.publishedDate,
             }));
             break;
           }
@@ -494,10 +521,10 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
       if (sidecar) {
         base = env.SCRAPERS_URL + "/search";
         params = { source: id, q: q.phrase, lang: q.lang };
-      } else if (id === "google" && (env.SERPER_API_KEY || env.SCRAPINGBEE_API_KEY)) {
-        if (env.SERPER_API_KEY) {
+      } else if (id === "google" && meter(id)) {
+        if (meter(id) === "serper") {
           base = "https://google.serper.dev/search";
-          headers["X-API-KEY"] = env.SERPER_API_KEY;
+          headers["X-API-KEY"] = env.SERPER_API_KEY!;
           body = { q: q.phrase, tbs: "qdr:w", num: 20 };
         } else {
           base = "https://app.scrapingbee.com/api/v1/store/google";
@@ -731,13 +758,16 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           : sidecar || (["search", "google"].includes(id) && url.hostname === "searxng")
               ? // Fixed internal containers skip the public-endpoint guard; browser scrapers can be slow.
                 await (async () => {
-                  const r = await fetch(url, { signal: AbortSignal.timeout(sidecar ? 170000 : 15000) });
-                  if (!r.ok) throw Error("HTTP " + r.status + " " + (await r.text()).slice(0, 200));
+                  const r = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(sidecar ? 170000 : 15000) });
+                  if (!r.ok) throw Error("HTTP " + r.status);
                   return r.text();
                 })()
               : await this.fetch(url, headers);
       const data = feeds.includes(id) ? raw : JSON.parse(raw);
       let items = normalize(data);
+      // ScrapingBee has no week filter on this endpoint. Require a date.
+      if (id === "google" && meter(id) === "scrapingbee")
+        items = items.filter((x) => !!x.published);
       if (id === "telegram")
         next = data.result.length
           ? String(data.result.at(-1).update_id + 1)
@@ -748,7 +778,8 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         const index = q.checkpoint
           ? items.findIndex((e) => key(e) === q.checkpoint)
           : -1;
-        if (index >= 0) items = items.slice(0, index);
+        // Hashtag feeds are ranked. Older pinned results can precede new posts.
+        if (index >= 0 && id !== "ighashtags") items = items.slice(0, index);
       }
       stats = { items: items.length, ms: Math.round(performance.now() - t) };
       return { items, checkpoint: next };

@@ -5,11 +5,13 @@ Read-only: nothing here posts, likes or messages. Secrets come from the environm
 """
 import json
 import os
+import re
 import subprocess
 import tempfile
 import threading
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -53,9 +55,9 @@ def secret(name):
     return path
 
 
-def get_json(base, path, **params):
+def get_json(base, path, timeout=60, **params):
     url = base + path + "?" + urllib.parse.urlencode(params)
-    with urllib.request.urlopen(url, timeout=60) as r:
+    with urllib.request.urlopen(url, timeout=timeout) as r:
         return json.load(r)
 
 
@@ -131,9 +133,13 @@ def fbgroups(q, lang):
             out += [fb_post(p) for p in take(group.get_posts(), 10)]
         except Exception as e:
             try:  # kevinzg/facebook-scraper as fallback for this group
-                from facebook_scraper import get_posts
-
-                for p in get_posts(group=gid, pages=2, cookies=secret("FACEBOOK_COOKIES")):
+                result = subprocess.run(
+                    ["/opt/facebook/bin/python", "-I", "/opt/facebook_fallback.py"],
+                    input=json.dumps({"group": gid, "cookies": secret("FACEBOOK_COOKIES")}),
+                    text=True, capture_output=True, check=True, timeout=30,
+                    env={"HOME": "/home/scraper", "PATH": "/usr/local/bin:/usr/bin:/bin"},
+                )
+                for p in json.loads(result.stdout):
                     out.append(item(p.get("text"), p.get("post_url"), p.get("post_id"), p.get("time"), p.get("username"), p.get("user_url")))
             except Exception:
                 errors.append(f"{gid}: {type(e).__name__}: {e}")
@@ -169,8 +175,8 @@ def reddit(q, lang):
 x_lock = threading.Lock()
 
 
-def x_config():
-    path = "/opt/x/config.ini"
+def x_config(tmp):
+    path = os.path.join(tmp, "config.ini")
     with open(path, "w") as f:
         f.write(
             "[TWITTER]\nusername = {}\nemail = {}\npassword = {}\n\n[SCRAPING]\noutput_directory = /opt/x/data\n"
@@ -185,7 +191,8 @@ def x(q, lang):
     with x_lock, tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, "result.json")
         subprocess.run(
-            ["python", "main.py", "--config", x_config(), "search", "-q", q, "-n", "20", "-t", "Latest", "--no-analyze", "-o", out],
+            ["python", "main.py", "--config", x_config(tmp), "search", "-q", q, "-n", "20", "-t", "Latest", "--no-analyze", "-o", out],
+            env={k: os.environ[k] for k in ("HOME", "PATH", "PLAYWRIGHT_BROWSERS_PATH") if k in os.environ},
             cwd="/opt/x", timeout=100, check=True, capture_output=True,
         )
         tweets = json.load(open(out)).get("tweets", [])
@@ -213,17 +220,94 @@ def xcommunity(q, lang):
     return out
 
 
+def ig_published(value):
+    # The pinned parser turns taken_at into published_at (ISO UTC). Older
+    # payloads carry Unix seconds or milliseconds. Never infer from fetch time.
+    try:
+        if isinstance(value, str):
+            value = value.strip()
+            if re.fullmatch(r"[0-9]{10}(?:[0-9]{3})?", value):
+                value = int(value)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if 10**12 <= value < 10**13:
+                value /= 1000
+            if not 10**9 <= value < 10**10:
+                return None
+            dt = datetime.fromtimestamp(value, timezone.utc)
+        elif isinstance(value, str):
+            dt = datetime.fromisoformat(value)
+            if dt.tzinfo is None:
+                return None
+            dt = dt.astimezone(timezone.utc)
+        else:
+            return None
+        return dt if dt <= datetime.now(timezone.utc) else None
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def ig_post(p):
+    owner = p.get("owner") or p.get("user")
+    user = owner.get("username") if isinstance(owner, dict) else None
+    if not isinstance(user, str) or not re.fullmatch(r"[A-Za-z0-9_.]{1,30}", user):
+        user = None
+    caption = p.get("caption")
+    if isinstance(caption, dict):
+        caption = caption.get("text")
+    code = p.get("shortcode") or p.get("code")
+    url = p.get("link") or p.get("url")
+    if not isinstance(url, str) or not re.fullmatch(r"https://(?:www\.)?instagram\.com/(?:p|reel|tv)/[\w-]+/?", url):
+        url = f"https://www.instagram.com/p/{code}/" if isinstance(code, str) and re.fullmatch(r"[\w-]+", code) else None
+    published = ig_published(p.get("published_at") or p.get("taken_at") or p.get("timestamp"))
+    return item(caption if isinstance(caption, str) else None, url, p.get("id") or code,
+                published, user, f"https://www.instagram.com/{user}/" if user else None)
+
+
 def ighashtags(q, lang):
-    data = get_json(IG, "/hashtags/posts", tag=q)
-    rows = data.get("posts") or data.get("results") or data.get("data") or []
+    params = {"tag": q}
     out = []
-    for p in rows:
-        owner = p.get("owner") or p.get("user") or {}
-        user = owner.get("username")
-        code = p.get("shortcode") or p.get("code")
-        out.append(item(p.get("caption") if isinstance(p.get("caption"), str) else (p.get("caption") or {}).get("text"),
-                        p.get("url") or (f"https://www.instagram.com/p/{code}/" if code else None), p.get("id") or code,
-                        p.get("taken_at") or p.get("timestamp"), user, f"https://www.instagram.com/{user}/" if user else None))
+    candidates = []
+    deadline = time.monotonic() + 145
+    # Two local requests at most, within the worker timeout. Propagate HTTP
+    # errors to the scheduler instead of retrying a throttled page here.
+    for _ in range(2):
+        data = get_json(IG, "/hashtags/posts", **params)
+        rows = data.get("posts") or data.get("results") or data.get("data") or []
+        for p in rows:
+            if not isinstance(p, dict):
+                continue
+            row = ig_post(p)
+            out.append(row)
+            # The ranked endpoint often includes a null date. Follow only a
+            # public permalink with both identifiers, never a supplied URL.
+            if (p.get("published_at") is None and "published" not in row and p.get("id")
+                    and p.get("link") == row.get("url") and row.get("url")
+                    and isinstance(p.get("code"), str) and re.fullmatch(r"[\w-]+", p["code"])
+                    and len(row.get("text", "")) >= 4 and not (isinstance(p.get("owner"), dict)
+                    and p["owner"].get("is_private"))):
+                candidates.append((row, p["code"]))
+        cursor = data.get("next_cursor")
+        if data.get("has_more") is not True or not isinstance(cursor, str) or not cursor or len(out) >= 50:
+            break
+        params["cursor"] = cursor
+    # Keep the request budget small. Prefer likely questions in any language.
+    candidates.sort(key=lambda pair: not re.search(r"[?？؟]|\b(need|seeking|looking for|busco|necesito|procuro|cherche)\b",
+                                                   pair[0]["text"], re.I))
+    for row, code in candidates[:3]:
+        remaining = deadline - time.monotonic()
+        if remaining < 2:
+            break
+        try:
+            detail = get_json(IG, "/posts/details", timeout=min(25, remaining), post=code)
+            if isinstance(detail, dict) and detail.get("code") == code and str(detail.get("id")) == row["externalId"]:
+                published = ig_published(detail.get("published_at"))
+                if published:
+                    row["published"] = iso(published)
+        except urllib.error.HTTPError as error:
+            if error.code in (401, 403, 429):
+                raise
+        except (OSError, ValueError):
+            break
     return out
 
 
@@ -254,10 +338,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             items = [i for i in fn(qs.get("q", ""), qs.get("lang", "en")) if len(i.get("text", "")) >= 4]
             self.reply(200, {"items": items[:50]})
-        except subprocess.CalledProcessError as e:
-            self.reply(502, {"error": (e.stderr or b"").decode(errors="replace")[-300:]})
-        except Exception as e:  # report the scraper's own message so the dashboard shows why
-            self.reply(502, {"error": f"{type(e).__name__}: {e}"[:300]})
+        except urllib.error.HTTPError as e:
+            self.reply(429 if e.code == 429 else 502, {"error": "Upstream request failed"})
+        except Exception:
+            self.reply(502, {"error": "Source request failed"})
 
     def reply(self, code, body):
         data = json.dumps(body, default=str).encode()
@@ -274,6 +358,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     # The two omkarcloud APIs run as local child processes on fixed loopback ports.
     for folder, port in (("/opt/tw", 8001), ("/opt/ig", 8002)):
-        subprocess.Popen(["python", "run.py"], cwd=folder, env={**os.environ, "PORT": str(port)})
+        subprocess.Popen(["python", "run.py"], cwd=folder, env={"HOME": env("HOME"), "PATH": env("PATH"), "PORT": str(port)})
     time.sleep(1)
     ThreadingHTTPServer(("0.0.0.0", 8090), Handler).serve_forever()
