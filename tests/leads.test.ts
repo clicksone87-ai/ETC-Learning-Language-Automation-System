@@ -60,8 +60,17 @@ test("SYNTHETIC lead tabs: contacts, drafts, contacted and delete", async (t) =>
   const start = performance.now();
   await call("list?tab=leads");
   console.log(JSON.stringify({ listMs: Math.round(performance.now() - start) }));
+  for (const term of ["entrevista", "English", "面接", "Mexico", "WhatsApp"]) {
+    const matches = await call("list?tab=leads&q=" + encodeURIComponent(term));
+    assert.ok(matches.some((lead: any) => lead.id === id), term);
+  }
   const dash = await call("dash");
-  assert.ok(dash.bySource.length && Array.isArray(dash.byCountry));
+  assert.equal("bySource" in dash, false);
+  assert.ok(Array.isArray(dash.byCountry) && Array.isArray(dash.byLanguage));
+  assert.ok(Number.isFinite(Date.parse(dash.asOf)));
+  assert.equal(dash.target, 250);
+  assert.deepEqual(dash.last24, { qualified: 0, confirmed: 0, contactable: 0 },
+    "synthetic examples do not advance the daily goal");
   await call("action", { action: "contacted", id, on: true });
   assert.equal(await find("leads"), undefined);
   assert.ok((await find("contacted")).contacted_at);

@@ -206,7 +206,7 @@ const gmailState = (c: Channel) =>
       </div>
       <label class="search">
         <Search />
-        <input v-model="q" type="search" maxlength="120" placeholder="Search posts, countries, sources" aria-label="Search leads" />
+        <input v-model="q" type="search" maxlength="120" placeholder="Search topics, languages, countries or posts" aria-label="Search leads" />
       </label>
     </div>
     <div v-if="tab === 'email'" class="note">
@@ -222,13 +222,14 @@ const gmailState = (c: Channel) =>
           <span class="main">
             <span class="meta">
               <b>{{ l.author || "Someone on " + l.source_name }}</b>
+              <span v-if="l.language" class="chip"><Languages />{{ l.language }}</span>
               <span v-if="l.country" class="chip"><MapPin />{{ l.country }}</span>
               <span v-if="l.need" class="chip">{{ l.need }}</span>
               <span v-if="l.synthetic" class="chip demo">SYNTHETIC</span>
               <span v-if="l.removed_at" class="chip gone">Removed</span>
               <time :datetime="dateOf(l)" :title="new Date(dateOf(l)).toLocaleString()">{{ dateLabel(l) }} {{ ago(dateOf(l)) }}</time>
             </span>
-            <span class="text">{{ l.body }}</span>
+            <span class="text" dir="auto">{{ l.body }}</span>
             <span class="contacts" v-if="l.channels.length && l.current && !l.removed_at">
               <span
                 v-for="c in l.channels.filter((c) => c.allowed && (!focus || c.channel === focus))"
@@ -271,7 +272,7 @@ const gmailState = (c: Channel) =>
         <p v-if="open.removed_at" class="chip gone">Removed · Contact history only</p>
         <p v-else-if="!open.current" class="muted">This lead is no longer eligible for contact.</p>
         <p v-else-if="offline" role="status" class="muted">Reconnecting. Actions are paused.</p>
-        <blockquote>{{ open.body }}</blockquote>
+        <blockquote dir="auto">{{ open.body }}</blockquote>
         <p class="muted" v-if="open.published">Published <time :datetime="open.published">{{ new Date(open.published).toLocaleString() }}</time></p>
         <p class="muted" v-else>Publication date unavailable</p>
         <a v-if="external && open.url && /^https?:\/\//.test(open.url) && (!open.channels.length || open.channels.some(c => c.allowed))"
@@ -330,7 +331,7 @@ const gmailState = (c: Channel) =>
           <p v-else-if="c.draft.status === 'Rejected' || c.draft.status === 'Revoked'" class="muted">Draft {{ c.draft.status.toLowerCase() }}</p>
           <template v-else-if="c.draft.status === 'Pending' && !open.contacted_at">
             <label :for="'draft-' + c.draft.id">Review draft<span class="subject" v-if="c.draft.subject">{{ c.draft.subject }}</span></label>
-            <textarea :id="'draft-' + c.draft.id" class="msg" rows="5" maxlength="1200"
+            <textarea dir="auto" :id="'draft-' + c.draft.id" class="msg" rows="5" maxlength="1200"
               :value="edits[c.draft.id] ?? c.draft.body" :disabled="!canReview"
               @input="edit(c, $event)"></textarea>
             <div class="actions">
@@ -340,7 +341,7 @@ const gmailState = (c: Channel) =>
           </template>
           <div v-else>
             <p class="muted">{{ c.draft.status }}</p>
-            <p class="msg"><span v-if="c.draft.subject" class="subject">{{ c.draft.subject }}</span>{{ c.draft.correction ?? c.draft.body }}</p>
+            <p class="msg" dir="auto"><span v-if="c.draft.subject" class="subject">{{ c.draft.subject }}</span>{{ c.draft.correction ?? c.draft.body }}</p>
           </div>
           <div class="actions" v-if="c.draft && approved(c) && c.link && c.link.startsWith('https://')">
             <a v-if="c.channel === 'WhatsApp'" class="btn whatsapp" :href="c.link" target="_blank" rel="noopener noreferrer">

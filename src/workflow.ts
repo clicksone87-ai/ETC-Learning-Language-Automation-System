@@ -1,6 +1,7 @@
 import { emailAddress, safeProfile } from "./contacts.ts";
 import { z } from "zod";
-import { sha, itemSchema } from "./intent.ts";
+import { romanTemplate } from "./locales.ts";
+import { sha, itemSchema, romanLanguage } from "./intent.ts";
 import { ingest } from "./ingest.ts";
 import { parseCSV, missing } from "./adapters.ts";
 import { one, rows, check, audit, enqueue, ledgerTx, type DB } from "./db.ts";
@@ -82,7 +83,8 @@ export async function generate(d: DB, payload: any) {
     [lead],
   ));
   check(kind !== "Follow-up" || previous, "A prior conversation is required");
-  const ctx: Context = { ...l, kind, previous };
+  const roman = (l.lang === "hi" || l.lang === "ur") && romanLanguage(l.body);
+  const ctx: Context = { ...l, parts: roman && l.version === 1 ? romanTemplate : l.parts, kind, previous };
   await d.query("select pg_advisory_xact_lock(6111)");
   const list = (await providers(d)).map((s) => cloud(s.id, s));
   const model =
@@ -549,7 +551,7 @@ export async function action(d: DB, a: any) {
       break;
     }
     case "template": {
-      const lang = z.enum(["en", "es", "pt", "fr"]).parse(a.lang);
+      const lang = z.string().refine(key => Object.hasOwn(templates, key)).parse(a.lang);
       const p = fields.parse(a.parts);
       check(
         Object.keys(templates[lang].focus).every((k) => p.focus[k]) &&

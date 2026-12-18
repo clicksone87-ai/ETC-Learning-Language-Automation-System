@@ -1,6 +1,7 @@
 import pg from "pg";
 import fs from "node:fs";
 import { library, phrases } from "./intent.ts";
+import { learnerQueries, learnerTags } from "./searches.ts";
 import { templates } from "./writer.ts";
 const options = {
   connectionString: process.env.DATABASE_URL,
@@ -80,6 +81,22 @@ export async function migrate() {
       "insert into discovery_queries(source,phrase,lang) select s.id,p.phrase,p.lang from jsonb_to_recordset($1) as p(phrase text,lang text) cross join sources s where s.kind='search' on conflict do nothing",
       [JSON.stringify(phrases)],
     );
+    // Leave disabled sources and suppressed languages alone. Each connector
+    // still uses its existing interval, account permission and quota.
+    for (const [ids, terms] of [
+      [["bluesky", "lemmy", "search", "google", "duckduckgo", "fbsearch", "reddit", "threads", "apifyfb", "apifyli"], learnerQueries],
+      [["mastodon", "ighashtags"], learnerTags],
+    ] as const)
+      await d.query(
+        `insert into discovery_queries(source,phrase,lang)
+          select s.id,p.phrase,p.lang from sources s
+          cross join jsonb_to_recordset($1) as p(phrase text,lang text)
+          where s.id=any($2::text[]) and s.enabled and exists (
+            select 1 from discovery_queries q where q.source=s.id and q.enabled
+            and (s.kind='tags' or q.lang=p.lang)
+          ) on conflict do nothing`,
+        [JSON.stringify(terms), ids],
+      );
     await d.query(
       "insert into discovery_queries(source,phrase,lang) select id,'','und' from sources where kind in ('page','feed','bot') on conflict do nothing",
     );

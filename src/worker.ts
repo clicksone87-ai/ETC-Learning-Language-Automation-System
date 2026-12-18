@@ -44,12 +44,22 @@ export async function schedule() {
     if (process.env.DISCOVERY_ENABLED !== "true") return;
     const due = await rows(
       d,
-      `select distinct on(m.source) m.*,s.priority from query_metrics m join sources s on m.source=s.id join source_configs f on f.source=s.id join source_credentials_metadata c on c.source=s.id
+      `with rotation as (
+        select m.*, l.last_attempt from query_metrics m
+        left join (
+          select q.source,q.lang,max(r.created) last_attempt
+          from discovery_runs r join discovery_queries q on q.id=r.query_id
+          where not r.synthetic group by q.source,q.lang
+        ) l using(source,lang)
+      )
+      select distinct on(m.source) m.*,s.priority from rotation m join sources s on m.source=s.id join source_configs f on f.source=s.id join source_credentials_metadata c on c.source=s.id
  where s.enabled and c.authorized and m.enabled and m.next_run<=now()
  and (f.retry_after is null or f.retry_after<now()) and (last_poll is null or last_poll+make_interval(mins=>f.interval_min)<now())
  and (f.monthly_cap is null or (select count(*) from discovery_runs r where r.source=s.id and r.created>=date_trunc('month',now())) < f.monthly_cap)
  and not exists(select 1 from worker_jobs w where w.source=m.source and state in ('ready','running'))
- order by m.source,(m.yield+least(1,extract(epoch from now()-next_run)/86400)) desc,m.id`,
+ order by m.source,m.last_attempt asc nulls first, md5(m.source||m.lang),
+   (m.runs=0) desc, (m.yield+extract(epoch from now()-m.next_run)/86400) desc,
+   md5(m.source||m.phrase),m.id`,
     );
     for (const q of due) {
       if (missing(q.source).length) continue;
@@ -232,14 +242,14 @@ export async function execute(get = safeGet) {
     const msg = (e as Error).message;
     const reason = /^HTTP \d{3}$/.test(msg)
       ? msg
-      : msg === "Disabled" || msg === "Source quota exhausted"
+      : ["Disabled", "Source quota exhausted", "Free plan not verified", "Search engines unavailable"].includes(msg)
         ? msg
         : job.queue === "discovery"
           ? "Source request or format failed"
           : "Job failed";
     const dead =
       job.attempts >= 3 ||
-      ["Disabled", "Source quota exhausted", "HTTP 401", "HTTP 403", "HTTP 429"].includes(reason);
+      ["Disabled", "Source quota exhausted", "Free plan not verified", "HTTP 401", "HTTP 403", "HTTP 429"].includes(reason);
     await tx(async (d) => {
       await d.query(
         "update worker_jobs set state=$2,run_at=now()+make_interval(mins=>$3),error=$4 where id=$1",

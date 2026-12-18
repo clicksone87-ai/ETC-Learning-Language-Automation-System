@@ -1,6 +1,6 @@
 import { check, one, settings, enqueue, type DB } from "./db.ts";
 import { canonical, classify, norm, sha, type Item } from "./intent.ts";
-import { extract } from "./contacts.ts";
+import { extract, declaredCountry } from "./contacts.ts";
 import { fresh } from "./adapters.ts";
 import { engines } from "./reader.ts";
 // Profiles and search snippets are references for review, not permission.
@@ -14,7 +14,13 @@ async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: s
       x.author,
     ]);
   const phone = found.find((c) => c.country);
-  if (phone && !x.country)
+  const location = !engines.includes(source) && !x.country ? declaredCountry(original) : undefined;
+  if (location)
+    await d.query(
+      "update opportunities set country=$2,geo_evidence=$3 where id=$1",
+      [id, location, "Stated location in original request: " + location],
+    );
+  else if (phone && !x.country)
     await d.query(
       "update opportunities set country=$2,geo_evidence=$3 where id=$1",
       [id, phone.country, "Phone country code " + phone.ref],

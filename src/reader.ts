@@ -1,10 +1,10 @@
 // Web extraction: reads the main text of a page when a search result's snippet is too short to judge.
 // Readers are tried in order; each has a monthly call cap below its free allowance (api_usage table).
-import { confirmedFree, publicEndpoint, safeGet } from "./adapters.ts";
+import { confirmedFree, publicEndpoint, safeGet, webEngines } from "./adapters.ts";
 import { reserveReader } from "./usage.ts";
 export { reserveJina } from "./usage.ts";
 import type { DB } from "./db.ts";
-import { canonical, type Item } from "./intent.ts";
+import { canonical, library, type Item } from "./intent.ts";
 
 const env = process.env;
 const json = async (r: Response) => {
@@ -104,11 +104,16 @@ export async function readPage(d: DB, url: string, list = readers) {
   }
 }
 // Search engines return ~160-character snippets: read the page for the few that look relevant but are cut short.
-export const engines = ["google", "search", "duckduckgo", "serpapi", "searchapi", "you", "jina", "firecrawl", "crawl4ai", "contextdev", "tavily", "exa"];
+export const engines = webEngines;
+const subjects = library.map(row => row[3].toLowerCase());
+export function learningTopic(text: string) {
+  return /english|ielts|toefl|toeic|\besl\b|pronunciation|accent|ingles|انگلش|英会話|英文/i.test(text)
+    || subjects.some(word => text.toLowerCase().includes(word));
+}
 export async function enrich(d: DB, source: string, items: Item[], read = readPage) {
   if (!engines.includes(source)) return items;
   const short = items
-    .filter((x) => (!x.synthetic || read !== readPage) && x.url?.startsWith("https://") && x.text.length < 400 && /english|ielts|toefl|toeic|\besl\b|pronunciation|accent/i.test(x.text))
+    .filter((x) => (!x.synthetic || read !== readPage) && x.url?.startsWith("https://") && x.text.length < 400 && learningTopic(x.text))
     .slice(0, 3);
   await Promise.all(
     short.map(async (x) => {

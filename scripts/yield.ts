@@ -42,14 +42,14 @@ select json_build_object(
     from discovery_runs d where ${window} group by source order by source
   ) r),
   'leads',(select json_agg(l) from (
-    select o.source,e.body as text,e.published,o.country,o.geo_evidence as "geoEvidence",
+    select o.source,e.body as text,e.url,e.published,o.country,o.geo_evidence as "geoEvidence",
       exists(select 1 from classifications c where c.opportunity=o.id and c.intent='Demand') demand,
       o.qualified,to_jsonb(o)->>'demand_confirmed_at' as confirmed,o.stage,o.removed_at is not null removed,
       exists(select 1 from channels h where h.opportunity=o.id and h.allowed) contactable,
       exists(select 1 from channels h where h.opportunity=o.id and h.allowed
          and h.evidence <> 'Posted publicly by the person in this request') policy_permission
     from (select * from opportunities where ${window}) o
-    join lateral (select body,published from raw_events where opportunity=o.id order by id limit 1) e on true
+    join lateral (select body,url,published from raw_events where opportunity=o.id order by id limit 1) e on true
   ) l)
 );
 rollback;`;
