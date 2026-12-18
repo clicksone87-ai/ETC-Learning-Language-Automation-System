@@ -293,6 +293,14 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
   process.env.DISCOVERY_ENABLED = "false";
   await pool.query("update api_usage set calls=279 where provider='lifetime:jina'");
   assert.equal((await Promise.all([reserveJina(pool),reserveJina(pool)])).filter(Boolean).length,1);
+  await t.test("SYNTHETIC explicit refusals and feed summaries cannot create automatic grants", async () => {
+    for (const [source, refusal] of [["forum",""],["manual"," Please do not contact me."]]) {
+      const text = "SYNTHETIC. I need help with my spoken English for work." + refusal + " learner@fixture.invalid " + randomUUID();
+      const lead = await tx(d => ingest(d,source,[{text,synthetic:true,published:new Date().toISOString()}]));
+      assert.equal((await one(pool, "select count(*)::int n from channels where opportunity=$1 and allowed",[lead.id])).n,0);
+      assert.equal((await one(pool, "select count(*)::int n from worker_jobs where queue='writing' and payload->>'lead'=$1",[String(lead.id)])).n,0);
+    }
+  });
   const original = "SYNTHETIC. I need an English teacher for meetings " + randomUUID();
   const text = original + " Footer contact: help@footer.invalid";
   const web = await tx(d=>ingest(d,"google",[{text,synthetic:true}],undefined,undefined,undefined,

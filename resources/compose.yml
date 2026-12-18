@@ -1,0 +1,70 @@
+name: etc-resources
+x-local: &local
+  image: etc-catalogue:local
+  restart: unless-stopped
+  networks: [private]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  read_only: true
+  tmpfs: [/tmp]
+  mem_limit: 64m
+x-origin: &origin
+  <<: *local
+  volumes: ["../.work/catalogue:/data:ro"]
+  command: ["httpd", "-f", "-p", "8080", "-h", "/data"]
+services:
+  primary: *origin
+  secondary: *origin
+  tiny:
+    <<: *local
+    depends_on: [primary]
+    volumes: ["./tinyproxy.conf:/etc/tinyproxy.conf:ro"]
+    command: ["tinyproxy","-d","-c","/etc/tinyproxy.conf"]
+  fixed:
+    <<: *local
+    image: 3proxy/3proxy@sha256:25e5f85dc5b5bb8ad2dea1d657ff8310071fec46e47dc43a59b60f3b1ca2143b
+    user: "65534:65534"
+    depends_on: [secondary]
+    volumes: ["./3proxy.cfg:/etc/3proxy/3proxy.cfg:ro"]
+  router:
+    <<: *local
+    depends_on: [tiny, fixed]
+    volumes: ["./haproxy.cfg:/etc/haproxy.cfg:ro"]
+    command: ["haproxy","-db","-f","/etc/haproxy.cfg"]
+  cache:
+    <<: *local
+    networks: [private, display]
+    build: .
+    mem_limit: 128m
+    ports: ["127.0.0.1:4318:3128"]
+    depends_on: [router]
+    volumes: ["./squid.conf:/etc/squid/squid.conf:ro"]
+    command: ["squid","-N","-f","/etc/squid/squid.conf"]
+  rsshub:
+    image: diygod/rsshub@sha256:b968c7810cd91ba72cbf400ceec8b5166b46205e861e79362f25c05c55faf9d8
+    networks: [lookup]
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      NODE_ENV: production
+      CACHE_EXPIRE: 7200
+      LOGGER_LEVEL: error
+      DISALLOW_ROBOT: "true"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  updater:
+    image: etc-intelligence:local
+    depends_on: [rsshub]
+    networks: [lookup]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 160m
+    command: ["node", "src/catalogue.ts"]
+    volumes: ["../.work/catalogue:/data"]
+networks:
+  private:
+    internal: true
+  lookup: {}
+  display: {}

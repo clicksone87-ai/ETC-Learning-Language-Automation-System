@@ -44,7 +44,31 @@ const title = computed(() => tabs.find((t) => t[0] === props.tab)?.[1] ?? "Leads
 const focus = computed<Channel["channel"] | null>(() =>
   props.tab === "whatsapp" ? "WhatsApp" : props.tab === "email" ? "Email" : props.tab === "dm" ? "Social" : null,
 );
+const channelHint = ref("");
+const emptyHint = computed(() => {
+  if (q.value.trim()) return "No leads match your search.";
+  if (props.tab === "contacted") return "Leads you mark as contacted appear here.";
+  if (!focus.value) return "No current leads in this list.";
+  return channelHint.value || "No open leads have permission for this channel.";
+});
 let request = 0;
+// The channel lists include only permitted contacts. One page of open leads can
+// establish a permission issue, but only a complete page can prove absence.
+async function explainEmpty(id: number, channel: Channel["channel"]) {
+  const page = await list("leads").catch(() => null);
+  if (!page || id !== request) return;
+  const contacts = page.rows.flatMap(l => l.channels.filter(c => c.channel === channel));
+  if (!page.total) channelHint.value = "There are no open leads to contact.";
+  else if (contacts.some(c => c.needsPermission && c.ref)) {
+    channelHint.value = "Permission is missing. Open the lead and record how the learner agreed to contact on this channel.";
+  } else if (!contacts.length && page.rows.length === page.total) {
+    channelHint.value = {
+      Email: "No open lead has an email address on file. Gmail drafts need an address and permission to email.",
+      WhatsApp: "No open lead has a WhatsApp number on file. A draft needs a number and permission to message.",
+      Social: "No open lead has a social profile on file. A direct message needs a profile and permission to contact the learner.",
+    }[channel];
+  }
+}
 async function load(next = 1) {
   const id = ++request;
   loading.value = true;
@@ -60,6 +84,8 @@ async function load(next = 1) {
     const leads = new Map([first, ...rest].flatMap((p) => p.rows.map((l) => [l.id, l] as const)));
     rows.value = Array.from(leads.values());
     total.value = first.total;
+    channelHint.value = "";
+    if (!first.total && focus.value && !q.value.trim()) void explainEmpty(id, focus.value);
     page.value = pages;
     if (open.value) {
       const refreshed = leads.get(open.value.id);
@@ -188,14 +214,15 @@ async function copy(c: Channel) {
     actionError.value = "Clipboard unavailable. Select the approved message to copy it.";
   }
 }
-const gmailState = (c: Channel) =>
-  !c.allowed ? "Permission unavailable" : !c.draft ? "No draft" : ({
+const draftState = (c: Channel, lead: Lead) =>
+  !lead.service ? "Review service" : !c.draft ? "Waiting for draft" :
+  c.draft.status === "Pending" ? "Awaiting review" : ({
     "In Gmail": "In your Gmail drafts",
     Queued: "Saving to Gmail…",
     Failed: "Gmail save failed",
     Sent: "Sent",
     "Not connected": "Saved locally",
-  })[c.draft.gmail ?? ""] ?? (c.draft.status === "Pending" ? "Awaiting review" : c.draft.status);
+  })[c.channel === "Email" ? c.draft.gmail ?? "" : ""] ?? c.draft.status;
 </script>
 <template>
   <section class="list fade">
@@ -231,15 +258,15 @@ const gmailState = (c: Channel) =>
             </span>
             <span class="text" dir="auto">{{ l.body }}</span>
             <span class="contacts" v-if="l.channels.length && l.current && !l.removed_at">
-              <span
+              <template
                 v-for="c in l.channels.filter((c) => c.allowed && (!focus || c.channel === focus))"
                 :key="c.id"
-                class="contact"
-                :class="c.channel"
               >
-                <Brand :name="brand(c)" :size="15" />{{ label(c) }}
-                <em v-if="tab === 'email'" class="state" :data-state="c.draft?.gmail">{{ gmailState(c) }}</em>
-              </span>
+                <span class="contact" :class="c.channel">
+                  <Brand :name="brand(c)" :size="15" />{{ label(c) }}
+                </span>
+                <em v-if="focus" class="state" :data-state="c.draft?.gmail">{{ draftState(c, l) }}</em>
+              </template>
             </span>
           </span>
         </button>
@@ -250,7 +277,8 @@ const gmailState = (c: Channel) =>
     </div>
     <div v-else-if="!error" class="empty">
       <Inbox />
-      <p>{{ q ? "No leads match your search." : tab === "contacted" ? "Leads you mark as contacted appear here." : "No current leads in this list." }}</p>
+      <p role="status">{{ emptyHint }}</p>
+      <a v-if="focus && !q.trim()" class="link" href="#leads">Review open leads</a>
     </div>
     <button v-if="rows.length < total" class="ghost more" :disabled="loading" @click="load(page + 1)">
       {{ loading ? "Loading…" : "Show more" }}
@@ -324,7 +352,7 @@ const gmailState = (c: Channel) =>
           <div class="reach-head">
             <Brand :name="brand(c)" :size="22" />
             <b>{{ label(c) }}</b>
-            <em v-if="c.channel === 'Email'" class="state" :data-state="c.draft?.gmail">{{ gmailState(c) }}</em>
+            <em v-if="c.channel === 'Email'" class="state" :data-state="c.draft?.gmail">{{ draftState(c, open) }}</em>
           </div>
           <p v-if="!open.service" class="muted">Service review required before drafting.</p>
           <p v-else-if="!c.draft" class="muted">No draft available yet.</p>

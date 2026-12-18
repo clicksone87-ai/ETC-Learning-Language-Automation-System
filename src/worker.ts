@@ -48,8 +48,8 @@ export async function schedule() {
     if (process.env.DISCOVERY_ENABLED !== "true") return;
     const due = await rows(
       d,
-      // Prefer the requested markets every third check. The other two
-      // checks rotate worldwide. Alternate exam and general phrasing.
+      // In each six searches, two favor requested regions, one uses English
+      // across countries and three rotate worldwide. All stay subject to quotas.
       `with history as (
         select q.source, q.lang, max(r.created) last_attempt, count(*) attempts
         from discovery_runs r join discovery_queries q on q.id=r.query_id
@@ -66,6 +66,7 @@ export async function schedule() {
  and not exists(select 1 from worker_jobs w where w.source=m.source and state in ('ready','running'))
  order by m.source,
    (s.kind='search' and m.total%3=0 and m.lang in ('es','pt','it','ar')) desc,
+   (s.kind='search' and m.total%6=1 and m.lang='en') desc,
    m.last_attempt asc nulls first, md5(m.source||m.lang),
    ((m.phrase=any($1::text[]))=(m.attempts%2=0)) desc, (m.runs=0) desc,
    (m.yield+extract(epoch from now()-m.next_run)/86400) desc,
@@ -253,7 +254,9 @@ export async function execute(get = safeGet) {
     const msg = (e as Error).message;
     const reason = /^HTTP \d{3}$/.test(msg)
       ? msg
-      : ["Disabled", "Source quota exhausted", "Free plan not verified", "Search engines unavailable"].includes(msg)
+      : ["Disabled", "Source quota exhausted", "Free plan not verified", "Search engines unavailable",
+          "Source timeout", "Local source unavailable", "Invalid search response", "Invalid source JSON",
+          "Invalid source format"].includes(msg)
         ? msg
         : job.queue === "discovery"
           ? "Source request or format failed"

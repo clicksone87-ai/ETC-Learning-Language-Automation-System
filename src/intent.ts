@@ -367,7 +367,7 @@ const intent =
 // Match two independent signals in the same sentence. Limit the distance
 // between the learner asking for help and the English practice they name.
 const help: Record<string, [RegExp, RegExp]> = {
-  en: [/\b(?:anyone(?: here)? (?:know|recommend|up for|to)|any suggestions for|does anyone want to|can (?:we|i) (?:get|request) (?:a quote|pricing|information) for|i['’]d like to (?:join|find)|who['’]d be up for|can anyone recommend|(?:can|could|would) (?:someone|anyone|you|somebody) (?:teach|help)|who can help|looking for someone to|is there anyone (?:who|to)|can i get help)\b/, /\b(?:english (?:tutor|teacher|classes|course|lessons?|practice|conversation|coach)|practi[cs](?:e|ing) (?:speaking |spoken |my )?english|(?:class|course).{0,30}learn english|teach me english|help me with (?:my )?english)\b/],
+  en: [/\b(?:anyone(?: here)? (?:know|recommend|up for|to)|any suggestions for|does anyone want to|can (?:we|i) (?:get|request) (?:a quote|pricing|information) for|i['’]d like to (?:join|find)|who['’]d be up for|can anyone recommend|(?:can|could|would) (?:someone|anyone|you|somebody) (?:teach|help)|who can help|looking for someone to|is there anyone (?:who|to)|can i get help)\b/, /\b(?:english (?:tutor|teacher|classes|course|lessons?|practice|conversation|coach)|practi[cs](?:e|ing) (?:speaking |spoken |my )?english|(?:class|course).{0,30}learn english|teach me english|help me (?:with |to |(?:improve|speak|learn) )(?:my )?(?:spoken |business )?english)\b/],
   es: [/\b(?:alguien (?:conoce|quiere|sabe|puede|me recomienda)|quien (?:puede|quiere)|podrian recomendarme)\b/, /(?:clases?|profesor(?:a)?|curso|tutor(?:a)?) de ingles|practicar (?:mi )?ingles conmigo/],
   pt: [/\b(?:alguem conhece|alguem (?:pode|quer|me indica)|procuro alguem|quem (?:pode|quer))\b/, /(?:curso|aulas?|professor(?:a)?) de ingles|praticar (?:meu )?ingles comigo/],
   fr: [/vous connaissez|quelqu.un (?:connait|pourrait|peut)|je cherche quelqu.un/, /(?:prof(?:esseur)?|cours) d.anglais|pratiquer (?:mon |l.)?anglais avec moi/],
@@ -460,7 +460,7 @@ type LocalRule = {
 };
 const localRules: Record<string, LocalRule | undefined> = {
   en: {
-    request: /\b(?:(?:who (?:can|could|would)|(?:can|could|would) (?:anyone|anybody|somebody|someone|you)) (?:help (?:me|us|with)|recommend|suggest)|(?:any |seeking )recommendations for|where (?:can|could|do) (?:i|we) (?:find|take|get|join|start|attend|sign up for|enroll in))\b/,
+    request: /\b(?:(?:who (?:can|could|would)|(?:can|could|would) (?:anyone|anybody|somebody|someone|you)) (?:help (?:me|us|with)|recommend|suggest)|(?:any |seeking )recommendations for|where (?:can|could|do) (?:i|we) (?:find|take|get|join|start|attend|sign up for|enroll in))\b|^\s*i(?: want|['’]d like| am trying to find|['’]m trying to find|['’]ve been trying to find)\b/,
     // Require the course or practice goal to be the object of the question.
     objectFollows: true,
     lesson: /^\s+(?:me |us |with |to find )?(?:an? |some |any |my |our )?(?:(?:good|affordable|private|online|evening|local|beginner|business|professional|spoken) ){0,3}(?:english (?:language |conversation |speaking )?(?:tutors?|teachers?|lessons?|classes|courses?|training|coach(?:es|ing)?|instructors?|workshops?)|(?:lessons?|classes|courses?|training|coaching) (?:in|for) (?:business |spoken |professional )?english)\b/,
@@ -468,16 +468,16 @@ const localRules: Record<string, LocalRule | undefined> = {
     exclude: /\balready found (?:an? |my |our )?english (?:teacher|tutor)\b/,
   },
   es: {
-    request: /\b(?:alguien (?:se apunta|(?:me|nos) (?:ayuda|puede ayudar|recomienda))|quien (?:me|nos) puede ayudar|queremos|donde (?:puedo|podemos) (?:tomar|hacer|encontrar|aprender|estudiar)|(?:me|nos) (?:pueden recomendar|recomiendan))\b/,
+    request: /\b(?:alguien (?:se apunta|(?:me|nos) (?:ayuda|puede ayudar|recomienda))|quien (?:me|nos) puede ayudar|quiero|queremos|quisiera|estoy buscando|me gustaria|donde (?:puedo|podemos) (?:tomar|hacer|encontrar|aprender|estudiar)|(?:me|nos) (?:pueden recomendar|recomiendan))\b/,
     lesson: /\b(?:profe|profesora?|clases?|cursos?|tutora?|escuela) de ingles\b/,
-    practice: /\b(?:practicar|mejorar|aprender) (?:mi |nuestro |el )?ingles\b/,
-    exclude: /\b(?:doy clases|no queremos|como se (?:dice|traduce)|traducir al ingles|traduccion (?:de|al) ingles)\b/,
+    practice: /\b(?:practicar|mejorar|aprender|estudiar|hablar) (?:mi |nuestro |el )?ingles\b/,
+    exclude: /\b(?:doy clases|dar clases|ensenar ingles|soy (?:un |una )?profesora?|(?:busco|buscando) (?:alumnos|estudiantes)|para (?:nuestra|mi) (?:escuela|academia)|(?:empleo|trabajo|puesto) (?:como|de) (?:profesora?|tutora?)|no (?:queremos|quisiera|estoy buscando|me gustaria)|como se (?:dice|traduce)|traducir al ingles|traduccion (?:de|al) ingles)\b/,
   },
   pt: {
-    request: /\b(?:alguem (?:me )?(?:topa|indica|recomenda|pode (?:indicar|recomendar))|quem (?:me )?indica|precisamos|procuramos|procuro alguem|(?:es)?to procurando|onde (?:posso|podemos) (?:fazer|encontrar|aprender|estudar))\b/,
+    request: /\b(?:alguem (?:me )?(?:topa|indica|recomenda|pode (?:indicar|recomendar))|quem (?:me )?indica|precisamos|procuramos|quero|procuro alguem|(?:es)?tou? (?:procurando|buscando)|onde (?:posso|podemos) (?:fazer|encontrar|aprender|estudar))\b/,
     lesson: /\b(?:professora?|curso|aulas?) (?:de conversacao em |de )ingles\b/,
-    practice: /\b(?:treinar|praticar) (?:conversacao em )?ingles\b/,
-    exclude: /\b(?:dou aulas|vagas abertas|nao (?:precisamos|procuramos)|traducao para (?:o )?ingles)\b/,
+    practice: /\b(?:treinar|praticar|falar) (?:conversacao em )?ingles\b/,
+    exclude: /\b(?:dou aulas|dar aulas|ensinar ingles|sou (?:um |uma )?professora?|(?:procuro|procurando|buscando) (?:alunos|estudantes)|para (?:a )?(?:nossa|minha) escola|(?:emprego|trabalho|vaga) (?:como|de) (?:professora?|tutora?)|vagas abertas|nao (?:precisamos|procuramos|(?:es)?tou? (?:procurando|buscando))|traducao para (?:o )?ingles)\b/,
   },
   fr: {
     request: /\b(?:(?:qui|quelqu['’]un) (?:peut|pourrait) (?:m['’]aider|nous aider)|(?:on|je) cherche|nous cherchons|(?:pouvez[- ]vous|vous pouvez|quelqu['’]un (?:peut|pourrait)) (?:me |nous )?(?:conseiller|recommander)|ou (?:puis-je|peut-on|je peux) (?:suivre|prendre|trouver|apprendre))\b/,
@@ -492,10 +492,10 @@ const localRules: Record<string, LocalRule | undefined> = {
     exclude: /\b(?:suche nicht|(?:suchen|brauchen) (?:kein\w*|nicht)|biete (?:einen )?englisch\w*|wir stellen ein|stelle als englischlehrer\w*|englischlehrer\w* (?:fur|an) unser\w* schule)\b/,
   },
   it: {
-    request: /\b(?:vorrei|devo preparare|cerco qualcuno|mi serve aiuto|mi consigliate|mi potete consigliare)\b/,
-    lesson: /\b(?:corso|lezioni|insegnante|prof) di inglese\b/,
-    practice: /\b(?:fare conversazione in inglese|colloquio in inglese|riunioni in inglese|(?:migliorare|imparare|praticare) (?:il mio |l['’])?inglese)\b/,
-    exclude: /\b(?:non (?:vorrei|voglio|cerco|mi serve|devo)|offro lezioni|insegno inglese)\b/,
+    request: /\b(?:vorrei|voglio|devo preparare|sto cercando|cerco qualcuno|mi serve|mi consigliate|mi potete consigliare)\b/,
+    lesson: /\b(?:corso|lezioni|insegnante|prof|tutor) (?:di |d['’])inglese\b/,
+    practice: /\b(?:fare conversazione in inglese|colloquio in inglese|riunioni in inglese|(?:migliorare|imparare|praticare|parlare) (?:il mio |l['’])?inglese)\b/,
+    exclude: /\b(?:non (?:vorrei|voglio|cerco|sto cercando|mi serve|devo)|offro lezioni|dare lezioni|insegno inglese|insegnare inglese|(?:cerco|cercando) studenti|per (?:la )?(?:mia|nostra) scuola|lavoro (?:come|da) (?:insegnante|tutor))\b/,
   },
   ar: {
     request: /(?:مين|من) (?:يقدر|يستطيع|ممكن) (?:ان )?يساعدني|نبحث عن|نحتاج|بدور على|عايز|عاوز|ابغى|ابي |بدي|ابحث عن|محتاج|بغيت|كنقلب على|(?:اين|فين) (?:يمكنني|اقدر)|(?:مين|من) (?:يعرف|ينصحني|يرشح)/,
@@ -585,6 +585,37 @@ function localRequest(text: string, rule?: LocalRule) {
     }
   }
 }
+// SYNTHETIC "Busco alguien con quien practicar inglés" asks for a person
+// even without the words teacher, tutor or class. Require the language goal
+// in that same construction. A personal update by itself stays in review.
+const directHelp: Record<string, RegExp | undefined> = {
+  en: /(?:^|[.!?\n])\s*(?:(?:i|we) need help (?:with |(?:improving|learning|practi[cs]ing) )(?:my |our )?(?:spoken |business )?english|(?:someone )?please help me (?:learn|improve|practi[cs]e) (?:my )?(?:spoken )?english|(?:can|could|would) (?:anyone|someone|somebody) practi[cs]e (?:speaking )?english with me|i(?:['’]ve been|['’]m| am) trying to find (?:an? )?english (?:speaking |practice |conversation )partner)\b/,
+  es: /\b(?:busco|necesito|estoy buscando|quisiera) (?:a )?(?:alguien|(?:un |una )?companer[oa]) (?:con quien|para) (?:practicar|hablar|conversar en) (?:mi )?ingles\b/,
+  pt: /\b(?:(?:procuro|preciso de|(?:es)?tou? (?:procurando|buscando)) (?:alguem|(?:um |uma )?parceir[oa]) (?:pra|para)|alguem (?:quer|topa)) (?:praticar|treinar|conversar em|falar) (?:meu )?ingles\b/,
+  it: /\b(?:cerco|sto cercando|vorrei) (?:qualcuno|un partner) (?:con cui|per) (?:praticare |parlare |fare conversazione in )(?:l['’])?inglese\b/,
+  ar: /(?:ابحث عن|احتاج|عايز|عاوز|محتاج|ابغى|بدي|بدور على) (?:شريك|شخص|احد|حد) (?:لممارسة|لاتدرب على|يساعدني في|يمارس معايا) (?:اللغة )?(?:ال)?انجليز/,
+};
+
+// A clear request to reply can make a stated learning goal active. This
+// recognizes words in a request, never grants permission for any channel.
+const invitesReply = /(?:^|[.!?,;،؛؟。\n])\s*(?:please |por favor |you can )?(?:(?:contact|email|message|dm) me\b(?! (?:for|if|about|to)\b)|send me a (?:message|dm)\b|(?:escribeme|contactame|me chama|me chame|entre em contato comigo|scrivetemi|contattatemi)\b|(?:تواصل(?:وا)? معي|راسلني|راسلوني|كلمني)(?:\s|$))/;
+const selling = /\b(?:(?:contact|message|email|dm) me (?:to (?:book|join|register|enroll?|start learning)|for (?:my |our |more )?(?:classes|lessons|rates|pricing|details|offers|registration)|now)|(?:book|reserve) (?:your|a) (?:session|spot|class)|(?:give|teach|offer) (?:spoken |business )?english (?:classes|lessons)|(?:teacher|tutor)s? for our (?:school|academy|institute|centre|center))\b/;
+
+// Language-exchange titles specify each side. Requiring both roles avoids
+// interpreting an offer to teach English as a request to practise it.
+const exchangeLanguages = new Set(library.map(row => row[1].toLowerCase()).concat("chinese"));
+function seeksEnglishExchange(text: string) {
+  const offered = /\boffering\s*:\s*(?:native )?([a-z]+)\b/.exec(text)?.[1];
+  return !!offered && offered !== "english" && exchangeLanguages.has(offered) &&
+    /\bseeking\s*:\s*english(?=\s*(?:$|[|,;.(\[\n]))/.test(text);
+}
+
+// Respect explicit refusals even when the same text also contains a solicitation.
+export function refusesContact(value: string) {
+  const text = strip(value.toLowerCase()).replace(/\s+/g," ");
+  return /\b(?:(?:do not|don['’]?t|never) (?:contact|message|email|call|text|dm) (?:me|us)|no (?:dms?|private messages?|calls?|emails?)|no me (?:contacten|escriban|llamen|contactes|escribas)|nao (?:me )?(?:contate|contacte|mande|ligue|envie)|non (?:contattatemi|scrivetemi|contattarmi|scrivermi)|ne me contactez pas|nicht kontaktieren)\b|لا (?:تتواصلوا معي|تراسلني|تراسلوني|تتصل بي)/u.test(text);
+}
+
 export function classify(
   x: Item,
   trusted = false,
@@ -593,20 +624,29 @@ export function classify(
   now = Date.now(),
   source = "",
 ) {
-  const exam = examRequest(x.text);
-  const { lang: detected, text: t, roman } = language(strip(x.text).replace(/#(?=\p{L})/gu, ""), x.text);
+  // "office@..." and "english" in a link are neither workplace needs
+  // nor language evidence. Keep the original text for contact extraction.
+  const words = x.text.replace(/(?:https?:\/\/|www\.)\S+|(?<![\p{L}\p{M}\d._+-])[\p{L}\p{M}\d._+-]*@[\p{L}\p{M}\d_.-]+/giu, " ");
+  const exam = examRequest(words);
+  const { lang: detected, text: t, roman } = language(strip(words).replace(/#(?=\p{L})/gu, ""), words);
   // A score or completed exam cannot qualify the post on its own. Preserve
   // an independent request for English help in another sentence.
-  const requests = requestSentences(!exam && mentionsEnglishExam(x.text)
+  const requests = requestSentences(!exam && mentionsEnglishExam(words)
     ? t.split(/[.!?。！？؟۔।;\n]/u).filter(sentence => !mentionsEnglishExam(sentence)).join(". ")
     : t);
   const native = europeanRequest(requests);
   const lang = exam?.lang ?? native?.lang ?? detected;
   const m = requests.match(intent);
   const rule = localRules[lang];
-  const local = native ? { matched: native.matched, lesson: true } :
+  const exchange = lang === "en" && seeksEnglishExchange(requests);
+  const direct = exchange ? "seeking: english" : native?.matched ?? directHelp[lang]?.exec(requests)?.[0];
+  const local = direct ? { matched: direct, lesson: true } :
     askingForHelp(requests, lang, !!roman) ?? localRequest(requests, rule);
   const blocked =
+    /https?:\/\/.*https?:\/\//i.test(x.text) ||
+    selling.test(t) ||
+    /\b(?:quiero (?:ser|convertirme en) (?:un |una )?profesor[a]? de ingles|quero (?:ser|me tornar) (?:um |uma )?professor[a]? de ingles|voglio (?:diventare|essere) (?:un |una )?insegnante (?:di inglese|d['’]inglese)|(?:want|hope) to become an english (?:teacher|tutor))\b/.test(t) ||
+    refusesContact(words) ||
     unrelated.test(t) ||
     // A learner asking where to sign up is distinct from an enrolment ad.
     negative.test(t.replace(/\bwhere (?:can|could|do) (?:i|we) (?:sign up for|enroll in)\b/g, "")) ||
@@ -623,8 +663,8 @@ export function classify(
     /\b(just kidding|only joking|just joking|just a joke|es broma|so brincando|je plaisante)\b/.test(
       t,
     ) ||
-    (/\bcontact me\b/.test(t) &&
-      !/\b(?:i|we)(?:['’]m|['’]re| am| are)? (?:need|want to|looking for|seeking)\b/.test(t)) ||
+    (lang === "en" && /\bcontact me\b/.test(t) &&
+      !/\b(?:(?:i|we)(?:['’]m|['’]re| am| are)? (?:need|want|would like|looking for|searching for|seeking)|i['’]d like|help me|teach me|with me)\b|^\s*(?:looking for|seeking|need) (?:an? )?(?:english|ielts|toefl|oet) (?:speaking partner|tutor|teacher|coach)\b/.test(requests)) ||
     /\b(we teach|our teachers?|available for lessons|contact me for (?:classes|lessons|rates)|dm me for|free webinar|learn english with|i offer|i provide|students wanted|tutors wanted|recruiting|we are hiring|seeking students|looking for students|need (a |an )?(native |fluent )?english speakers?|improve your english|need your english|sign up now|curso gratis|inscricoes abertas|inscribete|soy profesora|sou professora|busco alumnos|buscamos alumnos)\b/.test(
       t,
     ) ||
@@ -638,7 +678,7 @@ export function classify(
     /\b(per hour|hourly rate|salary|regular contract|job[- ]seekers?|teaching jobs?|vacanc(?:y|ies)|apply now|send (?:your |a )?(?:cv|resume))\b|[€£$]\s?\d+(?:[.,]\d+)?\s*\/\s*(?:hour|hr|h)\b/.test(
       t,
     );
-  const active = !!exam || ask.test(requests) || !!local?.lesson,
+  const active = !!exam || ask.test(requests) || !!local?.lesson || invitesReply.test(requests),
     professional = work.test(requests) || (!!native &&
       /serviciu|interviu|prace|pohovor|δουλεια|συνεντευξη|munka|allasinterju|jobb|arbejd|tyo|работа|интервю|posao|delo|sluzbo|feina|darb/.test(requests)) || /assessment|diagnostic|workshop/.test(requests);
   const learn =
@@ -700,7 +740,7 @@ export function classify(
               ? "Lessons"
               : "General English";
   const service =
-    !demand || !professional
+    !demand || !professional || exchange
       ? null
       : /assessment|diagnostic/.test(requests)
         ? "assessment"
