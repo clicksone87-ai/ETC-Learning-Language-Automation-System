@@ -2,6 +2,20 @@ param([switch]$Offsite)
 . "$PSScriptRoot/common.ps1"
 $container = Get-StackDatabaseContainer
 $dir = New-Item -ItemType Directory -Path ('backups/' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+# Keep private dumps out of permissions inherited from a shared Windows drive.
+# Protect only this new directory, before creating the first file.
+if ($env:OS -eq 'Windows_NT') {
+ $acl = Get-Acl -LiteralPath $dir.FullName
+ $acl.SetAccessRuleProtection($true, $false)
+ $owner = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+ $system = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+ foreach ($identity in @($owner, $system)) {
+  $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+    $identity, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
+  $acl.AddAccessRule($rule)
+ }
+ Set-Acl -LiteralPath $dir.FullName -AclObject $acl
+}
 $sets = @{
  'full' = @()
  'settings' = @('settings','company_knowledge','source_configs','sources','discovery_queries','rule_templates')
@@ -12,9 +26,13 @@ foreach ($key in $sets.Keys) {
  $options = @($sets[$key] | ForEach-Object { "--table=$_" })
  $file = "$key.dump"
  Invoke-Stack exec -T postgres pg_dump -U etc -d etc -Fc -f "/tmp/$file" @options
- docker cp "${container}:/tmp/$file" $dir.FullName
- if ($LASTEXITCODE -ne 0) { throw 'Copy failed' }
- Invoke-Stack exec -T postgres rm "/tmp/$file"
+ try {
+  Invoke-Stack exec -T postgres pg_restore --list "/tmp/$file" | Out-Null
+  docker cp "${container}:/tmp/$file" $dir.FullName
+  if ($LASTEXITCODE -ne 0) { throw 'Copy failed' }
+ } finally {
+  Invoke-Stack exec -T postgres rm "/tmp/$file"
+ }
 }
 Get-ChildItem -LiteralPath $dir.FullName -Filter *.dump | Get-FileHash | Select-Object Hash,Path | Export-Csv -Path (Join-Path $dir.FullName hashes.csv) -NoTypeInformation
 Write-Output $dir.FullName

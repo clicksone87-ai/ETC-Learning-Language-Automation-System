@@ -7,7 +7,7 @@ import { ingest } from "../src/ingest.ts";
 import { sha } from "../src/intent.ts";
 import { action } from "../src/workflow.ts";
 import { readPage, reserveJina } from "../src/reader.ts";
-import { execute } from "../src/worker.ts";
+import { execute, runBatch } from "../src/worker.ts";
 import { dmLink, extract, safeProfile } from "../src/contacts.ts";
 import { reserveActor, reserveReader, reserveSearch } from "../src/usage.ts";
 import { gmailReady } from "../src/gmail.ts";
@@ -90,6 +90,35 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
   assert.equal(new URL(process.env.DATABASE_URL!).pathname, "/etc_test");
   await migrate();
   t.after(() => pool.end());
+  await t.test("SYNTHETIC busy worker refreshes health independently and stops at lease expiry", async t => {
+    const age = () => pool.query("update heartbeats set seen=now()-interval '2 minutes'");
+    const recent = async () => (await one(pool, `select count(*)::int n from heartbeats
+      where name in ('worker','gmail-configured') and seen>now()-interval '1 minute'`)).n;
+    process.env.GMAIL_USER = "synthetic@example.org";
+    process.env.GMAIL_APP_PASSWORD = "SYNTHETIC";
+    t.after(() => { delete process.env.GMAIL_APP_PASSWORD; });
+    t.mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+    await age();
+    await runBatch(async () => {
+      t.mock.timers.tick(15_000);
+      return false;
+    });
+    assert.equal(await recent(), 2);
+    await age();
+    await runBatch(async () => {
+      t.mock.timers.setTime(Date.now() + 240_000);
+      t.mock.timers.tick(15_000);
+      return false;
+    });
+    assert.equal(await recent(), 0);
+    delete process.env.GMAIL_APP_PASSWORD;
+    await assert.rejects(runBatch(async () => {
+      t.mock.timers.tick(15_000);
+      throw Error("SYNTHETIC failure");
+    }), /SYNTHETIC failure/);
+    assert.equal(await recent(), 1);
+    assert.equal((await pool.query("select 1 from heartbeats where name='gmail-configured'")).rowCount, 0);
+  });
   process.env.CONFIRMED_FREE_PROVIDERS = "";
   process.env.CONFIRMED_FREE_SOURCES = "searchapi";
   process.env.SEARCHAPI_API_KEY = "synthetic";
