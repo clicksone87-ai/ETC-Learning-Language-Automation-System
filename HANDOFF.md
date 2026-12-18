@@ -1,6 +1,42 @@
 # ETC takeover
 
-## Latest · 19 December 2026 · 01:28 PKT · Codex coordinator
+## Latest · 19 December 2026 · 04:22 PKT · Codex coordinator
+
+Release ee83a7f is live on 021 at localhost:4317, library on 127.0.0.1:4318. Five primary and eight resource services running. Windows helper PID 16600 requests AC-only idle sleep prevention until noon 19 December 2026 PKT. Do not relaunch it while active. Reddit and Telegram are deferred. Do not send messages, rotate IPs to defeat blocks, or enable paid providers. Existing approved discovery stays on. Two valid planning responses cover 27 languages, OpenRouter reported HTTP 429 twice and will retry. Dashboard shows the outcome and pending waits. Build, 117 Node tests, 10 scraper tests, three browser cases, four backup checksums and live dashboard and library checks passed. As of 04:17 PKT the rolling count is 5/250 machine-qualified, zero confirmed, zero permitted, 14 current candidates. Gmail verified empty read-only at 04:12. A live Gmail save still needs an eligible address and approval. Read PROGRESS.md and docs/lead-operations.md for all source gaps. A read-only replay traced the fifth candidate to an undated historical Tavily record excluded by the current rules. Preserve the original decision history. Only four passed the latest criteria, two with explicit dates. Recheck real yield after uninterrupted collection. No pending schema or deployment step.
+
+## 19 December 2026 · 04:18 PKT · Codex coordinator
+
+Applied 879b056 on 021 after build and 117 isolated tests. Groq recheck succeeded using strict GPT-OSS output. HTTP 400 was not a provider wait. The failed usage remains recorded and only its exact refill-only local hold was cleared after checking 99 remaining and absent Retry-After. Gemini and Groq selected 27 distinct language preferences. OpenRouter retried and received HTTP 429. Source rotation remains active. Verified five singleton cadences, backup state, read-only browser flow and status. Follow-up independent review found one reset-only edge and I added explicit planning outcomes to Operations. Testing those changes now.
+
+## 19 December 2026 · 04:14 PKT · Codex coordinator
+
+Live browser checks passed on desktop and mobile with four provider-managed labels, seven regional tutoring board links and no automatic off-device requests. All dashboard pages and live events worked. SearXNG completed two runs with no valid destinations, no active delay. Gmail opened read-only at 04:12 PKT with zero drafts. Rolling measurement at 04:13 PKT was 549 unique observations, 530 fresh, five eligible, no permitted contacts. Groq reported 99 remaining requests on HTTP 400. Updating GPT-OSS planning format and transient recovery, leaving provider waits intact.
+
+## 19 December 2026 · 04:12 PKT · Codex coordinator
+
+Deployed 2bb234f on 021. Verified 13 application files and the scraper against Docker images. PostgreSQL remained online with 1,625 opportunities and 28 local drafts across cutover. Gemini selected 14 approved phrases. Groq returned 400 and OpenRouter returned 429. Investigating Groq separately after wait. Facebook Groups was picked up on its corrected schedule. Single prior SearXNG format retry 14044 matched the old 24-hour hold. Library updater deployed and local proxies serving the catalogue.
+
+## 19 December 2026 · 04:11 PKT · Codex coordinator
+
+Isolated rerun passed 116/116 on 021, browser 3/3. A transient synthetic publication-time check failed during concurrent suite and browser execution. Its permission fixture now uses one minute ago. Production date gates unchanged. All nine agent pairs, 89 classifications and 33 criteria, 11 additive migrations and secret checks passed. Awaiting image parity before worker cutover. Live precheck showed 1,625 opportunities and 28 local drafts.
+
+## 19 December 2026 · 04:08 PKT · Codex coordinator
+
+Build and first isolated run passed 116/116, Python 10/10, all three repository groups and npm audit clean. Pre-migration backup finished at 04:06 PKT. Verified exactly five active singleton schedules inherited a six-hour generic query interval. Corrected the scheduler and added an API regression for honoring their configured cadence. Rebuilding and rerunning in isolation. The ignored settings file now has provider-managed AI limits and query planning enabled for the next release, all earlier bytes preserved. No deployment yet.
+
+## 19 December 2026 · 04:04 PKT · Codex coordinator
+
+AC guard, worker and discovery checked again at 04:03 PKT. Reproduced the SearXNG failure on a live week-filtered search with three opaque Google redirect tokens. Added strict link handling, no network resolution. Independent reviewers found and I corrected a missing dashboard field, planner lock timeout and an AI Retry-After truncation. Testing before deployment. Reddit and Telegram deferred.
+
+## 19 December 2026 · 02:08 PKT · Codex coordinator
+
+At 02:04 PKT started scripts/overnight.ps1 until noon today. AC-only idle sleep request succeeded. All services running. One additional current Tavily candidate, no new allowed channel. GitHub token authenticated for a public education repository search. Checked three local SearXNG failures logged as source request or format failure, exactly a 24h local hold without HTTP response code or provider delay. Owner requested restoring local searches. Implementing provider-managed AI ceilings, constrained query ranking and local-only retry recovery. No new paid tools or automatic sends.
+
+## 19 December 2026 · 02:02 PKT · Codex coordinator
+
+Owner requests continuous overnight searches and provider review, no Reddit or Telegram activity until tomorrow. Beginning on clean 84446dd with all 13 services running. Desktop at 02:01 PKT reported AC power, 27% charge. No external sending, no provider-limit evasion. Checking temporary awake support, scheduled jobs, configured providers and approved public sources before changes.
+
+## 19 December 2026 · 01:28 PKT · Codex coordinator
 
 **Installed 71d992c with migration 020.** The worker and web are healthy and the live resource library has 15 links. All five application and eight research services ran on the last check. Inspected the three comparison repos read-only. Verified Node 110/110 isolated, browser 3/3, Python 10/10, npm audit clean. Reviewed mobile and desktop, cleaned BBC titles and confirmed local cache hits and backup delivery. Updated Gmail, WhatsApp and DM empty states passed live Playwright. See [operations](docs/lead-operations.md), [measurement](docs/benchmark-report.md), [source decisions](docs/source-connectors.md) and [tests](docs/testing-report.md).
 

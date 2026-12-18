@@ -4,9 +4,13 @@ This build targets a Windows workstation and Linux containers under Docker Deskt
 
 ## Local deployment · 19 December 2026
 
-The authorized upgrade through 020 completed with the existing PostgreSQL and scraper data volumes. The dashboard is on [loopback port 4317](http://localhost:4317). The worker uses the existing discovery schedule. Confirmed free providers are configured with request caps and offline writing fallback. Keep unconfirmed services off. The local SearXNG image now builds from the pinned upstream digest under searxng/Dockerfile. Rebuild this image when moving to a new machine. [Current configuration](lead-operations.md) includes the 250 target, evidence limits and outstanding credentials. Keep the old backup private. See [release checks](testing-report.md).
+The authorized upgrade through 021 completed with the existing PostgreSQL and scraper data volumes. The dashboard is on [loopback port 4317](http://localhost:4317). The worker uses the existing discovery schedule. Free discovery budgets remain active. Cloud writing and phrase ranking on this installation use provider-managed limits with offline writing fallback. Keep unconfirmed services off. The local SearXNG image now builds from the pinned upstream digest under searxng/Dockerfile. Rebuild this image when moving to a new machine. [Current configuration](lead-operations.md) includes the 250 target, evidence limits and outstanding credentials. Keep the old backup private. See [release checks](testing-report.md).
 
 The worker opened Gmail Drafts read-only on 19 December. At 01:08 PKT the folder was empty. When rotating an app password, update the protected, ignored `.env.local` privately. With the worker idle, run `docker compose --env-file .env.local up -d --no-deps --no-build --wait worker`. Verify read-only access separately because the dashboard indicator only confirms configuration. A real draft requires a permitted email channel and human approval. The application never sends email.
+
+### Overnight operation
+
+On an explicit overnight request, the optional Windows helper accepts an end time with a UTC offset. For example, a session for the morning of 19 December 2026 uses `powershell.exe -NoProfile -File scripts/overnight.ps1 -Until 2026-12-19T12:00:00+05:00`. Supply a future date for a new session. On AC power it requests idle sleep prevention. It leaves the display, power plan, lid and manual shutdown controls alone. The [Windows API](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate) releases the request when the thread exits. The helper writes current state and occasional local health samples under .work. A file named .work/end-overnight ends only the helper. Docker continues independently. It cannot collect while the computer is off.
 
 ## Optional research library
 

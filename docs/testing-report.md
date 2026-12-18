@@ -1,6 +1,18 @@
 # Local upgrade verification · 19 December 2026
 
-The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `71d992c` runs through migration 020. Earlier snapshots below are historical. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `ee83a7f` runs through migration 021. Earlier snapshots below are historical. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+
+## Release 021 · 19 December 2026
+
+The owner requested continuous overnight discovery and delegated AI request and token limits to the providers. Repository dependencies were already installed with npm ci and were unchanged. Node 24.24.0 production build passed. Final isolated results were 117/117 Node tests via scripts/test.ps1, 10/10 Python tests, and 3/3 Chromium tests via scripts/browser-test.ps1 with no updated baselines. The audit reported zero npm vulnerabilities and all 31, 20 and 25 repository entries. The nine agent pairs matched the ZIP. Independent privacy and verification review covered scheduling, provider timeouts, waits and the dashboard. The reset-header-only follow-up now tests both a 48-hour duration and an absolute reset time.
+
+An intermediate 116-test run passed, then an isolated permission fixture failed its publication-window check while test stacks ran together. Its synthetic publication time now precedes ingestion by one minute, avoiding sensitivity to clock movement. Inclusive real cutoffs and rejection of future timestamps are unchanged. The revised suite passed, including provider reservations and locks, no raw data in planning, retry recovery, API response filtering, redirect handling, automatic failover, offline writing, source timing, suppression and duplicate prevention.
+
+A local backup finished at 04:06 PKT. All four dump hashes verified. Migration 021 added one planning table. The existing database retained 1,625 opportunities and 28 local drafts at the first switch. No database or scraper volume was replaced. The application files matched 13 deployed image hashes and the scraper matched its source. Five application services and eight resource services ran after deployment. Both internal health endpoints returned 200. SearXNG completed another scheduled search at 04:22 PKT without new items. The first 11 discovery runs after 021 reported zero failures, 14 observations, two duplicates and no new qualification. There were 1,637 opportunities and 28 local drafts at 04:21. No synthetic opportunity was present.
+
+Live Chromium checked the two widths 390 and 1440, four provider-managed writer labels, three planning outcomes, seven tutoring-board links, no horizontal overflow in the status panel and no external board subrequests. Six tabs, refresh, the update stream and the empty or unapproved contact states worked. Manual visual inspection covered the mobile status panel and full overview. The resource stack served 15 reference links. A repeated library request hit the cache. Unknown paths and POST returned 403. No raw screenshots, credentials, usage bodies or backups were checked in.
+
+At 04:12 PKT IMAP opened the configured Gmail Drafts folder read-only with zero messages. No Gmail job or eligible address existed. A live authorized draft save remains unverified. No outbound messages or paid search add-ons were enabled. See [provider details and remaining failures](lead-operations.md) and [measured throughput](benchmark-report.md).
 
 ## Release 020 · 19 December 2026
 

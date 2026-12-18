@@ -2,6 +2,12 @@
 
 On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
 
+## Overnight discovery · 19 December 2026
+
+Application ee83a7f is live on 021. Provider-managed AI mode is enabled locally for confirmed free accounts. Gemini and Groq ranked phrases for 27 languages combined. OpenRouter returned HTTP 429 twice. Local multilingual search rotation continues across 40 languages. Corrected the six-hour singleton delay, SearXNG wrapper parsing, provider wait handling and dashboard reporting. The library contains seven regional tutoring-board links. The Windows helper requested idle sleep prevention only while on AC through noon PKT on 19 December. Docker services run independently. No message was sent.
+
+The [04:17 PKT cohort](docs/benchmark-report.md) produced 554 unique observations, five machine-qualified candidates against 250, zero live confirmations and zero permitted contacts. Gmail Drafts was empty. No claim of verified volume or uninterrupted 24-hour operation. The [test report](docs/testing-report.md) records build, 117 Node tests, 10 Python tests, three browser tests, audits and backup checks. See the [remaining source gaps](docs/lead-operations.md) and [HR summary](docs/hr-update.md). The acceptance score remains 31/33 with the existing evidence caveats.
+
 ## Expanded source checks · 19 December 2026
 
 Application 71d992c runs on migration 020. The build, final 110/110 Node tests, 10/10 scraper tests, 3/3 isolated dashboard tests and npm audit passed. The resource library and dashboard were also checked live. Added four owner-authorized public tag feeds, an isolated [reference library](http://127.0.0.1:4318/), clearer UI feedback for Gmail and WhatsApp, direct request matching and checks against explicit refusals, ads and unverified feeder contacts. Reviewed the three related GitHub projects without modifying them. Source credentials and the 250 daily target were preserved. Publication ages are still seven days for social posts and up to 14 for other web content. The latest comparable 24-hour sample showed 400 unique observations, four current candidates and zero confirmed or permitted. See [actual results](docs/benchmark-report.md), [platform setup](docs/lead-operations.md) and [test evidence](docs/testing-report.md).

@@ -2,7 +2,7 @@
 
 The original IDs and acceptance wording are preserved. Each requirement has one status for the local candidate. A verified fixture proves only that fixture. Browser evidence applies to Chromium. See [execution evidence](testing-report.md), [actual yield](benchmark-report.md) and [handoff](../HANDOFF.md).
 
-**Current scope** · Version `71d992c` on 020 retains the 31/33 evidence score and all 89 classifications. The owner replaced the earlier throughput target with 250 per rolling day. Historical records and the original 33 criteria are retained. See [current measurement](benchmark-report.md) and [access report](lead-operations.md).
+**Current scope** · Version `ee83a7f` on 021 retains the 31/33 evidence score and all 89 classifications. The owner replaced the earlier throughput target with 250 per rolling day. Historical records and the original 33 criteria are retained. See [current measurement](benchmark-report.md) and [access report](lead-operations.md).
 
 ## Scoring the original 33 criteria
 
@@ -10,7 +10,7 @@ Each criterion earns one point when supported for its stated scope. No partial p
 
 **Takeover at 5482fa8** earned 27/33 (81.8%) on reconstructed evidence. Prior passing runs and source inspection supported most local gates. Six lacked sufficient proof or had a demonstrated defect. Gate 8 had an uncaught gzip decoding path, 10 admitted promotional results, 12 omitted reasons from the six tabs, 13 allowed inferred profiles, 14 allowed reopening or logging closed records, and 24 lacked sufficient usage safeguards. This supports the approximate 80% estimate within this rubric. No baseline suite was rerun on a separate checkout.
 
-**Earlier local deployment at 10caf3d** earns 31/33 (93.9%) on the same evidence rules. Gates 10 and 24 remain partial. Gates 15–17 include dated earlier generation results plus current client tests and account/model metadata. If fresh generation in this session is required, the verified count is 28/33 (84.8%). Gate 9 counts the project’s specified multilingual fixture checks. Generalization is weak on independent samples. Counting gate 9 as partial for that reason would reduce the score to 30/33 with dated provider evidence. See the [four evaluations](benchmark-report.md) at `82741c9`. No new live generation calls were made. The owner subsequently approved the local upgrade to 017. The same gates apply to this deployment.
+**Earlier local deployment at 10caf3d** earns 31/33 (93.9%) on the same evidence rules. Gates 10 and 24 remain partial. Gates 15–17 include dated earlier generation results plus current client tests and account/model metadata. If fresh generation in this session is required, the verified count is 28/33 (84.8%). Gate 9 counts the project’s specified multilingual fixture checks. Generalization is weak on independent samples. Counting gate 9 as partial for that reason would reduce the score to 30/33 with dated provider evidence. See the [four evaluations](benchmark-report.md) at `82741c9`. No new live generation calls were made at that checkpoint. The owner subsequently approved the local upgrade to 017. The same gates apply to this deployment. The 021 planning calls test phrase selection separately from message writing.
 
 |Gates|Candidate status|Evidence|
 |---|---|---|
@@ -64,11 +64,11 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R246|No proxy/restriction-evasion design|Completed and verified|Source requests still go directly to approved hosts. Local-only catalogue replicas passed cache and failover checks. External libraries remain a trust boundary.|
 |R247|Free-first system|Completed and verified|Local offline templates in 40 languages, verified-service match and constrained variants.|
 |R248|No paid activation without approval|Partially completed|Opt-ins, shared ceilings and rollback-safe attempt reservations tested. External billing controls and balances unverified.|
-|R249|Gemini|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|
-|R250|Groq|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|
-|R251|OpenRouter free models|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|
+|R249|Gemini|Completed and verified|Client tests, earlier live generation and 14 validated planning selections on 021.|
+|R250|Groq|Completed and verified|Client tests, earlier live generation and 13 validated GPT-OSS planning selections after an HTTP 400.|
+|R251|OpenRouter free models|Completed and verified|Free model checks, fixtures and earlier generation. Both live 021 planning attempts returned 429. Current generation is unverified.|
 |R252|Automatic provider rotation|Completed and verified|Simulated timeouts, 402, 429, rejected responses and quota exhaustion moved to another provider or local rules.|
-|R253|Configurable provider quotas|Completed and verified|Four rolling caps per provider, durable 2,000-token reservations, one remaining slot, cooldowns and full pool tested.|
+|R253|Configurable provider quotas|Completed and verified|Local and provider-managed modes, durable 2,000-token reservations, multi-day waits and full pool tested.|
 |R254|Never wait when cloud quota is exhausted|Completed and verified|Timeout, 402, 429, invalid output, quota filtering and immediate offline routing tested.|
 |R255|Offline deterministic writing|Completed and verified|Local offline templates in 40 languages, verified-service match and constrained variants.|
 |R256|Personalized email/messages|Completed and verified|Local offline templates in 40 languages, verified-service match and constrained variants.|

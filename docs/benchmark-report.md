@@ -1,5 +1,13 @@
 # Benchmarks · 19 December 2026
 
+## Overnight sample · 19 December at 04:17 PKT
+
+The read-only 24-hour report from `node scripts/yield.ts 2026-12-18T23:17:00Z` included 373 runs, 11 failures and 362 completed runs from 26 routes. ETC accepted 649 observations. After 95 duplicates, 554 were unique and 535 remained fresh. Five stored candidates still qualified in the dashboard cohort, 2% of the daily goal of 250. Reapplying the current rules to this sample retained four with service matches. The difference is one historical Tavily result without an explicit publication date. It triggers the current exclusion for promotion, unrelated need or unsafe content, with no service match. Two of the five stored candidates and two of the four replay matches had explicit dates. The earlier decisions remain unchanged. Four observations contained contact hints, one email and three phone numbers. None was a qualifying request.
+
+The live dashboard reported zero confirmations and zero permitted contacts. Historical confirmation data did not cover the whole reporting interval. Across the longer publication windows, 14 current candidates had ten English, two Japanese, one Russian and one Spanish post. Country was unknown for every candidate. Queries ran in 38 of 40 configured languages. The sample includes an earlier workstation interruption and multiple builds. It cannot establish a stable daily rate.
+
+The corrected singleton schedules ran without failure. The four feed jobs at 04:15 PKT contributed six fresh records, one duplicate and five new observations. None qualified. Facebook Groups returned no new items. Two SearXNG jobs succeeded without usable results. No provider ranking, research link or board listing was counted as a learner.
+
 ## Four feed activation · 19 December at 01:17 PKT
 
 The [current schedule](source-connectors.md) has 10,032 enabled keyword queries across 40 languages. A keyword count measures available terms, not executed searches or people reached. The first four live RSS jobs on 020 produced 68 dated status records. Of those, 58 passed the seven-day rule, 17 were duplicates and 41 were new. None qualified. The earlier 16-feed research sample overlapped some of these routes and is excluded from acquisition.
