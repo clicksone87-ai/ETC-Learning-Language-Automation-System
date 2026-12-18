@@ -56,8 +56,9 @@ test("SYNTHETIC RSSHub uses a fixed educational route with no off-site links", a
     assert.equal(url,"http://rsshub:1200/bbc/learningenglish/english-at-work?limit=5");
     assert.equal(options?.redirect,"error");
     const xml = ["https://www.bbc.co.uk/learningenglish/episode?token=private","https://evil.invalid","http://www.bbc.co.uk/learningenglish/","https://name@www.bbc.co.uk/learningenglish/","https://www.bbc.co.uk/news/"]
-      .map(href=>"<item><title>SYNTHETIC notice</title><link>"+href+"</link></item>").join("");
+      .map(href=>"<item><title>SYNTHETIC notice</title><description>&lt;div&gt;extra text&lt;/div&gt;</description><link>"+href+"</link></item>").join("");
     return new Response("<rss><channel>"+xml+"</channel></rss>");
   });
+  assert.deepEqual(links.map(x => x.title),["SYNTHETIC notice"]);
   assert.deepEqual(links.map(x => x.url),["https://www.bbc.co.uk/learningenglish/episode"]);
 });

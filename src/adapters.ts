@@ -276,7 +276,7 @@ function clean(v: any) {
     .replace(/\s+/g, " ")
     .trim();
 }
-export function feedItems(xml: string, originalDatesOnly = false) {
+export function feedItems(xml: string, options: { originalDatesOnly?: boolean; titleOnly?: boolean } = {}) {
   check(!/<!DOCTYPE|<!ENTITY/i.test(xml), "Unsafe XML");
   const root = new XMLParser({
     ignoreAttributes: false,
@@ -289,10 +289,11 @@ export function feedItems(xml: string, originalDatesOnly = false) {
     .slice(0, 50)
     .map((v) => ({
       text:
-        clean(v.title) + " " + clean(v.description ?? v.content ?? v.summary),
+        options.titleOnly ? clean(v.title) :
+          clean(v.title) + " " + clean(v.description ?? v.content ?? v.summary),
       url: clean(list(v.link)[0]?.["@_href"] ?? list(v.link)[0]),
       externalId: clean(v.id ?? v.guid),
-      published: v.published ?? v.pubDate ?? (originalDatesOnly ? undefined : v.updated),
+      published: v.published ?? v.pubDate ?? (options.originalDatesOnly ? undefined : v.updated),
     }));
 }
 export type Query = {
@@ -333,7 +334,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
     let events: any[];
     if (feeds.includes(id)) {
       const socialFeed = /^https:\/\/mastodon\.social\/tags\//i.test(env[id.toUpperCase() + "_URL"] ?? "");
-      events = feedItems(data, socialFeed);
+      events = feedItems(data, { originalDatesOnly: socialFeed });
       if (socialFeed) {
         // Keep only verifiable status permalinks. A federated server can use a
         // completely different host from the feed, but its seven-day expiry must follow it.
