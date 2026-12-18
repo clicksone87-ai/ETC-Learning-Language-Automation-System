@@ -1,6 +1,12 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 11:23 PKT · Codex coordinator
+## Latest · 18 December 2026 · 11:25 PKT · Codex coordinator
+
+Frozen application d296911 on main. Build and strict type checks passed. 62/62 isolated tests in 19,261 ms, three browser journeys in 38.9 s, three focused axe scans empty, all 31/20/25 repository entries and zero npm vulnerabilities reported. Final disposable restart and recovery in progress. No active editing specialists. Coordinator owns the remaining documentation and checks.
+
+Independent etc-qualification session authored 60 new SYNTHETIC examples without the classifier, earlier sets or predictions. Preserved in scripts/fixtures/intent-independent-synthetic.json, SHA-256 e902d1b9d94306a68ee7dbdc407769248436aa676ecadff72494d7a6ebd4ec96. First score on d296911 was six requests found, 24 misses, 30 true negatives and no false positives. Earlier blind set on the same commit scored 14 found, 16 misses, 28 true negatives and two false positives. Keep the original a9ef2df score as a separate observation. Do not tune on either evaluation set. Four read-only pilot windows reproduced the prior totals, including eight matches in the day ending 10:50 PKT. Genuine demand remains unknown. No live changes.
+
+## 18 December 2026 · 11:23 PKT · Codex coordinator
 
 On main after 544ab40. Freezing the targeted correction in src/intent.ts and tests/qualification.test.ts. The two added groups initially failed. Independent verification found course subject, administrative and sign-up edge cases. One earlier Urdu request for a certificate briefly became a false positive. Fixed the sentence and teaching-goal checks. All 14 focused groups and 89 seeded phrases in 24 languages now pass. The privacy review found no new permission bypass or raw output. Keep small aggregate groups private.
 
