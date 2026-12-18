@@ -1,7 +1,9 @@
 param([switch]$Offsite)
 . "$PSScriptRoot/common.ps1"
 $container = Get-StackDatabaseContainer
-$dir = New-Item -ItemType Directory -Path ('backups/' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+$runId = [guid]::NewGuid().ToString('N')
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+$dir = New-Item -ItemType Directory -Path "backups/$stamp-$runId"
 # Keep private dumps out of permissions inherited from a shared Windows drive.
 # Protect only this new directory, before creating the first file.
 if ($env:OS -eq 'Windows_NT') {
@@ -25,13 +27,14 @@ $sets = @{
 foreach ($key in $sets.Keys) {
  $options = @($sets[$key] | ForEach-Object { "--table=$_" })
  $file = "$key.dump"
- Invoke-Stack exec -T postgres pg_dump -U etc -d etc -Fc -f "/tmp/$file" @options
+ $remote = "/tmp/etc-$runId-$file"
  try {
-  Invoke-Stack exec -T postgres pg_restore --list "/tmp/$file" | Out-Null
-  docker cp "${container}:/tmp/$file" $dir.FullName
+  Invoke-Stack exec -T postgres pg_dump -U etc -d etc -Fc -f $remote @options
+  Invoke-Stack exec -T postgres pg_restore --list $remote | Out-Null
+  docker cp "${container}:$remote" (Join-Path $dir.FullName $file)
   if ($LASTEXITCODE -ne 0) { throw 'Copy failed' }
  } finally {
-  Invoke-Stack exec -T postgres rm "/tmp/$file"
+  Invoke-Stack exec -T postgres rm -f -- $remote
  }
 }
 Get-ChildItem -LiteralPath $dir.FullName -Filter *.dump | Get-FileHash | Select-Object Hash,Path | Export-Csv -Path (Join-Path $dir.FullName hashes.csv) -NoTypeInformation
