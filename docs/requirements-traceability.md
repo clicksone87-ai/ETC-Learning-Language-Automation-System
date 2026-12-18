@@ -40,10 +40,10 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R222|General English only when actually offered|Completed and verified|Global queries, no geographic restriction, workplace weights and a required service match for drafts.|
 |R223|Inspect company website|Completed and verified|Dated website review and company_knowledge seed, six entries including inactive events. No new website crawl.|
 |R224|Facebook highest-priority discovery source|Partially completed|Page adapter has priority 10. Authorized search and rotating groups have successful and failed live runs.|
-|R225|Google/other search engines|Partially completed|Multiple successful searches, plus intermittent DuckDuckGo failures and empty SearXNG results.|
+|R225|Google/other search engines|Partially completed|SearXNG returned real weekly results. DDGS had fallback results while direct DuckDuckGo issued a challenge.|
 |R226|Reddit|Blocked|Session or authorized OAuth access unavailable for a live check.|
 |R227|Bluesky|Completed and verified|Bluesky payload tests and successful pilot runs. Older records age out.|
-|R228|X / Twitter|Partially completed|Apify X has a success and HTTP 400 failures. Account and community routes lack credentials or IDs.|
+|R228|X / Twitter|Partially completed|Apify X recovered from HTTP 400. Two dated items failed freshness. Direct account and community routes lack credentials or IDs.|
 |R229|Instagram|Partially completed|24 public items, three verified timestamps, none fresh. Professional media comments use fixtures.|
 |R230|Threads|Implemented but unverified|Synthetic token and response tests passed. No approved live Threads sample.|
 |R231|YouTube|Deferred|Excluded by owner decision. Source and queries disabled.|
@@ -54,7 +54,7 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R236|Inbound website forms|Partially completed|Authenticated synthetic retries produced one opportunity and two events. No owner website bridge exercised.|
 |R237|Manual CSV / URL import|Completed and verified|RSS/Atom transport history, fixture checkpoint, CSV and URL evidence tests.|
 |R238|Multilingual discovery|Partially completed|New rotation observed in Indonesian, Arabic and German. Four stored languages in the current queue. No verified country evidence for those ten.|
-|R239|250 unique qualified/day experimental target|Partially completed|Owner revised operating target to 250. At 13:33 PKT, ten eligible stored, six replay matches, zero permitted. Sustained throughput unproven.|
+|R239|250 unique qualified/day experimental target|Partially completed|Owner revised operating target to 250. At 14:11 PKT, ten eligible stored, six replay matches, zero permitted. Sustained throughput unproven.|
 |R240|Separate qualified from contactable|Completed and verified|Demand confirmation, service assignment and contact evidence are separate. Browser grant, revocation and false positives tested.|
 |R241|Email communication|Partially completed|Local review and simulated save passed. The worker opened Gmail Drafts read-only on 18 December. Zero email channels. Live save awaits a permitted, approved email.|
 |R242|WhatsApp communication|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|

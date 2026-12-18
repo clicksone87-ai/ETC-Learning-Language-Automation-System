@@ -10,9 +10,9 @@ The initial operating mode uses authorized imports and offline drafting. It requ
 
 The local application starts in Docker, stores records in PostgreSQL, supports reviewed draft creation and recovers through tested backup and restore procedures. Synthetic tests cover multilingual intent, source contracts, duplicates, approval, suppression, provider exhaustion and rollback. The UI was reviewed at desktop, tablet and phone widths.
 
-## Latest snapshot at 13:33 PKT
+## Snapshot at 13:33 PKT
 
-The new daily goal is 250. Within 24 hours the application stored 568 unique observations. Ten candidates remain eligible under their stored decisions. Replaying the latest rules gave six matches. No current contacts have verified permission and none of the ten has a known country. Search and writing cover 24 languages with gaps in detection. See [the current operating report](lead-operations.md) for the provider checks and access needed. The free-only Facebook and LinkedIn routes on Apify are configured. The other metered services remain off.
+The new daily goal is 250. Within 24 hours the application stored 568 unique observations. Ten candidates remain eligible under their stored decisions. Replaying the latest rules gave six matches. No current contacts have verified permission and none of the ten has a known country. Search and writing cover 24 languages with gaps in detection. See [the current operating report](lead-operations.md) for the provider checks and access needed. At 13:55 PKT the owner-confirmed free search and writing accounts were enabled with local caps. By 14:11 all three Apify actors had successful history, including a new X request. SearXNG recovered. Sixteen searches since activation yielded no additional qualified requests.
 
 ## Earlier pilot evidence
 

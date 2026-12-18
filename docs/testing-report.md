@@ -1,6 +1,21 @@
 # Local upgrade verification · 18 December 2026
 
-The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `10caf3d` runs through migration 017. This section supersedes earlier statements that the pilot remained on 010. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `9ff98e6` runs through migration 018. Earlier snapshots below are historical. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+
+## Release 9ff98e6 · 14:13 PKT · migration 018
+
+The owner confirmed the configured free accounts. [Source results and access](lead-operations.md) supersede the earlier configuration. No billable feature was enabled. The worker uses local ceilings and account limits. Third-party balances and overage settings have no universal verification. No email was sent, mailbox changed, cloud text generated or offsite backup uploaded during this release.
+
+|Check|Observed result|
+|---|---|
+|Local build|Node 24.24.0, npm build including TS, Vue and Vite, and Docker builds for the app and SearXNG passed. The earlier clean npm ci remains current. No dependency or migration change.|
+|Automated tests|scripts/test.ps1 passed 77/77 against temporary etc_test. An initial payment test inherited a synthetic Lemmy cooldown. The corrected fixture resets that cooldown on etc_test before dispatch. HTTP 402 now stops a request after one attempt and blocks re-dispatch for a day. The X test checks the string timestamp and Indonesian code.|
+|Browser|scripts/browser-test.ps1 passed 3/3 on isolated etc_test. Checked connection guidance, refresh, keyboard handling, narrow widths and accessibility. No baseline update. Live Playwright verified six tabs, live stream, target, status dialog, mobile multilingual search and Gmail status. No page errors.|
+|Dependency and data checks|scripts/audit.ps1 passed with 31/20/25 repository entries and zero reported npm vulnerabilities. Both scraper environments passed pip check. Eight Python unit tests passed. Git scans checked the private values, excluded files, original acceptance criteria, local links and nine agent pairs.|
+|SearXNG|In the original container standard HTTPS returned 200 while Chrome and Firefox transport profiles timed out. The pinned image included compiled Python. Rebuilding bytecode was necessary to make both client profiles report disabled. Weekly queries then worked in a separate container. The deployed service returned 23 items with no engine failures. The scheduled Chinese retry and a Japanese search both succeeded.|
+|DuckDuckGo|The DDGS bridge returned seven items through fallback. Direct HTTP 202 challenge observed alongside a successful Yahoo response. No claim of direct DuckDuckGo recovery.|
+|Apify|Checked the free plan and remaining allowance, actor schemas and prior failures. Released only the application's delay for three confirmed HTTP 400 errors after correcting X input and verifying an elapsed polling interval. Preserved usage and job history. The actual worker returned two dated posts outside 24 hours. No qualification.|
+|Runtime|Web and worker refreshed while idle. Five containers running with PostgreSQL and scraper volumes retained. The first 16 post-confirmation completions through 14:11:40 PKT had no errors and no additional qualifiers. See [measurement](benchmark-report.md). No long-running stability or daily target claim.|
 
 ## Release cfccf26 · 13:36 PKT · migration 018
 

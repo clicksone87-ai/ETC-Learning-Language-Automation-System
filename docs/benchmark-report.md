@@ -1,6 +1,12 @@
 # Benchmarks · 18 December 2026
 
-## Current target and evidence · 18 December at 13:33 PKT
+## Free-account update · 18 December at 14:11 PKT
+
+At 14:11:40 PKT, `node scripts/yield.ts 2026-12-18T09:11:40Z` measured 405 attempts, 34 failures, 639 accepted events and 45 duplicates over 24 hours. Of 594 unique observations, 351 passed current freshness checks. Ten retained a current stored qualification. Six matched current rules on replay, five had a matching service, and three had both a service match and a publication date. Seven fresh records had contact hints. None matched a qualifying learner request. The live dashboard had zero confirmed and zero permitted.
+
+The last 16 completed searches from 13:55 through 14:11:40 PKT had no recorded failure. They returned 157 items, 53 passing freshness, with zero new qualifications. A separate SearXNG connectivity check is excluded. The full window spans several releases and a 50,084.791 second gap. The 250 target remains unproven.
+
+## Earlier target and evidence · 18 December at 13:33 PKT
 
 The owner revised the goal to **250** per rolling 24 hours. Application `cfccf26` on 018 ran `node scripts/yield.ts 2026-12-18T08:33:00Z`. This window includes legacy runs. Of 398 source attempts, 34 failed. The remaining runs accepted 617 records including 49 duplicates, giving 568 unique observations. The longest gap was 50,084.791 seconds. Of 310 still within age limits, ten retained an eligible stored label. All ten lacked a permitted channel. The live dashboard showed zero reviewer confirmations. Full-day confirmation history predating 014 is unavailable.
 

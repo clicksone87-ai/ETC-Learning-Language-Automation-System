@@ -1,6 +1,38 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 13:42 PKT · Codex coordinator
+## Latest · 18 December 2026 · 14:14 PKT · Codex coordinator
+
+Live release 9ff98e6 on 018. Read [source and account status](docs/lead-operations.md) and [verification](docs/testing-report.md). Free accounts authorized and configured with existing ceilings, no billing or sending changes. X, SearXNG and DDGS fallback confirmed. Direct DuckDuckGo challenge persists. R2 requires optional activation. Reddit, Threads and Telegram credentials absent. No further account actions taken. Tests 77/77, 3/3 browser, 8/8 Python, both pip checks and npm audit passed. No new migrations. Dashboard at 14:13 PKT shows 10/250 with zero confirmed, zero permitted and no Gmail work. Next review the full-day cohort after continuous operation and inspect dates from Jina and Context.dev before any change to freshness. Do not infer countries or permissions. Application and docs committed locally. No push.
+
+## 18 December 2026 · 14:12 PKT · Codex coordinator
+
+Application 9ff98e6 is deployed through 018. At 14:11 the scheduled Chinese SearXNG retry recovered with eight items, seven passing the web filter. The 16 jobs completed since 13:55 returned 157 items, 53 passing freshness and zero new qualifying requests. Of 594 unique observations in the rolling day, ten remained eligible, six matched current rules on replay and none had verified contact permission. Updated documentation and final local Git checks follow.
+
+## 18 December 2026 · 14:10 PKT · Codex coordinator
+
+At 14:09 PKT a normal Ukrainian Apify X search completed with two dated posts, both excluded for age. Failure counter returned to zero. Separate DDGS bridge probe returned seven items, with Yahoo responding and direct DuckDuckGo presenting a challenge. Direct DuckDuckGo access is still limited. No bypass. Six live tabs and event stream passed. Dependency audit clean, all 8 Python tests passed. Monitoring the scheduled SearXNG retry.
+
+## 18 December 2026 · 14:08 PKT · Codex coordinator
+
+All five live containers running with the corrected X schema and rebuilt SearXNG. The internal weekly search check returned 23 items from Google and Naver with zero engine errors. Apify account verified FREE below limit. Released the local invalid-request delay for X only after matching the three HTTP 400 failures, exact local retry timestamp and elapsed polling interval. No other retry, limit, history or ledger changed. Scheduler can now verify the fix on its next normal job.
+
+## 18 December 2026 · 14:07 PKT · Codex coordinator
+
+Build and isolated rerun passed 77 tests. All three Playwright tests passed with new help text. In an isolated SearXNG container, forced recompilation fixed the unchanged upstream bytecode. Plain TLS with verification enabled returned 11 Naver and 9 Google results. Keep this transport local to the pinned container and use these two week-filtered engines. Next refresh SearXNG, web and worker. Validate live dispatch, retain actor account checks and the existing usage ledger.
+
+## 18 December 2026 · 14:03 PKT · Codex coordinator
+
+Working tree now corrects Apify X input types and Indonesian code, stops discovery retries on HTTP 402 and explains missing access or cooldown in the health dialog. Activated routes have returned results from Tavily, Exa, SerpApi, You.com, Jina, Context.dev and Firecrawl. Both DuckDuckGo checks were empty. Isolated SearXNG client trials have not recovered web results yet. Initial payment test inherited a synthetic cooldown, corrected setup and rerunning. No change to live SearXNG yet.
+
+## 18 December 2026 · 13:56 PKT · Codex coordinator
+
+Enabled the confirmed free routes in the ignored owner configuration and refreshed web and worker. Both are healthy, Tavily responded, no Gmail work queued. Cloudflare account token verifies active. R2 bucket listing returns 403 code 10042, enablement required. No upload attempted. Apify actor schema requires a string timestamp and uses in for Indonesian. Correct the X request and verify on a real scheduled job. Reddit, Threads and Telegram credentials remain absent.
+
+## 18 December 2026 · 13:52 PKT · Codex coordinator
+
+Owner confirmed the supplied subscriptions are free and authorized consuming the included allowances until exhausted. Existing no-spend and no-send requirements stay in force. Starting at f9bbc03, migration 018, no running jobs. DuckDuckGo returned successfully at 13:51 with zero new results. SearXNG has two failures with a retry pending. Check configured access privately, enable owner-confirmed free routes with caps, investigate Apify X and Cloudflare and document remaining account setup. Coordinator owns integration and testing.
+
+## 18 December 2026 · 13:42 PKT · Codex coordinator
 
 **Local 018 running.** Application cfccf26, private-data-free yield report 3ba123e. Read [lead operations](docs/lead-operations.md) and [checks](docs/testing-report.md). The 250 target is configured. The window ending 13:33 PKT had 568 unique records, ten stored eligible, six current-rule matches, zero confirmed on dashboard and no permitted contacts. No country evidence. At 13:39 the worker opened Gmail Drafts read-only and counted zero messages. No sending or mailbox changes. Backup and local security checks passed.
 

@@ -2,6 +2,12 @@
 
 On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
 
+## Free accounts and search recovery · 18 December 2026 at 14:13 PKT
+
+`9ff98e6` is deployed on 018. The owner confirmed free allowances. The private configuration permits 15 search, actor and reader identifiers and four writing providers. Billing remains unchanged. Local limits, offline fallback, contact permission, retention and schedules remain in force. X recovered after a request format fix. SearXNG recovered on Google and Naver. DDGS has a working fallback but the direct engine returned a challenge. Cloudflare verified the account token. R2 is inactive. Reddit, Threads and Telegram still need approved connections.
+
+The dashboard now explains source access, request failures and timing. At 14:11 PKT the previous 24 hours had ten eligible candidates, zero confirmed and zero permitted. No Gmail job was queued. No additional qualification came from the first 16 runs after free-account activation. Node build, 77 isolated tests, 3 Playwright checks, eight Python tests, npm audit, both pip checks and live smoke passed. See [verification](docs/testing-report.md), [what to connect](docs/lead-operations.md) and [yield](docs/benchmark-report.md).
+
 ## Worldwide search update · 18 December 2026 at 13:36 PKT
 
 `cfccf26` runs locally on 018. The [current report](docs/lead-operations.md) supersedes earlier dashboard, access and target statements. The goal is 250 qualified candidates per rolling day. As of 13:33 PKT, ten stored candidates were eligible, zero reviewer confirmed and zero permitted. The current rules matched six on replay. All ten lacked country evidence. No external message or live Gmail save occurred.

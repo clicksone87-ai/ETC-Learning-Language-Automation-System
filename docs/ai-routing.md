@@ -1,6 +1,6 @@
 # Provider routing
 
-The local 018 deployment uses deterministic writing in 24 languages. The cloud writing confirmation list is empty. The independent search configuration is described in [lead operations](lead-operations.md). Prior provider settings are retained as comments in private configuration. The rotation below remains available for separately confirmed accounts.
+The owner confirmed the four free accounts for the local 018 deployment. This installation tries Gemini, Groq, OpenRouter, Mistral, local tone selection if deployed and offline rules in 24 languages. Mistral previously returned HTTP 402. A configured provider has local headroom only when the request fits its caps. A live generation can still fail. See [lead operations](lead-operations.md) for the separate search settings.
 
 The default order is Gemini, Groq, optional Mistral, OpenRouter, local classifier, deterministic rules. AI_PROVIDER_PRIORITY controls order. The last safe fallback is mandatory. Optional endpoints use server-side keys. No raw posts, contact IDs, credentials, customer names or URLs are prompt inputs. Cloud generation is constrained to reproducing one of two locally prepared variants. This favors factual control over creative rewriting.
 
