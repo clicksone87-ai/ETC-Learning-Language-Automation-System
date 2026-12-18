@@ -1,6 +1,16 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 11:07 PKT · Codex coordinator
+## Latest · 18 December 2026 · 11:15 PKT · Codex coordinator
+
+Main after eb22a9b. scripts/yield.ts now classifies each age-eligible row once and reports aggregate language and need counts, along with service matches by source. Strict type checks passed. Totals agreed for the 17 December 18:30, 18 December 10:50 and empty 1 December windows. No source body, recipient or identifier is printed. At 10:50 the rules labeled 236 of 297 age-eligible items English, 50 undetermined and 11 other. All eight revised matches were labeled English. Both dated service matches came from Facebook routes. No change to the classifier or running application. Coordinator finishing reports. No other jobs or editing specialists active.
+
+## 18 December 2026 · 11:14 PKT · Codex coordinator
+
+On main at eb22a9b. Reconciled 89 requirements, all 33 original acceptance statements, documentation and release measurements. The audit confirmed nine pairs match the ZIP, all existing SQL migrations are unchanged, and no known credentials or common patterns were found after excluding a verified public empty label. The 010 pilot is healthy with a recent heartbeat. No active test jobs or specialists. Local documentation edits await commit.
+
+An aggregate follow-up showed all eight revised matches were classified as English. Both dated service matches came from Facebook routes. Coordinator owns scripts/yield.ts and reports. Add reproducible language, need and source breakdowns without emitting evidence or identifiers, verify totals against the original window and an empty window, then commit the reports. No live changes.
+
+## 18 December 2026 · 11:07 PKT · Codex coordinator
 
 Main at a9ef2df before this evaluation. etc-qualification supplied 60 independent SYNTHETIC cases across ten languages without the source, previous sets or predictions. Preserved the bytes in scripts/fixtures/intent-blind-synthetic.json, SHA-256 e61baa696307593ff21d54835c4b0e7bac21927a3cc02a735884f665a4359877. Node 24 scripts/intent-report.ts scored 12 true positives, 18 misses, three false alarms and 27 true negatives. Recall 40%, precision 80%. Classifier frozen before scoring. No tuning on this set. The other two sets are regression checks only. Both reporting scripts passed strict type checking.
 
