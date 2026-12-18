@@ -1,4 +1,12 @@
-# Benchmarks · 18 December 2026
+# Benchmarks · 19 December 2026
+
+## Interrupted collection · 19 December at 00:18 PKT
+
+The read-only run of `node scripts/yield.ts 2026-12-18T19:18:00Z` covers the preceding 24 hours. There were 208 recorded runs including seven failures. The 350 accepted observations included 26 duplicates, leaving 324 unique records. Of these, 307 were within current freshness limits and four were still qualified under stored decisions. The latest rules replayed three positives. Two unique records had contact hints and neither qualified. At 00:19 the live dashboard showed four of 250 in the daily cohort, zero reviewer confirmations, zero permitted contacts and 13 current candidates overall. Older runs lack fetched or fresh telemetry, so no whole-day totals for those fields are inferred.
+
+This window includes several builds and long collection gaps. The first run was at 10:42:46 PKT on 18 December. Runs stopped after 14:56:52 and resumed at 00:06:44 on 19 December. Windows logged Modern Standby entry at 15:02:31 and exit at 00:06:15. No host power policy was changed. One full uninterrupted day is still needed.
+
+The narrower period from migration 019 to the 00:18 cutoff recorded 39 runs, three failures, 260 fetched items, 92 within freshness and zero new qualifications. These results precede the provider wait update. There is no evidence yet of a throughput improvement from that update.
 
 ## Wider windows · 18 December at 14:38 PKT
 

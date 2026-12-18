@@ -1,4 +1,4 @@
-# Source connectors · 18 December 2026
+# Source connectors · 19 December 2026
 
 The 019 upgrade retained the existing authorized discovery schedule. Metered services require a separate confirmation. The current owner confirmation covers 15 source and reader IDs. The worker checks Apify plan and usage before actor dispatch. See the [source-by-source report](lead-operations.md). Google uses Serper here, with local SearXNG available when no metered Google route is configured. New installs start with DISCOVERY_ENABLED=false. Many database switches were seeded on by 005–009. Check source permissions and query switches through the API before enabling collection. The dashboard distinguishes empty or stale results from failures and omits per-source lead counts. Open the header status for source health, retry times and AI quotas based on local usage. /api/state includes configuration gaps and run history.
 
@@ -14,6 +14,28 @@ The 019 upgrade retained the existing authorized discovery schedule. Metered ser
 |Feeds and imports|RSS/Atom, forum, tutor and community feeds need permitted HTTPS hosts. Manual, owned and CSV inputs use the API. Inbound needs the operator bridge and token.|Synthetic forum RSS and tutor Atom feeds exercise host permissions and replay. An isolated inbound request required both enablement and its token. Retrying produced two evidence events for one lead. The public website bridge remains unverified. YouTube is excluded.|
 
 Ranked results use a bounded history of recent identifier hashes so a familiar first result cannot hide new items below. Single checkpoints still work when switching versions. Lemmy comments retain their own text and timestamps. Bluesky can return mixed-language posts. The worker prioritizes Spanish, Portuguese, Italian and Arabic every third search where available. The other two rotate worldwide. Each language alternates between exam and other queries when both are due. Source configurations and authorization remain in force. Web results linking to known social domains require a recent publication date and expire after seven days.
+
+## Which additions would reach more learners?
+
+|Option|Local status|Useful next input|
+|---|---|---|
+|[SearXNG](https://docs.searxng.org/)|Installed and scheduled as Search. An upstream timeout can still pause the route.|No key. Check each run for results, empty responses or a retry time.|
+|[Trafilatura](https://trafilatura.readthedocs.io/)|Installed in the local scraper. Extracts the main text of short web results. It supplies no new search index.|No key. Supplemental text cannot supply a contact channel.|
+|Direct RSS and Atom|Four connectors are ready. RSS_URL, TUTOR_URL, FORUM_URL and COMMUNITY_URL were empty at 00:16 PKT.|Public, permitted HTTPS feeds for dated tutor requests, language exchanges or exam questions. Add only those exact hostnames to ALLOWED_FEED_HOSTS. Do not share private URLs, invite links or session tokens.|
+|[RSSHub](https://github.com/DIYgod/RSSHub)|No local instance. Consider it only for a supported, permitted page with no native feed.|Provide the public page URL. Check the route, required access, availability of post dates and permission before connecting it.|
+|[Brave Search API](https://brave.com/search/api/)|No direct connector. Its index could supplement web discovery. The [pricing page](https://api-dashboard.search.brave.com/app/plans) lists free credits, but the FAQ places storage rights on a custom plan. ETC stores evidence.|Skip under the current budget. An API token alone does not establish storage rights.|
+|[GDELT](https://www.gdeltproject.org/) and [Wikipedia](https://www.mediawiki.org/wiki/API:Main_page)|No direct connectors. News and encyclopedic content may suggest exam terminology but provide weak evidence of personal demand.|None.|
+|[Internet Archive](https://archive.org/developers/) and [Common Crawl](https://commoncrawl.org/)|No direct connectors. Historical web collections do not establish when someone requested lessons.|None. A crawl or capture date alone cannot establish freshness.|
+
+Prioritize explicit first-person requests, especially in Spanish, Italian, Brazilian Portuguese and Arabic. A request for an IELTS tutor with an original date is useful. An academy advertisement, teacher vacancy or exam news article is not a learner enquiry.
+
+## Delays and access restrictions
+
+No proxy is installed in the ETC request path. [Squid](https://www.squid-cache.org/) can cache reusable responses. [HAProxy](https://www.haproxy.org/) can switch between replicated services. [3proxy](https://github.com/3proxy/3proxy) and [Tinyproxy](https://tinyproxy.github.io/) forward requests. [mitmproxy](https://mitmproxy.org/) is a debugging tool. Local forwarding alone cannot supply independent public connections or guarantee access. Keep private sessions out of interception tools. Respect provider limits and explicit refusals.
+
+Discovery accepts [Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3) on 429 and 503 as integer seconds or a future standard GMT date. The longest applicable wait wins. A 429 ends that job and pauses the route for at least a day. A 503 normally pauses for at least 30 minutes, rising to one day on repeated failures. The Python bridge forwards supported wait hints from HTTP errors. A 402, 429 or 503 on an Apify route also pauses the other actors sharing the token. Manual jobs obey the same source pauses. Other available routes can continue. Staged data can finish processing without cancelling a newer pause.
+
+Short page lookups share one 20-second network budget per page across readers. Exact duplicates share the same read within the current batch only. An explicit origin refusal stops reader fallback. The worker keeps a bounded in-memory table of hashed origin or page keys and reader names with expiry times. This table resets at restart. Discovery cooldowns and shared reader account waits for 402, 429 and 503 persist in PostgreSQL. No new permission, fee or volume limit follows from a shorter lookup budget.
 
 ## Account controls
 

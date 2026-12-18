@@ -1,6 +1,12 @@
-# ETC delivery progress · 18 December 2026
+# ETC delivery progress · 19 December 2026
 
 On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
+
+## Provider waits · 19 December 2026 at 00:19 PKT
+
+Local application ddc505e on unchanged migration 019. The worker now respects provider wait hints, preserves longer pauses, coordinates shared accounts and limits reader requests to one 20-second network budget per page. An explicit origin refusal ends enrichment. No proxy, new account or new collection permission. [Source choices and inputs](docs/source-connectors.md) and [test evidence](docs/testing-report.md) are current.
+
+The latest mixed-version 24 hours produced 324 unique records and four current machine-qualified candidates, zero confirmed and zero contactable. Windows standby interrupted overnight collection. At 00:19 PKT all five services were running, with 13 current records overall and zero Gmail jobs. The first priority for broader coverage is permitted, dated learner request feeds. The next continuous 24-hour sample must exclude standby gaps. The 250 target remains unproven.
 
 ## Wider searches · 18 December 2026 at 14:43 PKT
 

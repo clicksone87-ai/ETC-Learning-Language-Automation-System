@@ -1,6 +1,22 @@
-# Local upgrade verification · 18 December 2026
+# Local upgrade verification · 19 December 2026
 
-The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `919b0cc` runs through migration 019. Earlier snapshots below are historical. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `ddc505e` runs through migration 019. Earlier snapshots below are historical. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+
+## Release ddc505e · 19 December 2026 · migration 019
+
+The privacy and verification reviews identified a same-host race during an in-flight read or quota reservation. The loop now checks for a concurrent pause again before making a network call. Shared reader and search accounts honor persisted cooldowns. All three Apify actors pause together for payment, throttling and service availability responses. No settings, source approvals, age limits or schema were changed.
+
+|Check|Result|
+|---|---|
+|Node 24.24.0 build and isolated scripts/test.ps1|Build passed. First 89/89, then **92/92** after review. Zero skips. Disposable etc_test database and synthetic fixtures.|
+|Transport contracts|Integer and future GMT waits, malformed and past hints, 429 and 503 floors, manual retries, dedup completion during a pause, shared account reservations and interrupted fallback passed. The Apify fixture made one mocked plan check and no actor dispatch.|
+|Reader safeguards|Same-host throttling at two concurrency points, private address rejection, no fallback after origin denial, shared abort signal, post-abort result rejection and per-batch repeated links passed. A transport budget cannot limit CPU scheduling or database wait time.|
+|Scraper tests|10/10 offline Python tests. Instagram detail requests stop on 503 or 429. Only supported delay headers cross the internal bridge. Malformed headers were rejected. Both running Python environments passed pip check.|
+|Browser and audit|Two runs of scripts/browser-test.ps1 each passed 3/3 on isolated databases. No baseline updates. scripts/audit.ps1 retained the 31/20/25 repository inventories and reported zero npm vulnerabilities.|
+|Deployment|SHA-256 of the five changed TypeScript modules and scraper app matched the built images. Recreated web, worker and scrapers when idle. PostgreSQL and SearXNG were left running. Both checks found 1,400 opportunities with maximum ID 1,400 and migration 019. Two existing source pauses survived.|
+|Live read-only review at 00:19 PKT|Worker, web and PostgreSQL healthy. SearXNG and scraper health endpoints returned HTTP 200. All six dashboard tabs opened, 38 source entries loaded, live updates and refresh worked with zero browser errors. Reviewed the local overview screenshot. No mailbox operation or external message.|
+
+Provider-specific waits were tested with deterministic fixtures. No upstream was deliberately throttled. Internal health checks cannot demonstrate usable upstream search. The live sample cannot establish a change in latency or yield. See [measurement](benchmark-report.md) and [source decisions](source-connectors.md).
 
 ## Release 919b0cc · 18 December 2026 · migration 019
 

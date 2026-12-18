@@ -1,6 +1,28 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 14:44 PKT · Codex coordinator
+## Latest · 19 December 2026 · 00:20 PKT · Codex coordinator
+
+**Running ddc505e on migration 019.** Windows resumed overnight. The tested application and scraper image file hashes matched. Recreated only web, worker and scrapers with no active job. All five services running. Two existing source cooldowns and 1,400 opportunities preserved. First post-restart Bluesky job completed. Build, isolated Node 92/92, Python 10/10, browser 3/3, both pip checks, audit and live six-tab review passed. See [testing](docs/testing-report.md), [source options](docs/source-connectors.md) and [measurement](docs/benchmark-report.md).
+
+The 24-hour window ending 00:18 PKT produced 324 unique records, four machine-qualified candidates, zero confirmed and zero permitted. There were 13 current candidates overall and no Gmail jobs at 00:19. Collection paused for Modern Standby. Measure again after a continuous day. Respect active waits for Apify X and Search. Seek permitted, dated public tutor or exam request feed links. No proxy, new subscription, power setting change, live draft or send. No push. All specialist reviews closed.
+
+## 19 December 2026 · 00:17 PKT · Codex coordinator
+
+Independent reviewers reproduced a race between concurrent same-host readers. Added checks before and after quota reservation plus persistent shared-account waits for 402, 429 and 503, including Apify. Initial isolated suite 89/89, browser 3/3, audit zero vulnerabilities. Expanded suite 92/92 with zero skips after the fixes. The source comparison and retry policy are in docs/source-connectors.md. Verify final images, restart only when the worker is idle, then check service health and real yield. Schema remains 019.
+
+## 19 December 2026 · 00:13 PKT · Codex coordinator
+
+Local candidate on 019. Changed src/http.ts, adapters, worker, usage, reader, scrapers/app.py and offline tests. Discovery preserves provider deadlines and later cooldowns. Enrichment shares a 20-second network budget and coalesces exact links per batch. Explicit origin refusals stop remote fallback. Initial 5/5 synthetic transport and 10/10 Python tests passed, initial build passed. Full isolated suite and independent privacy and verification review in progress before any restart.
+
+## 19 December 2026 · 00:09 PKT · Codex coordinator
+
+Resumed 19 December on 019. Windows Kernel-Power 506 and 507 events at 15:02:31 on 18 December and 00:06:15 on 19 December coincide with the gap between recorded discovery runs at 14:56:52 and 00:06:44 PKT. No change to host sleep settings. All five containers running. At 00:08 the rolling dashboard showed four machine-qualified candidates, zero confirmed, zero contactable. Privacy and verification reviews found that an origin refusal could reach a remote reader, provider Retry-After was dropped and queued dedup work could clear newer cooldowns. Implement and verify safe handling without raising limits.
+
+## 18 December 2026 · 14:47 PKT · Codex coordinator
+
+At 8848c6b on 019, owner requested a comparison of proxy tools and eight public resources plus greater reliability without more fees. The hour ending 14:46:30 PKT showed 49 completed searches, zero failures, 299 retrieved, 95 fresh and zero qualified. Slowest recorded run was about 37 seconds. SearXNG and Trafilatura already in use. Direct feed URLs absent. Review safe improvements to reduce waits and obey provider limits without IP rotation, access-control workarounds, new accounts or sends.
+
+## 18 December 2026 · 14:44 PKT · Codex coordinator
 
 **Local 019 verified, application 919b0cc.** The owner superseded the ZIP's age rule with seven days social and up to 14 days for other searches. The 24-hour daily cohort and target 250 are unchanged. See [testing](docs/testing-report.md), [current searches](docs/lead-operations.md) and [measurement](docs/benchmark-report.md). All five services running. No external sends, Gmail jobs, billing changes or new approvals. At 14:43:55 PKT, 13 stored candidates, zero confirmed, zero contactable. The first six live jobs on 019 fetched 18 items, 11 passed freshness and zero qualified. The three recovered candidates are existing records.
 

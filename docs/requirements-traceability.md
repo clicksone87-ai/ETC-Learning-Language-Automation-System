@@ -1,8 +1,8 @@
-# Requirement inventory · 18 December 2026
+# Requirement inventory · 19 December 2026
 
 The original IDs and acceptance wording are preserved. Each requirement has one status for the local candidate. A verified fixture proves only that fixture. Browser evidence applies to Chromium. See [execution evidence](testing-report.md), [actual yield](benchmark-report.md) and [handoff](../HANDOFF.md).
 
-**Current scope** · Version `919b0cc` on 019 retains the 31/33 evidence score and all 89 classifications. The owner replaced the earlier throughput target with 250 per rolling day. Historical records and the original 33 criteria are retained. See [current measurement](benchmark-report.md) and [access report](lead-operations.md).
+**Current scope** · Version `ddc505e` on 019 retains the 31/33 evidence score and all 89 classifications. The owner replaced the earlier throughput target with 250 per rolling day. Historical records and the original 33 criteria are retained. See [current measurement](benchmark-report.md) and [access report](lead-operations.md).
 
 ## Scoring the original 33 criteria
 
@@ -61,7 +61,7 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R243|Phone/social workflows|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|
 |R244|Human review before outbound messaging|Completed and verified|Review approval required for mailbox save and channel links. Rechecked permission and suppression. No automatic sends.|
 |R245|No bulk personal-contact harvesting|Completed and verified|No bulk contact export or evasion feature added. Extraction and limited review paths inspected. External libraries remain a trust boundary.|
-|R246|No proxy/restriction-evasion design|Completed and verified|No bulk contact export or evasion feature added. Extraction and limited review paths inspected. External libraries remain a trust boundary.|
+|R246|No proxy/restriction-evasion design|Completed and verified|No evasion feature added. Synthetic denial, shared pause and concurrent fallback tests passed. External libraries remain a trust boundary.|
 |R247|Free-first system|Completed and verified|Local offline templates in 40 languages, verified-service match and constrained variants.|
 |R248|No paid activation without approval|Partially completed|Opt-ins, shared ceilings and rollback-safe attempt reservations tested. External billing controls and balances unverified.|
 |R249|Gemini|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|

@@ -1,6 +1,12 @@
-# Local discovery and contact status · 18 December 2026
+# Local discovery and contact status · 19 December 2026
 
 The local application is running through migration 019. [Open the dashboard](http://localhost:4317/#overview). The owner lowered the experimental daily target to **250**. This is a target for unique current candidates first seen in a rolling 24 hours. The calendar card uses Pakistan time. Confirmation requires a reviewer. Permission requires evidence for the specific channel. An old draft, a profile, a shared language or a phone code cannot establish a person's current interest.
+
+## Provider health · 19 December at 00:19 PKT
+
+The local SearXNG and scraper health endpoints responded. In the interval from 019 to 00:18, SearXNG recorded one failed attempt in three, Apify X one failed attempt and Bluesky one failure followed by successful requests. The failure summaries did not identify a ban. Apify X and Search had existing pauses through approximately 00:37 and 00:38 PKT respectively. No early requests were made. The DDGS bridge completed four runs and returned 14 items, 12 fresh. Its success cannot verify direct DuckDuckGo access.
+
+The four direct feed connectors still lack URLs. Reddit and Telegram still lack local access settings. See [source choices and wait handling](source-connectors.md). At 00:19 the 13 current candidates had four language labels, ten English, one Japanese, one Russian and one Spanish. No country was verified. There were no permitted contacts or Gmail jobs. [Measurement and collection gaps](benchmark-report.md) explain the daily count.
 
 ## Wider searches · 18 December at 14:38 PKT
 
