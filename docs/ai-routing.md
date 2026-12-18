@@ -1,6 +1,6 @@
 # Provider routing
 
-The local 017 deployment uses only deterministic rules. Both free-service confirmation lists are empty. Prior provider settings are retained as comments in private configuration. The rotation below remains available for separately confirmed accounts.
+The local 018 deployment uses deterministic writing in 24 languages. The cloud writing confirmation list is empty. The independent search configuration is described in [lead operations](lead-operations.md). Prior provider settings are retained as comments in private configuration. The rotation below remains available for separately confirmed accounts.
 
 The default order is Gemini, Groq, optional Mistral, OpenRouter, local classifier, deterministic rules. AI_PROVIDER_PRIORITY controls order. The last safe fallback is mandatory. Optional endpoints use server-side keys. No raw posts, contact IDs, credentials, customer names or URLs are prompt inputs. Cloud generation is constrained to reproducing one of two locally prepared variants. This favors factual control over creative rewriting.
 

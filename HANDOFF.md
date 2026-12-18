@@ -1,6 +1,36 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 12:48 PKT · Codex coordinator
+## Latest · 18 December 2026 · 13:42 PKT · Codex coordinator
+
+**Local 018 running.** Application cfccf26, private-data-free yield report 3ba123e. Read [lead operations](docs/lead-operations.md) and [checks](docs/testing-report.md). The 250 target is configured. The window ending 13:33 PKT had 568 unique records, ten stored eligible, six current-rule matches, zero confirmed on dashboard and no permitted contacts. No country evidence. At 13:39 the worker opened Gmail Drafts read-only and counted zero messages. No sending or mailbox changes. Backup and local security checks passed.
+
+Nine early live attempts produced 31 dated items, none fresh. A Chinese web retry at 13:41 failed with unavailable engines. Tamil Facebook search returned zero. Keep retry times, freshness, suppression and cost controls intact. Monitor the next DuckDuckGo retry, then the scheduled capped Facebook and LinkedIn actor runs. Check a full uninterrupted day on 018 using node scripts/yield.ts before making any volume claim. Access inputs are in the report. Three specialists ran out of workspace credits. Coordinator completed integration and local testing serially. No outstanding agent edits. No push.
+
+## 18 December 2026 · 13:40 PKT · Codex coordinator
+
+Runtime cfccf26 on 018. Second backup passed all four hashes, only the worker receives the Gmail credential. Read-only Gmail connection reverified at 13:39 PKT. Zero messages. Mobile live Playwright returned 200 on seven searches and displayed Gmail configured. scripts/yield.ts now counts contact hints in aggregate. Eight fresh records had hints, no matching learner demand. Seven early runs on 018 produced 31 dated records, all stale. See docs/lead-operations.md and docs/testing-report.md. Separate desktop URL handler was blocked by policy. No pending specialist edits or active test jobs.
+
+## 18 December 2026 · 13:34 PKT · Codex coordinator
+
+Updated web and worker again at 13:33 PKT. Added cross-language topic search and a live free-plan check before using the two previously successful Apify routes for Facebook and LinkedIn. The verified account has no base fee, the plan has a hard stop and the local limit is unchanged. No new actor run yet. X stays unconfirmed after HTTP 400. Three Playwright tests, 75 isolated tests and build passed again. Live refresh and six tabs passed. SearXNG still has timeout failures on a subset of engines even after restart. Restored its original settings. Ten active candidates from 568 observations in a mixed 24-hour window, six current-rule matches. No eligible contacts. Next update reports and commit.
+
+## 18 December 2026 · 13:24 PKT · Codex coordinator
+
+Deployed 018 to the existing Docker project at 13:23 PKT. Private pre-update backup passed all four hashes and access controls. Web preserved all 1,237 opportunities, 1,434 events, 28 channels and 28 drafts. The worker restarted healthy. Playwright checked all six live tabs and 38 operation entries. New 250 target live. Ten retained candidates after current age checks, no permission-cleared channel, no reviewer confirmations. Gmail configured. Continuing source health review and post-update metrics. No changes to account costs or source permissions.
+
+## 18 December 2026 · 13:23 PKT · Codex coordinator
+
+Candidate built. The 250 goal, languages and coverage panels, notification recovery, 24-language writing, broader search rotation, ranked checkpoints, social age checks and additive migration 018 passed the Node build and 75/75 isolated tests. The three inspected dashboard baselines pass all three Chromium journeys. Three focused accessibility scans and 8 Python cases clean. 12 account endpoints responded, Cloudflare 401. No paid-capable switches changed. Preparing a private backup before the authorized local update on the existing volume.
+
+## 18 December 2026 · 13:13 PKT · Codex coordinator
+
+13:13 PKT. Three requested specialists started and left partial edits when their workspace credits ran out. Coordinator resumed all files serially. Dashboard API, coverage, 250 goal and refresh edits in progress. Live pre-change Playwright returned 200 across tabs, live stream connected, all 15 candidates lacked country evidence. No eligible emails or phones. 18 focused qualification groups pass after integration. Frozen sets are now regression cases. Ranked connector tests await implementation. No deployment yet.
+
+## 18 December 2026 · 12:56 PKT · Codex coordinator
+
+Owner requested a 250-per-day target, worldwide learner discovery, replies in the learner's language, more email and phone opportunities, live source checks and a dashboard without per-source lead counts. Starting at clean 1bd5b22 on 017. Five services up, no jobs running on first check. Coordinator owns API, scheduler, tests, handoff and deployment. Discovery owns adapters, qualification owns intent and dashboard owns Vue. Keep automatic sending off and preserve permission, price and freshness controls.
+
+## 18 December 2026 · 12:48 PKT · Codex coordinator
 
 **Gmail connected and read-only check complete.** The refreshed worker on 017 authenticated to the configured mailbox and opened Drafts read-only at 12:47 PKT. Both the host and worker counted zero messages. The dashboard showed zero email drafts. All 28 pending drafts were social. No email channels or Gmail jobs. All five services running with zero restarts and only the worker supplied with the Gmail credential. Local configuration is protected and ignored. No mailbox change, external send or cloud generation.
 

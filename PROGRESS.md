@@ -2,7 +2,17 @@
 
 On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
 
-## Running locally · 18 December 2026
+## Worldwide search update · 18 December 2026 at 13:36 PKT
+
+`cfccf26` runs locally on 018. The [current report](docs/lead-operations.md) supersedes earlier dashboard, access and target statements. The goal is 250 qualified candidates per rolling day. As of 13:33 PKT, ten stored candidates were eligible, zero reviewer confirmed and zero permitted. The current rules matched six on replay. All ten lacked country evidence. No external message or live Gmail save occurred.
+
+Node 24 install and build, 75 isolated tests, eight Python fixtures, three Chromium journeys, three accessibility scans, two Python dependency checks and audit passed. Playwright verified the updated live overview, refresh, six tabs, 38 operations entries and event stream. Pre-update backup passed four hashes. All 1,237 opportunities, 1,434 events, 28 channels and 28 drafts survived the switch. Only the two verified Apify search IDs are on the free-source list. The worker checks their plan before dispatch. Remote writing and unconfirmed metered services are off.
+
+The three specialists started and left partial work after workspace credit errors. The coordinator integrated and finished the edits and tests serially. No independent specialist sign-off for this update. See the [testing record](docs/testing-report.md) and [remaining inputs](docs/lead-operations.md).
+
+At 13:41 PKT, nine live attempts on 018 had found 31 dated items, all stale. The Chinese web retry reported unavailable engines. Tamil Facebook search completed empty. The 24-hour contact check at `3ba123e` found eight records containing contact hints and no qualifying learner request among them. No live mailbox write. Post-upgrade backup passed all four hashes. See the [API report](docs/lead-operations.md).
+
+## Earlier deployment · 18 December 2026
 
 The owner initially deferred Gmail during deployment. The local upgrade finished after the original noon deadline. Application `10caf3d` is running at [localhost:4317](http://localhost:4317). Web applied migrations 011–017 at 12:10 PKT. On the original volume, all 1,233 opportunities, 1,429 evidence records, 28 drafts and 28 channel decisions survived. Only migration and usage records changed in an aggregate comparison of the original columns of all 46 tables before worker startup. The existing authorized discovery schedule resumed. Cloud writing and unconfirmed metered sources are off. The private file retains the original provider selections as comments, with the invalid Gmail label cleared.
 

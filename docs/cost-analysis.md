@@ -1,5 +1,9 @@
 # Current cost boundary · 18 December 2026
 
+The 018 configuration limits metered searches to the included free allowance for Apify Facebook and LinkedIn. The runtime rechecks the free tier, zero base fee, monthly limits and current usage. The existing local reservation ceiling is unchanged. [Apify documents the hard stop](https://docs.apify.com/account/subscriptions). Other services still need confirmation. See [current source checks](lead-operations.md).
+
+## Earlier 017 deployment
+
 Metered routes use the explicit [source controls](source-connectors.md) and [provider controls](ai-routing.md). Recorded prior Apify usage consumed account credit. New live inference, paid calls, offsite transfer and paid activation were avoided during takeover. A local attempt count cannot certify a vendor invoice or remaining balance. The 017 deployment also persists pending AI usage, combines shared reader and search budgets and guards the last available Apify reservation. The original 010 pilot ran its own schedule and past billing could not be certified. During the approved upgrade the operator left both confirmation lists empty and selected only local writing rules. The four cloud adapters reported unavailable. No new metered route was authorized. YouTube is excluded. Historical comparisons below preserve the earlier planning assumptions.
 
 # Costs and search review · 15 December 2026

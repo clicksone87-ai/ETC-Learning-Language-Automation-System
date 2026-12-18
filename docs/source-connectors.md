@@ -1,6 +1,6 @@
 # Source connectors · 18 December 2026
 
-The 017 upgrade retained the existing authorized discovery schedule. Metered services require a separate confirmation. The installed configuration currently uses no metered readers or search accounts. Google uses the local search fallback when configured. New installs start with DISCOVERY_ENABLED=false. Many database switches were seeded on by 005–009. Check source permissions and query switches through the API before enabling collection. The dashboard shows counts and latest errors. Open the header status for source health, retry times and AI quotas based on local usage. /api/state includes configuration gaps and run history.
+The 018 upgrade retained the existing authorized discovery schedule. Metered services require a separate confirmation. The local free-only source list includes apifyfb and apifyli. The worker checks account plan and usage before dispatch. See the [source-by-source report](lead-operations.md). Google uses the local search fallback when configured. New installs start with DISCOVERY_ENABLED=false. Many database switches were seeded on by 005–009. Check source permissions and query switches through the API before enabling collection. The dashboard distinguishes empty or stale results from failures and omits per-source lead counts. Open the header status for source health, retry times and AI quotas based on local usage. /api/state includes configuration gaps and run history.
 
 |Route|Implementation|Evidence boundary|
 |---|---|---|
@@ -12,6 +12,8 @@ The 017 upgrade retained the existing authorized discovery schedule. Metered ser
 |Google, DuckDuckGo|Serper or trial-capped ScrapingBee, otherwise SearXNG. DuckDuckGo uses the local bridge.|ScrapingBee requires dated output and an explicit trial budget. DuckDuckGo recorded intermittent failures. SearXNG recorded empty batches.|
 |Search and readers|Tavily, Exa, SerpApi, SearchApi, You.com, Jina, Firecrawl, context.dev and Apify Facebook, LinkedIn and X. Local trafilatura precedes remote readers. Crawl4AI search is disabled, its reader remains available.|Previous transport success does not establish remaining free access.|
 |Feeds and imports|RSS/Atom, forum, tutor and community feeds need permitted HTTPS hosts. Manual, owned and CSV inputs use the API. Inbound needs the operator bridge and token.|Synthetic forum RSS and tutor Atom feeds exercise host permissions and replay. An isolated inbound request required both enablement and its token. Retrying produced two evidence events for one lead. The public website bridge remains unverified. YouTube is excluded.|
+
+Ranked results use a bounded history of recent identifier hashes so a familiar first result cannot hide new items below. Single checkpoints still work when switching versions. Lemmy comments retain their own text and timestamps. Bluesky can return mixed-language posts. New search terms rotate across least recently attempted languages within the existing intervals. Source configurations and authorization remain in force. Web results linking to known social domains require a recent publication date and expire after 24 hours.
 
 ## Account controls
 

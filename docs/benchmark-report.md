@@ -1,5 +1,15 @@
 # Benchmarks · 18 December 2026
 
+## Current target and evidence · 18 December at 13:33 PKT
+
+The owner revised the goal to **250** per rolling 24 hours. Application `cfccf26` on 018 ran `node scripts/yield.ts 2026-12-18T08:33:00Z`. This window includes legacy runs. Of 398 source attempts, 34 failed. The remaining runs accepted 617 records including 49 duplicates, giving 568 unique observations. The longest gap was 50,084.791 seconds. Of 310 still within age limits, ten retained an eligible stored label. All ten lacked a permitted channel. The live dashboard showed zero reviewer confirmations. Full-day confirmation history predating 014 is unavailable.
+
+The read-only replay now considers the original URL when a search engine returns a social post. Of six current-rule matches, four were dated, five matched services and three met both tests. All six received English labels on replay. Stored labels were English (7), Japanese (1), Russian (1) and Spanish (1). All ten countries were unknown. Stored decisions and replays overlap. Five early post-update runs returned 28 dated records, none fresh. This window cannot establish the new version’s daily yield.
+
+The aggregate contact check in `scripts/yield.ts` found eight fresh records with an email or international number, including three with search context. Six contained email addresses and three contained telephone numbers. One contained both. Five lacked clear demand under the current classifier and three triggered exclusion rules. None passed current qualification. No contact data is printed.
+
+Frozen synthetic samples with 60 positives and 60 negatives previously produced 20 true positives and two false positives. After error analysis and changes the same samples produced 29 true positives and no false positives, missing 31 requests. This is a regression comparison. Assess generalization on fresh labels.
+
 ## Measurement boundary
 
 The local database moved to 017 on 18 December at 12:10 PKT. Each section identifies the window and version measured. Current channel counts reflect the new permission rules, so a fresh replay can differ from the stored historical figures. The new counters and positive demand decisions need a complete post-upgrade day for a comparable report. An open dashboard candidate is not a human-confirmed lead.

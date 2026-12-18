@@ -2,19 +2,21 @@
 
 The original IDs and acceptance wording are preserved. Each requirement has one status for the local candidate. A verified fixture proves only that fixture. Browser evidence applies to Chromium. See [execution evidence](testing-report.md), [actual yield](benchmark-report.md) and [handoff](../HANDOFF.md).
 
+**Current scope** · Version `cfccf26` on 018 retains the 31/33 evidence score and all 89 classifications. The owner replaced the earlier throughput target with 250 per rolling day. Historical records and the original 33 criteria are retained. See [current measurement](benchmark-report.md) and [access report](lead-operations.md).
+
 ## Scoring the original 33 criteria
 
 Each criterion earns one point when supported for its stated scope. No partial points. The broader requirement inventory is counted separately. Code weight and production readiness cannot be inferred from this percentage.
 
 **Takeover at 5482fa8** earned 27/33 (81.8%) on reconstructed evidence. Prior passing runs and source inspection supported most local gates. Six lacked sufficient proof or had a demonstrated defect. Gate 8 had an uncaught gzip decoding path, 10 admitted promotional results, 12 omitted reasons from the six tabs, 13 allowed inferred profiles, 14 allowed reopening or logging closed records, and 24 lacked sufficient usage safeguards. This supports the approximate 80% estimate within this rubric. No baseline suite was rerun on a separate checkout.
 
-**Local deployment at 10caf3d** earns 31/33 (93.9%) on the same evidence rules. Gates 10 and 24 remain partial. Gates 15–17 include dated earlier generation results plus current client tests and account/model metadata. If fresh generation in this session is required, the verified count is 28/33 (84.8%). Gate 9 counts the project’s specified multilingual fixture checks. Generalization is weak on independent samples. Counting gate 9 as partial for that reason would reduce the score to 30/33 with dated provider evidence. See the [four evaluations](benchmark-report.md) at `82741c9`. No new live generation calls were made. The owner subsequently approved the local upgrade to 017. The same gates apply to this deployment.
+**Earlier local deployment at 10caf3d** earns 31/33 (93.9%) on the same evidence rules. Gates 10 and 24 remain partial. Gates 15–17 include dated earlier generation results plus current client tests and account/model metadata. If fresh generation in this session is required, the verified count is 28/33 (84.8%). Gate 9 counts the project’s specified multilingual fixture checks. Generalization is weak on independent samples. Counting gate 9 as partial for that reason would reduce the score to 30/33 with dated provider evidence. See the [four evaluations](benchmark-report.md) at `82741c9`. No new live generation calls were made. The owner subsequently approved the local upgrade to 017. The same gates apply to this deployment.
 
 |Gates|Candidate status|Evidence|
 |---|---|---|
 |1–5|Completed and verified|Isolated startup, migrations 001–017, restart, Chromium navigation and visual review.|
 |6–8|Completed and verified|Permitted source read, 76 register entries and contained source failures. Limited to testable routes.|
-|9|Completed and verified|All 89 seed phrases and 14 focused checks pass. Independent evaluation found 40 misses among 60 synthetic positives. See R265.|
+|9|Completed and verified|All 89 seed phrases and 18 focused groups pass. The latest replay missed 31 of 60 former holdout positives. See R265.|
 |10|Partially completed|Rejected 58 of 60 non-requests across two independent synthetic samples. Two false positives. No production precision estimate.|
 |11–14|Completed and verified|Concurrent dedup, reasons in the drawer, specific permission evidence, editing, approval, rejection and CRM history.|
 |15–17|Completed and verified|Three adapters, per-provider valid output fixtures, current read-only credential checks and earlier generation evidence.|
@@ -30,9 +32,9 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 
 |ID|Original requirement|Status|Evidence or remaining work|
 |---|---|---|---|
-|R217|Target people who explicitly need English|Partially completed|Two independent synthetic samples identified 20 of 60 requests. No representative human-labeled production set.|
+|R217|Target people who explicitly need English|Partially completed|Current regression replay found 29 of 60 positives in previously inspected samples. Representative live labels are missing.|
 |R218|Worldwide target market|Completed and verified|Global queries, no geographic restriction, workplace weights and a required service match for drafts.|
-|R219|All non-native / other-language speakers|Partially completed|Project examples span 24 languages. Newest independent sample missed all positives in five of ten languages. Worldwide coverage remains incomplete.|
+|R219|All non-native / other-language speakers|Partially completed|24 search and writing languages plus Roman Hindi and Urdu forms. Mixed-language recall remains incomplete.|
 |R220|All verified Evolving the Conversation services|Completed and verified|Dated website review and company_knowledge seed, six entries including inactive events. No new website crawl.|
 |R221|Professional/corporate needs prioritized|Completed and verified|Global queries, no geographic restriction, workplace weights and a required service match for drafts.|
 |R222|General English only when actually offered|Completed and verified|Global queries, no geographic restriction, workplace weights and a required service match for drafts.|
@@ -51,8 +53,8 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R235|Telegram|Implemented but unverified|Synthetic dedicated chat, offset replay, missing date and media handling passed. No live bot or approved chat exercised.|
 |R236|Inbound website forms|Partially completed|Authenticated synthetic retries produced one opportunity and two events. No owner website bridge exercised.|
 |R237|Manual CSV / URL import|Completed and verified|RSS/Atom transport history, fixture checkpoint, CSV and URL evidence tests.|
-|R238|Multilingual discovery|Partially completed|Worldwide queries exercised. All eight replay matches in the measured day carried an English label. Actual language unverified.|
-|R239|500 unique qualified/day experimental target|Partially completed|24 hours ending 18 Dec 10:50 PKT had 1,014 unique observations, 297 age-eligible and eight replay matches. Human count unavailable. Target unproven.|
+|R238|Multilingual discovery|Partially completed|New rotation observed in Indonesian, Arabic and German. Four stored languages in the current queue. No verified country evidence for those ten.|
+|R239|250 unique qualified/day experimental target|Partially completed|Owner revised operating target to 250. At 13:33 PKT, ten eligible stored, six replay matches, zero permitted. Sustained throughput unproven.|
 |R240|Separate qualified from contactable|Completed and verified|Demand confirmation, service assignment and contact evidence are separate. Browser grant, revocation and false positives tested.|
 |R241|Email communication|Partially completed|Local review and simulated save passed. The worker opened Gmail Drafts read-only on 18 December. Zero email channels. Live save awaits a permitted, approved email.|
 |R242|WhatsApp communication|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|
@@ -60,7 +62,7 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R244|Human review before outbound messaging|Completed and verified|Review approval required for mailbox save and channel links. Rechecked permission and suppression. No automatic sends.|
 |R245|No bulk personal-contact harvesting|Completed and verified|No bulk contact export or evasion feature added. Extraction and limited review paths inspected. External libraries remain a trust boundary.|
 |R246|No proxy/restriction-evasion design|Completed and verified|No bulk contact export or evasion feature added. Extraction and limited review paths inspected. External libraries remain a trust boundary.|
-|R247|Free-first system|Completed and verified|Local offline templates in four languages, verified-service match and constrained variants.|
+|R247|Free-first system|Completed and verified|Local offline templates in 24 languages, verified-service match and constrained variants.|
 |R248|No paid activation without approval|Partially completed|Opt-ins, shared ceilings and rollback-safe attempt reservations tested. External billing controls and balances unverified.|
 |R249|Gemini|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|
 |R250|Groq|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|
@@ -68,8 +70,8 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R252|Automatic provider rotation|Completed and verified|Simulated timeouts, 402, 429, rejected responses and quota exhaustion moved to another provider or local rules.|
 |R253|Configurable provider quotas|Completed and verified|Four rolling caps per provider, durable 2,000-token reservations, one remaining slot, cooldowns and full pool tested.|
 |R254|Never wait when cloud quota is exhausted|Completed and verified|Timeout, 402, 429, invalid output, quota filtering and immediate offline routing tested.|
-|R255|Offline deterministic writing|Completed and verified|Local offline templates in four languages, verified-service match and constrained variants.|
-|R256|Personalized email/messages|Completed and verified|Local offline templates in four languages, verified-service match and constrained variants.|
+|R255|Offline deterministic writing|Completed and verified|Local offline templates in 24 languages, verified-service match and constrained variants.|
+|R256|Personalized email/messages|Completed and verified|Local offline templates in 24 languages, verified-service match and constrained variants.|
 |R257|Own trained AI model later|Deferred|Custom generative training and adapter evaluation belong to a separate milestone.|
 |R258|Reviewed/anonymized/licensed training data|Partially completed|Reviewed, licensed feature pipeline exercised with synthetic rows. No production training corpus.|
 |R259|LoRA/QLoRA or justified alternative|Deferred|Custom generative training and adapter evaluation belong to a separate milestone.|
@@ -78,11 +80,11 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R262|Model evaluation|Completed and verified|Excluded runtime absent. Optional offline CPU tone classifier, evaluation, registry and rollback smoke tested.|
 |R263|Model rollback|Completed and verified|Excluded runtime absent. Optional offline CPU tone classifier, evaluation, registry and rollback smoke tested.|
 |R264|Optional separate training service|Completed and verified|Excluded runtime absent. Optional offline CPU tone classifier, evaluation, registry and rollback smoke tested.|
-|R265|Classification and scoring|Partially completed|Combined independent synthetic results across ten languages measured 90.9% precision and 33.3% recall. Production precision and recall unknown.|
+|R265|Classification and scoring|Partially completed|29/60 synthetic positives and zero false alarms among 60 negatives after error analysis. New blind and human-labeled evaluation needed.|
 |R266|Deduplication|Completed and verified|Source IDs, digests, URLs, similar text, concurrent replay and retained original evidence tested.|
 |R267|Source evidence|Completed and verified|Source IDs, digests, URLs, similar text, concurrent replay and retained original evidence tested.|
 |R268|Company knowledge base|Completed and verified|Dated website review and company_knowledge seed, six entries including inactive events. No new website crawl.|
-|R269|Source health|Completed and verified|Verified heartbeat and six completed scheduled runs, including one fresh item. Busy jobs refresh within the lease. Host sleep still interrupts discovery.|
+|R269|Source health|Completed and verified|Healthy worker on 018. Empty and stale runs distinguished from access failures. See the current source report.|
 |R270|Queues / scheduler|Completed and verified|Heartbeat, source state, scheduler, failure logs and lease recovery. Single-worker scope.|
 |R271|Logs|Completed and verified|Heartbeat, source state, scheduler, failure logs and lease recovery. Single-worker scope.|
 |R272|Analytics|Completed and verified|Current counts, confirmation status, coverage gaps, service matches and nullable legacy review counts checked.|

@@ -4,7 +4,7 @@ This build targets a Windows workstation and Linux containers under Docker Deskt
 
 ## Local deployment · 18 December 2026
 
-The authorized 010 to 017 upgrade completed with the existing PostgreSQL and scraper data volumes. The dashboard is on [loopback port 4317](http://localhost:4317). The worker uses the existing discovery schedule and local writing rules. Leave the metered source and provider lists empty until the relevant external free limits and permissions have been verified. Keep the old backup private. See [release checks](testing-report.md).
+The authorized upgrade through 018 completed with the existing PostgreSQL and scraper data volumes. The dashboard is on [loopback port 4317](http://localhost:4317). The worker uses the existing discovery schedule and local writing rules. Keep unconfirmed services off. Only apifyfb and apifyli are enabled on the verified free account. [Current configuration](lead-operations.md) includes the 250 target, evidence limits and outstanding credentials. Keep the old backup private. See [release checks](testing-report.md).
 
 The worker opened Gmail Drafts read-only on 18 December. At 12:47 PKT the folder was empty. When rotating an app password, update the protected, ignored `.env.local` privately. With the worker idle, run `docker compose --env-file .env.local up -d --no-deps --no-build --wait worker`. Verify read-only access separately because the dashboard indicator only confirms configuration. A real draft requires a permitted email channel and human approval. The application never sends email.
 

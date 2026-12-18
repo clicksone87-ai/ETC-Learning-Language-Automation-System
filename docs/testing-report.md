@@ -2,6 +2,27 @@
 
 The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `10caf3d` runs through migration 017. This section supersedes earlier statements that the pilot remained on 010. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
 
+## Release cfccf26 · 13:36 PKT · migration 018
+
+This release supersedes the earlier 017 snapshot below. The new target is 250. See [route details](lead-operations.md) and the [24-hour comparison](benchmark-report.md). There were no application sends, mailbox writes, paid activations or cloud generations. Account checks were read-only.
+
+|Check|Observed result|
+|---|---|
+|Install and build|Node 24.24.0, npm ci, TypeScript, Vue type checking, Vite and both runtime Docker images passed.|
+|Isolation|The final scripts/test.ps1 run passed 75 of 75 on temporary etc_test. Upgrade rehearsal from 010 includes 018 and exact social expiry through a search result URL. Full run included concurrent dedup, suppression, grant and revocation, approval, Gmail doubles, offline routing, fallback, search, and daily target exclusions.|
+|Discovery|Six new synthetic connector checks passed. Eight Python fixtures passed. Both the isolated Facebook environment and primary Python installation passed pip check. Contact extraction covered multilingual punctuation, international WhatsApp links and first-person location evidence.|
+|Multilingual regression|18 qualification groups, all 89 original terms and every language template exercised. The four synthetic sets now yield 32/32, 48/60, 19/30 and 10/30 positives, with no false alerts across their 152 negatives. These are regression results after inspecting errors. The two formerly held-out sets are no longer independent. Human precision and recall remain unknown.|
+|Dashboard|Reviewed new synthetic overview images at 1440, 820 and 390 pixels before replacing the three baselines. The final scripts/browser-test.ps1 run passed all three journeys. Three targeted axe scans reported zero violations. Live Playwright opened all six tabs, five list responses returned 200 and 38 operation entries loaded. Event stream connected and manual refresh worked. No browser errors. No private lead screenshot committed.|
+|Deployment|Protected local backup passed four hash checks. Preserved the running data volume, with unchanged counts of 1,237 opportunities, 1,434 events, 28 channels and 28 drafts immediately before and after 018. The five services were up after the last refresh. A new restore of the live database was not performed.|
+|Security|Audit checked 31/20/25 inventories and found zero npm vulnerabilities. Nine agent pairs still match the ZIP. Credential and token pattern scan passed. Web has no Gmail password. The worker validated free Apify plan, zero fee, included credits and platform cap before opting in Facebook and LinkedIn. Synthetic plan changes and missing fields were rejected. No runtime actor dispatch was forced.|
+|Limits|The browser integration was unavailable, so the local Playwright package ran the live and isolated checks. Three concurrent specialists hit a workspace credit error. The coordinator completed integration and review serially. This follow-up lacks an independent agent review. No conclusions about sustained lead volume, actual production precision, unverified provider bills or support for every language.|
+
+At 13:39 PKT, mobile Playwright used the live list search for three languages, two interview terms, Gmail and WhatsApp. All seven requests returned HTTP 200. Both “entrevista” and “面接” returned three rows. Gmail and WhatsApp returned zero. The mobile Gmail status was configured. The worker independently opened the mailbox read-only and counted zero messages. Docker reported zero restarts for the five current containers. Only the worker had the Gmail credential. The separate desktop URL handler launch was blocked by the workstation policy. The protected post-deployment backup passed all four hashes.
+
+The aggregate contact check in scripts/yield.ts type-checked separately and reproduced the [24-hour comparison](benchmark-report.md) with eight records containing a contact hint and no qualifying demand in those eight. The first six queries on 018 included Indonesian, Arabic, German and Thai. A seventh in French brought the number of dated items to 31, all stale.
+
+At 13:41 PKT the scheduled Chinese web search retry reported unavailable engines. The Tamil Facebook search completed with zero results. The first nine post-upgrade attempts on 018 included one failure, 31 dated items, none fresh, and zero new qualified leads. No prior source timestamps or permissions were overridden. A known-value scan found zero matches in the latest 20 minutes of service logs or the built JavaScript. This bounded check cannot establish that all logs or external systems are free of secrets.
+
 ## Gmail follow-up at 12:47 PKT
 
 The host and then the recreated worker authenticated to the configured Gmail account over TLS and opened Drafts in read-only mode. Both reported zero messages. The worker was idle before recreation. All five services stayed available after the worker returned to healthy status. The dashboard reported Gmail configured, and both worker and Gmail configuration heartbeats were current.

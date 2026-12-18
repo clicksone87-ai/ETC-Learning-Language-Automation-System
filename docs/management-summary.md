@@ -10,10 +10,14 @@ The initial operating mode uses authorized imports and offline drafting. It requ
 
 The local application starts in Docker, stores records in PostgreSQL, supports reviewed draft creation and recovers through tested backup and restore procedures. Synthetic tests cover multilingual intent, source contracts, duplicates, approval, suppression, provider exhaustion and rollback. The UI was reviewed at desktop, tablet and phone widths.
 
-## Pilot evidence
+## Latest snapshot at 13:33 PKT
+
+The new daily goal is 250. Within 24 hours the application stored 568 unique observations. Ten candidates remain eligible under their stored decisions. Replaying the latest rules gave six matches. No current contacts have verified permission and none of the ten has a known country. Search and writing cover 24 languages with gaps in detection. See [the current operating report](lead-operations.md) for the provider checks and access needed. The free-only Facebook and LinkedIn routes on Apify are configured. The other metered services remain off.
+
+## Earlier pilot evidence
 
 In the 24 hours ending at 10:50 PKT on 18 December 2026, the pilot recorded 1,197 accepted events and 1,014 unique records. Of 297 within the age rules, eight passed the revised classifier. Four matched a current service, of which two had publication dates. Seven of the eight also appeared among the 11 eligible stored qualifications. None of those seven had both a current service match and qualifying permission. Human confirmations were not measured. A gap of almost 14 hours coincided with workstation sleep. See [the measurement](benchmark-report.md) before making volume commitments.
 
-On two independent synthetic samples, the final classifier found only 20 of 60 requests and raised two false alarms among 60 other posts. Keep a human reviewer involved and sample rejected posts to quantify missed requests.
+On two independent synthetic samples, the earlier classifier found only 20 of 60 requests and raised two false alarms among 60 other posts. Keep a human reviewer involved and sample rejected posts to quantify missed requests.
 
 The owner-approved local upgrade completed on 18 December. All five services are running. At 12:11 PKT the dashboard showed 15 open candidates, zero explicit confirmations and no permitted contacts. Older draft history is intact. The updated rules withhold inferred and invalid channels. At 12:47 PKT the worker confirmed access to Gmail Drafts. No email contacts or drafts were available. Local drafting is available and metered services remain off. See [project status](project-status.md).
