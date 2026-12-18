@@ -5,13 +5,13 @@ Local review workspace for explicit English-learning requests. It preserves evid
 
 ### This workstation
 
-The owner-approved upgrade to 017 is running at [localhost:4317](http://localhost:4317). The worker continues the authorized discovery schedule. Offline rules prepare drafts. Cloud generation and unconfirmed metered sources are off. The worker authenticated to Gmail on 18 December and found the Drafts folder empty. A live save still needs an approved email. A saved draft or an older recorded channel does not grant permission to contact someone. After an update refresh an open dashboard once to load its new assets.
+The owner-approved upgrade to 018 is running at [localhost:4317](http://localhost:4317). The worker continues the authorized discovery schedule. Offline rules prepare drafts. The rolling 24-hour target is 250. The overview separates reviewer confirmations and permission. Cloud generation and unconfirmed metered sources are off. Only the two verified free Apify routes are opted in. See [live access, country coverage and limits](docs/lead-operations.md). The worker opened Gmail Drafts read-only at 13:39 PKT on 18 December and found it empty. A live save still needs an approved email. A saved draft or an older recorded channel does not grant permission to contact someone. After an update refresh an open dashboard once to load its new assets.
 
 Keep Docker Desktop running and the workstation awake for continuous discovery. The containers restart with Docker unless stopped manually. See the [deployment record](docs/testing-report.md) and [current handoff](HANDOFF.md).
 
 ### Start on Windows
 
-For a new installation, run in this directory with Docker Desktop in Linux container mode. For older 010 installations, follow the [maintenance and backup instructions](docs/deployment.md) before starting new images. Startup applies migrations through 017.
+For a new installation, run in this directory with Docker Desktop in Linux container mode. For older 010 installations, follow the [maintenance and backup instructions](docs/deployment.md) before starting new images. Startup applies migrations through 018.
 
 ```powershell
 .\scripts\setup.ps1
