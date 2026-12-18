@@ -12,7 +12,7 @@ export const european: Language[] = [
     seed: ["ro", "Romanian", "Caut", "englez", "un profesor de engleză", "cursuri de engleză pentru serviciu", "lecții de engleză pentru interviu"],
     exam: "Caut un profesor pentru IELTS",
     request: /\b(?:caut|am nevoie|vreau sa|imi recomanda cineva)\b/, goal: /profesor|meditatii|curs|lectii|invat|pregat|exers/,
-    exclude: /nu (?:caut|vreau)|ofer|angajam|angajare|caut elevi|traducator/,
+    exclude: /nu (?:caut|vreau)|ofer|angajam|angajare|pentru a lucra la|scoala noastra|caut elevi|traducator/,
   },
   {
     seed: ["cs", "Czech", "Hledám", "anglič", "učitele angličtiny", "kurz angličtiny do práce", "lekce angličtiny na pohovor"],
