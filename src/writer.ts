@@ -338,9 +338,12 @@ export function delay(value: string | null) {
     : Math.max(0, Date.parse(value) - Date.now()) || 0;
 }
 function resetDelay(value: string | null) {
-  return value && /^(?:\d{10}|\d{13})$/.test(value)
+  const ms = value && /^(?:\d{10}|\d{13})$/.test(value)
     ? Number(value) * (value.length === 10 ? 1000 : 1) - Date.now()
     : delay(value);
+  // Preserve valid multi-day quota resets. Do not let malformed metadata
+  // produce a date that cannot be saved or rendered by the dashboard.
+  return ms > 0 && new Date(Date.now()+ms).getUTCFullYear() <= 9999 ? ms : 0;
 }
 // Discovery and drafting share the same durable attempt accounting and provider waits.
 export async function cloudCall<T>(
@@ -380,18 +383,14 @@ export async function cloudCall<T>(
       h.get("x-ratelimit-remaining-tokens") === "0"
     ) {
       usage.until = new Date(
-        Date.now() +
-          Math.min(
-            86400000,
-            Math.max(
-              delay(retry),
-              // A 400 can include a refill timer even with requests remaining.
-              res.status === 429 || remaining === "0" ? resetDelay(reset) : 0,
-              res.status === 429 || h.get("x-ratelimit-remaining-tokens") === "0"
-                ? resetDelay(h.get("x-ratelimit-reset-tokens")) : 0,
-              res.status === 402 ? 86400000 : 60000,
-            ),
-          ),
+        Date.now() + Math.max(
+          Math.min(86400000, delay(retry)),
+          // A 400 can include a refill timer even with requests remaining.
+          res.status === 429 || remaining === "0" ? resetDelay(reset) : 0,
+          res.status === 429 || h.get("x-ratelimit-remaining-tokens") === "0"
+            ? resetDelay(h.get("x-ratelimit-reset-tokens")) : 0,
+          res.status === 402 ? 86400000 : 60000,
+        ),
       );
     }
     // A valid server deadline can exceed the fallback window on long outages.

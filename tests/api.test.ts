@@ -38,7 +38,12 @@ test("PostgreSQL migrations, origin-guarded API, CRM, quota jobs and restart rec
     return x;
   };
   process.env.AI_LIMIT_MODE = "provider";
+  await pool.query("insert into search_plans(provider,outcome,selected) values ('openrouter','HTTP 429',array['SYNTHETIC'])");
   const ops = await (await call("operations")).json();
+  const plan=ops.writers.find((w:any)=>w.id==="openrouter").plan;
+  assert.equal(plan.outcome,"HTTP 429");
+  assert.deepEqual(Object.keys(plan).sort(),["attempted","outcome","provider"]);
+  await pool.query("delete from search_plans where provider='openrouter'");
   assert.ok(ops.writers.length > 0 && ops.writers.every((w:any) => w.managed && !w.limits.length));
   delete process.env.AI_LIMIT_MODE;
   // No login: cross-site and header-less writes must still be refused.

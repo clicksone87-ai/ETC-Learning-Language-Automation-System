@@ -207,8 +207,9 @@ export function app() {
     });
   });
   api.get("/api/operations", async (_req, res) => {
-    const [writers, sources] = await Promise.all([
+    const [writers, plans, sources] = await Promise.all([
       providers(pool),
+      rows(pool, "select provider,outcome,attempted from search_plans where attempted>now()-interval '24 hours'"),
       rows(pool, `select s.id,s.name,s.kind,s.enabled,c.authorized,h.success,h.failed,f.retry_after,r.failure,r.results,r.fetched,r.fresh,r.dated,
           f.last_poll + make_interval(mins=>f.interval_min) as next_poll
         from sources s join source_configs f on f.source=s.id
@@ -222,7 +223,8 @@ export function app() {
     res.json({
       writers: writers.filter((p) => !["rules", "local"].includes(p.id))
         .map(({id,configured,available,managed,limits,rpm,rpd,tpm,tpd,errors,until_at}) =>
-          ({id,configured,available,managed,limits,rpm,rpd,tpm,tpd,errors,until_at})),
+          ({id,configured,available,managed,limits,rpm,rpd,tpm,tpd,errors,until_at,
+            plan: plans.find(p => p.provider === id)})),
       sources: sources.map((s) => {
         let status = health(s);
         if (status === "Degraded" && /^(?:HTTP [0-9]{3}|Search engines unavailable|Source quota exhausted|Free plan not verified)$/.test(s.failure))

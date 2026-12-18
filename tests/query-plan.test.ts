@@ -51,6 +51,12 @@ test("SYNTHETIC Groq ranking uses a strict schema and a refill timer is not a ra
   assert.equal(body.include_reasoning,false);
   assert.equal(body.max_completion_tokens,1200);
   assert.ok(until>Date.now() && until<Date.now()+65000);
+  for (const reset of ["48h",String(Date.now()+172800000),"9".repeat(60)]) {
+    await cloudCall(p,async()=>new Response(null,{status:429,headers:{"x-ratelimit-reset":reset}}),
+      ()=>undefined,async u=>{until=+(u.until??0);});
+    assert.ok(Number.isFinite(until) && until>Date.now());
+    if (reset.length<60) assert.ok(until>Date.now()+47*3600000);
+  }
   await p.generate([]);
   assert.equal(body.response_format.type,"json_object");
   assert.equal(body.max_tokens,450);
