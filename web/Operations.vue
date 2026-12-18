@@ -75,6 +75,7 @@ defineExpose({ show });
           <p v-if="w.until_at && Date.parse(w.until_at) > Date.now()">Paused until {{ timestamp(w.until_at) }}</p>
         </section>
         <h3>Source health</h3>
+        <p class="muted">Social posts stay eligible for up to 7 days. Other web results can be up to 14 days old. The daily target counts first discoveries in the last 24 hours.</p>
         <section v-for="s in snapshot.sources" :key="s.name">
           <div class="spread"><strong>{{ s.name }}</strong><span>{{ s.status }}</span></div>
           <p v-if="s.detail">{{ s.detail }}</p>

@@ -38,11 +38,11 @@ test("SYNTHETIC eligibility from ingestion through review", async (t) => {
     const checks = await rows(pool, `
       with clock as (select '2026-12-17 12:00+05'::timestamptz as instant),
       cases(src, age, undated) as (values
-        ('ighashtags', interval '24 hours', false),
-        ('fbsearch', interval '24 hours', false),
-        ('rss', interval '168 hours', false),
-        ('exa', interval '168 hours', true),
-        ('manual', interval '168 hours', true))
+        ('ighashtags', interval '168 hours', false),
+        ('fbsearch', interval '168 hours', false),
+        ('rss', interval '336 hours', false),
+        ('exa', interval '336 hours', false),
+        ('manual', interval '336 hours', true))
       select src, undated,
         evidence_fresh(src,instant-age,instant,instant) as exact,
         evidence_fresh(src,instant-age+interval '1 ms',instant,instant) as inside,
@@ -51,6 +51,13 @@ test("SYNTHETIC eligibility from ingestion through review", async (t) => {
         evidence_fresh(src,null,instant-age,instant) as missing,
         evidence_fresh(src,null,instant-age-interval '1 ms',instant) as old_missing
       from clock cross join cases`);
+    const bounded = await one(pool, `select
+      evidence_fresh('google',null,now()-interval '168 hours',now()) exact,
+      evidence_fresh('google',null,now()-interval '168 hours 1 ms',now()) stale,
+      evidence_fresh('manual','https://x.com/test',null,now(),now()) undated,
+      evidence_fresh('csv','https://m.facebook.com/test',now()-interval '169 hours',now(),now()) social,
+      evidence_fresh('rss','https://example.org/test',now()-interval '335 hours',now(),now()) web`);
+    assert.deepEqual(bounded,{exact:true,stale:false,undated:false,social:false,web:true});
     for (const r of checks) {
       assert.deepEqual(
         [r.exact, r.inside, r.expired, r.future, r.missing, r.old_missing],
@@ -137,7 +144,7 @@ test("SYNTHETIC eligibility from ingestion through review", async (t) => {
         if (scenario === "expired") {
           // Only the original ages out. The second event is still fresh.
           await pool.query(
-            "update raw_events set published=now()-interval '25 hours' where id=$1",
+            "update raw_events set published=now()-interval '169 hours' where id=$1",
             [initial.evidence[0].id],
           );
           const replay = await submit(new Date().toISOString());

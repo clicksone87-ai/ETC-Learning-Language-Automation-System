@@ -46,9 +46,9 @@ test("SYNTHETIC upgrade from 010 preserves evidence, drafts and explicit decisio
     for (const name of names.filter(n => n > "010.sql")) await apply(name);
     const freshness = await one(d, `select
       evidence_fresh('search','https://m.facebook.com/post',null,now(),now()) undated,
-      evidence_fresh('google','https://reddit.com/post',now()-interval '24h',now(),now()) exact,
-      evidence_fresh('exa','https://www.threads.net/post',now()-interval '24h 1s',now(),now()) stale,
-      evidence_fresh('tavily','https://example.org/post',now()-interval '7 days',now(),now()) web,
+      evidence_fresh('google','https://reddit.com/post',now()-interval '168h',now(),now()) exact,
+      evidence_fresh('exa','https://www.threads.net/post',now()-interval '168h 1s',now(),now()) stale,
+      evidence_fresh('tavily','https://example.org/post',now()-interval '14 days',now(),now()) web,
       evidence_fresh('search','https://youtu.be/fixture',now(),now(),now()) excluded`);
     assert.deepEqual(freshness,{ undated:false, exact:true, stale:false, web:true, excluded:false });
     const lead = await one(d,`select l.qualified,l.contactable,l.stage,l.body,o.demand_confirmed_at

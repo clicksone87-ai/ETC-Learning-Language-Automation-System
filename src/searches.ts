@@ -1,3 +1,5 @@
+import { european } from "./europe.ts";
+
 // Short, native search terms also find replies and posts that omit the
 // synthetic first-person prefix. A contact keyword is never permission.
 const requests: Record<string, [string, string, string]> = {
@@ -26,8 +28,89 @@ const requests: Record<string, [string, string, string]> = {
   th: ["อยากเรียนภาษาอังกฤษ", "หาครูสอนภาษาอังกฤษ", "เรียนภาษาอังกฤษ"],
   id: ["ingin belajar bahasa Inggris", "cari guru bahasa Inggris", "kursus bahasa Inggris"],
 };
+
+// Search for the learner's own wording. Keep each phrase separate so a
+// provider never needs to understand Boolean operators or a list of exams.
+const preparation: Record<string, string[]> = {
+  en: [
+    "looking for an IELTS tutor", "need help with IELTS writing", "looking for an IELTS speaking partner",
+    "need a TOEFL tutor", "looking for a PTE Academic tutor", "need help with OET speaking",
+    "looking for TOEIC lessons", "need a CELPIP speaking partner", "need help with Cambridge B2 First",
+    "looking for a Cambridge C1 Advanced tutor", "need help preparing for the Duolingo English Test",
+    "looking for a mock interview in English", "need help speaking English in meetings",
+  ],
+  es: [
+    "busco profe para preparar el IELTS", "necesito ayuda con el speaking del IELTS",
+    "busco tutor para el TOEFL", "busco clases para preparar el B2 de Cambridge",
+    "necesito preparar el C1 de Cambridge", "busco alguien para practicar inglés",
+    "quiero practicar una entrevista en inglés", "necesito hablar inglés en reuniones",
+    "me recomiendan un profe de inglés", "busco clases de inglés para mi trabajo",
+  ],
+  pt: [
+    "preciso de ajuda para o IELTS", "procuro professor para o TOEFL",
+    "quero praticar o speaking do IELTS", "preciso de aulas para o Cambridge B2 First",
+    "alguém indica um professor de inglês", "tô procurando aulas de conversação em inglês",
+    "quero treinar entrevista em inglês", "preciso destravar meu inglês para o trabalho",
+    "quero melhorar meu inglês para reuniões", "procuro alguém pra praticar inglês",
+  ],
+  it: [
+    "cerco un insegnante per preparare lo IELTS", "mi serve aiuto per il TOEFL",
+    "cerco lezioni per il B2 First", "cerco un tutor per il C1 Advanced",
+    "cerco qualcuno con cui fare conversazione in inglese", "mi consigliate un prof di inglese",
+    "devo preparare un colloquio in inglese", "voglio migliorare il mio inglese per lavoro",
+    "mi serve aiuto per le riunioni in inglese",
+  ],
+  ar: [
+    "أبحث عن مدرس للتحضير لاختبار IELTS", "أحتاج مساعدة في التحضير لاختبار TOEFL",
+    "أبحث عن شريك لممارسة المحادثة بالإنجليزية", "أحتاج تدريب على مقابلة عمل بالإنجليزية",
+    "أبغى أستعد للايلتس", "أبي مدرس إنجليزي للمحادثة", "أحتاج مدرب لاختبار ستيب انجليزي",
+    "عايز حد يساعدني في الايلتس", "محتاجة أتمرن على انترفيو بالإنجليزي",
+    "بدي أتعلم إنجليزي للشغل", "بدي أستاذ يحضرني للتوفل",
+    "بغيت نتعلم الإنجليزية", "كنقلب على أستاذ ديال الإنجليزية",
+    "أبحث عن مدرس للتحضير لاختبار OET",
+  ],
+  fr: [
+    "je cherche un prof pour préparer l’IELTS", "besoin d’aide pour le TOEFL",
+    "je cherche des cours pour le TOEIC", "je voudrais préparer un entretien en anglais",
+    "je cherche quelqu’un pour pratiquer mon anglais",
+  ],
+  de: [
+    "suche Hilfe bei der IELTS Vorbereitung", "suche Nachhilfe für den TOEFL",
+    "möchte ein Vorstellungsgespräch auf Englisch üben", "suche jemanden zum Englisch sprechen",
+  ],
+  nl: [
+    "ik zoek hulp bij de IELTS voorbereiding", "ik zoek een docent voor de TOEFL",
+    "ik wil een sollicitatiegesprek in het Engels oefenen",
+  ],
+  pl: [
+    "szukam korepetytora do IELTS", "potrzebuję pomocy w przygotowaniu do TOEFL",
+    "chcę przećwiczyć rozmowę kwalifikacyjną po angielsku",
+  ],
+  hi: [
+    "IELTS की तैयारी के लिए टीचर चाहिए", "TOEFL की तैयारी में मदद चाहिए",
+    "इंटरव्यू के लिए इंग्लिश सीखनी है", "IELTS speaking ke liye partner chahiye",
+  ],
+  ur: [
+    "IELTS کی تیاری کے لیے استاد چاہیے", "TOEFL کی تیاری میں مدد چاہیے",
+    "انٹرویو کے لیے انگلش سیکھنی ہے", "mujhe IELTS ki tayari karni hai", "PTE ke liye tutor chahiye",
+  ],
+  bn: ["IELTS এর জন্য শিক্ষক চাই", "TOEFL প্রস্তুতির জন্য সাহায্য চাই", "ইন্টারভিউর জন্য ইংরেজি শিখতে চাই"],
+  ta: ["IELTS தேர்வுக்கு ஆசிரியர் தேவை", "TOEFL தேர்வுக்குத் தயாராக உதவி வேண்டும்", "நேர்காணலுக்கு ஆங்கிலம் கற்க வேண்டும்"],
+  te: ["IELTS కోసం ట్యూటర్ కావాలి", "TOEFL పరీక్షకు సహాయం కావాలి", "ఇంటర్వ్యూ కోసం ఇంగ్లీష్ నేర్చుకోవాలి"],
+  tr: ["IELTS için öğretmen arıyorum", "TOEFL için özel ders arıyorum", "İngilizce iş görüşmesi pratiği yapmak istiyorum"],
+  fa: ["برای IELTS دنبال استاد می‌گردم", "برای TOEFL کمک می‌خواهم", "می‌خواهم مصاحبه کاری انگلیسی تمرین کنم"],
+  ru: ["ищу преподавателя для подготовки к IELTS", "нужен репетитор по TOEFL", "хочу подготовиться к собеседованию на английском"],
+  uk: ["шукаю викладача для підготовки до IELTS", "потрібен репетитор для TOEFL", "хочу підготуватися до співбесіди англійською"],
+  zh: ["求推荐IELTS老师", "想找雅思口语陪练", "想找TOEFL老师", "求推荐托福老师", "想练习英语面试"],
+  ja: ["IELTSの先生を探しています", "TOEFL対策の個人レッスンを探しています", "TOEICの勉強を手伝ってほしい", "英語面接の練習がしたい"],
+  ko: ["IELTS 과외 선생님 구해요", "TOEFL 과외 찾고 있어요", "영어 면접 연습하고 싶어요"],
+  vi: ["cần tìm gia sư IELTS", "mình cần tìm giáo viên luyện TOEFL", "mình muốn luyện phỏng vấn tiếng Anh"],
+  th: ["หาครูสอน IELTS", "อยากได้ติวเตอร์ TOEFL", "อยากฝึกสัมภาษณ์งานภาษาอังกฤษ"],
+  id: ["cari tutor IELTS", "butuh guru untuk persiapan TOEFL", "ingin latihan wawancara kerja dalam bahasa Inggris"],
+};
+
 export const learnerQueries = Object.entries(requests).flatMap(([lang, [goal, tutor, lessons]]) =>
-  [goal, tutor, tutor + " WhatsApp", tutor + " gmail.com", lessons + " online"]
+  [goal, tutor, tutor + " WhatsApp", tutor + " gmail.com", lessons + " online", ...preparation[lang]]
     .map(phrase => ({ lang, phrase }))).concat([
   { lang: "hi", phrase: "mujhe English seekhni hai" },
   { lang: "ur", phrase: "English tutor chahiye" },
@@ -36,9 +119,24 @@ export const learnerQueries = Object.entries(requests).flatMap(([lang, [goal, tu
   { lang: "en", phrase: "English speaking partner WhatsApp" },
 ]);
 
+for (const { seed: [lang, , prefix, , tutor], exam } of european) {
+  for (const phrase of [exam, exam.replace("IELTS", "TOEFL"),
+    prefix + " " + tutor + " WhatsApp", prefix + " " + tutor + " gmail.com"]) {
+    learnerQueries.push({ lang, phrase });
+  }
+}
+
 export const learnerTags = [
   ["es", "aprenderingles"], ["pt", "inglesonline"], ["fr", "apprendrelanglais"],
   ["de", "englischlernen"], ["ja", "英語学習"], ["ja", "英会話"],
   ["ko", "영어공부"], ["zh", "学英语"], ["ru", "английский"],
   ["tr", "ingilizce"], ["ar", "تعلم_الانجليزية"], ["id", "belajarbahasainggris"],
+  ["en", "ieltsspeaking"], ["en", "ieltswriting"], ["en", "toeflprep"],
+  ["en", "oetpreparation"], ["en", "ptepreparation"], ["en", "celpipprep"],
+  ["es", "preparacionielts"], ["es", "inglesparaeltrabajo"],
+  ["pt", "preparacaotoefl"], ["pt", "inglesparanegocios"],
+  ["it", "preparazioneielts"], ["it", "imparareinglese"],
+  ["ar", "التحضير_للايلتس"], ["ar", "تعلم_الانجليزي"],
+  ["fr", "preparationtoeic"], ["de", "englischsprechen"],
+  ["zh", "雅思口语"], ["ja", "TOEIC勉強中"], ["ko", "토플공부"],
 ].map(([lang, phrase]) => ({lang, phrase}));

@@ -16,6 +16,15 @@ class SearchTests(unittest.TestCase):
         rows = app.group_results(batches)[:50]
         self.assertEqual([r["group"] for r in rows], list(range(10)) * 5)
 
+    def test_synthetic_group_week_inclusive(self):
+        now = 1_800_000_000
+        def row(hours):
+            stamp = datetime.fromtimestamp(now - hours * 3600, timezone.utc)
+            return {"published": stamp.isoformat(), "hours": hours}
+        with patch.object(app.time, "time", return_value=now):
+            rows = app.group_results([[row(169), row(168), row(48)]])
+        self.assertEqual([r["hours"] for r in rows], [168, 48, 169])
+
     def test_week_search_empty_and_failure_are_distinct(self):
         class Failure(Exception):
             pass

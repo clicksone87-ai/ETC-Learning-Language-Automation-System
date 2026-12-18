@@ -78,24 +78,30 @@ export async function migrate() {
         [lang, parts],
       );
     await d.query(
-      "insert into discovery_queries(source,phrase,lang) select s.id,p.phrase,p.lang from jsonb_to_recordset($1) as p(phrase text,lang text) cross join sources s where s.kind='search' on conflict do nothing",
+      `insert into discovery_queries(source,phrase,lang)
+        select s.id,p.phrase,p.lang from jsonb_to_recordset($1) as p(phrase text,lang text)
+        cross join sources s where s.kind='search' and s.enabled and not exists(
+          select 1 from discovery_queries old where old.source=s.id and old.lang=p.lang and not old.enabled
+        ) on conflict do nothing`,
       [JSON.stringify(phrases)],
     );
     // Leave disabled sources and suppressed languages alone. Each connector
     // still uses its existing interval, account permission and quota.
-    for (const [ids, terms] of [
-      [["bluesky", "lemmy", "search", "google", "duckduckgo", "fbsearch", "reddit", "threads", "apifyfb", "apifyli"], learnerQueries],
-      [["mastodon", "ighashtags"], learnerTags],
+    for (const [kind, terms] of [
+      ["search", learnerQueries],
+      ["tags", learnerTags],
     ] as const)
       await d.query(
         `insert into discovery_queries(source,phrase,lang)
           select s.id,p.phrase,p.lang from sources s
           cross join jsonb_to_recordset($1) as p(phrase text,lang text)
-          where s.id=any($2::text[]) and s.enabled and exists (
+          where s.kind=$2 and s.enabled and exists (
             select 1 from discovery_queries q where q.source=s.id and q.enabled
-            and (s.kind='tags' or q.lang=p.lang)
+            and (q.lang=p.lang or (s.kind='tags' and not exists (
+              select 1 from discovery_queries old where old.source=s.id and old.lang=p.lang
+            )))
           ) on conflict do nothing`,
-        [JSON.stringify(terms), ids],
+        [JSON.stringify(terms), kind],
       );
     await d.query(
       "insert into discovery_queries(source,phrase,lang) select id,'','und' from sources where kind in ('page','feed','bot') on conflict do nothing",

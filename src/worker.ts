@@ -10,6 +10,8 @@ import {
   audit,
   type DB,
 } from "./db.ts";
+import { learnerQueries } from "./searches.ts";
+import { mentionsEnglishExam } from "./exams.ts";
 import { classify, itemSchema, norm, sha } from "./intent.ts";
 import { adapter, missing, safeGet, fresh } from "./adapters.ts";
 import { ingest } from "./ingest.ts";
@@ -18,6 +20,7 @@ import { train, generate, approvedEmail } from "./workflow.ts";
 import { gmailReady, saveDraft } from "./gmail.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+const examPhrases = learnerQueries.filter(q => mentionsEnglishExam(q.phrase)).map(q => q.phrase);
 async function heartbeat(d: DB) {
   await d.query(
     "insert into heartbeats(name) values('worker') on conflict(name) do update set seen=now()",
@@ -44,22 +47,29 @@ export async function schedule() {
     if (process.env.DISCOVERY_ENABLED !== "true") return;
     const due = await rows(
       d,
-      `with rotation as (
-        select m.*, l.last_attempt from query_metrics m
-        left join (
-          select q.source,q.lang,max(r.created) last_attempt
-          from discovery_runs r join discovery_queries q on q.id=r.query_id
-          where not r.synthetic group by q.source,q.lang
-        ) l using(source,lang)
+      // Prefer the requested markets every third check. The other two
+      // checks rotate worldwide. Alternate exam and general phrasing.
+      `with history as (
+        select q.source, q.lang, max(r.created) last_attempt, count(*) attempts
+        from discovery_runs r join discovery_queries q on q.id=r.query_id
+        where not r.synthetic group by q.source,q.lang
+      ), rotation as (
+        select m.*, l.last_attempt, coalesce(l.attempts,0) attempts, coalesce(t.total,0) total
+        from query_metrics m left join history l using(source,lang)
+        left join (select source,sum(attempts) total from history group by source) t using(source)
       )
       select distinct on(m.source) m.*,s.priority from rotation m join sources s on m.source=s.id join source_configs f on f.source=s.id join source_credentials_metadata c on c.source=s.id
  where s.enabled and c.authorized and m.enabled and m.next_run<=now()
  and (f.retry_after is null or f.retry_after<now()) and (last_poll is null or last_poll+make_interval(mins=>f.interval_min)<now())
  and (f.monthly_cap is null or (select count(*) from discovery_runs r where r.source=s.id and r.created>=date_trunc('month',now())) < f.monthly_cap)
  and not exists(select 1 from worker_jobs w where w.source=m.source and state in ('ready','running'))
- order by m.source,m.last_attempt asc nulls first, md5(m.source||m.lang),
-   (m.runs=0) desc, (m.yield+extract(epoch from now()-m.next_run)/86400) desc,
+ order by m.source,
+   (s.kind='search' and m.total%3=0 and m.lang in ('es','pt','it','ar')) desc,
+   m.last_attempt asc nulls first, md5(m.source||m.lang),
+   ((m.phrase=any($1::text[]))=(m.attempts%2=0)) desc, (m.runs=0) desc,
+   (m.yield+extract(epoch from now()-m.next_run)/86400) desc,
    md5(m.source||m.phrase),m.id`,
+      [examPhrases],
     );
     for (const q of due) {
       if (missing(q.source).length) continue;
@@ -160,7 +170,7 @@ export async function execute(get = safeGet) {
         } else if (job.queue === "classification") {
           const cfg = await settings(d);
           const labels = items.map((x) =>
-            classify(x, false, cfg.min_score, cfg.weights),
+            classify(x, false, cfg.min_score, cfg.weights, Date.now(), job.source),
           );
           await d.query("update staging set labels=$2 where id=$1", [
             b.id,

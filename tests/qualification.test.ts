@@ -210,8 +210,8 @@ const at = (age: number) => ({
 
 test("SYNTHETIC exact social and web boundaries use publication time", () => {
   for (const [sources, limit] of [
-    [social, day],
-    [["rss", "exa", "google", "manual"], 7 * day],
+    [social, 7 * day],
+    [["rss", "exa", "google", "manual"], 14 * day],
   ] as const) {
     for (const source of sources) {
       assert.equal(fresh(source, at(limit - 1), now), true, source);
@@ -225,7 +225,7 @@ test("SYNTHETIC exact social and web boundaries use publication time", () => {
       );
     }
   }
-  const offset = { ...request, published: "2026-12-16T15:23:45+05:00" };
+  const offset = { ...request, published: "2026-12-10T15:23:45+05:00" };
   for (const source of ["instagram", "ighashtags"]) {
     assert.equal(fresh(source, offset, now), true);
     assert.equal(fresh(source, offset, now + 1), false);
@@ -233,18 +233,24 @@ test("SYNTHETIC exact social and web boundaries use publication time", () => {
 });
 
 test("SYNTHETIC missing dates are distinct from invalid dates", () => {
-  for (const id of [...social, "rss", "jina", "contextdev", "crawl4ai"])
-    assert.equal(fresh(id, request, now), false, id);
-  for (const id of ["manual", "inbound", "owned", "google", "exa"])
+  for (const id of [...social, "rss", "jina", "contextdev", "crawl4ai", "exa", "you"])
+    {
+      assert.equal(fresh(id, request, now), false, id);
+      assert.equal(classify(request, false, 50, undefined, now, id).qualified, false, id);
+    }
+  for (const id of ["manual", "inbound", "owned", "google", "search"])
     assert.equal(fresh(id, request, now), true, id);
 });
 
 test("SYNTHETIC classification reports the current age rule", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now });
-  assert.ok(classify(at(7 * day)).reasons.includes("Published within 7 days"));
-  const expired = classify(at(7 * day + 1));
+  assert.ok(classify(at(14 * day)).reasons.includes("Published within 14 days"));
+  const socialPost = { ...at(7 * day + 1), url:"https://x.com/example/status/1" };
+  assert.equal(classify(socialPost).demand,false);
+  assert.ok(classify(socialPost).reasons.includes("Published over 7 days ago"));
+  const expired = classify(at(14 * day + 1));
   assert.equal(expired.qualified, false);
-  assert.ok(expired.reasons.includes("Published over 7 days ago"));
+  assert.ok(expired.reasons.includes("Published over 14 days ago"));
   for (const item of [at(-1), { ...request, published: "invalid" }]) {
     assert.equal(itemSchema.safeParse(item).success, false);
     assert.equal(classify(item).demand, false);

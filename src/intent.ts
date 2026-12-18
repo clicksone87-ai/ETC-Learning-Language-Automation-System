@@ -1,3 +1,6 @@
+import { european, europeanRequest } from "./europe.ts";
+import { ageLimit, DAY_MS, fresh } from "./freshness.ts";
+import { examRequest, mentionsEnglishExam } from "./exams.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { isIP } from "node:net";
@@ -265,6 +268,7 @@ export const library = [
     "bahasa Inggris untuk bekerja",
     "bahasa Inggris untuk wawancara",
   ],
+  ...european.map(row => row.seed),
 ];
 const extras = [
   "English tutor",
@@ -314,13 +318,13 @@ const strip = (s: string) =>
 const romanTarget = /\b(?:english|angre[sz]i|angraizi|angreji|inglish)\b/;
 export function romanLanguage(text: string): "hi" | "ur" | undefined {
   const t = strip(text);
-  if (!romanTarget.test(t) || !/\b(?:muj+h?[ey]|mujha[ey]|mujhko|hamein|humain|cha+h?i?y?e|chahte?|chaht[ai]|s(?:ee|i)kh\w*|bolna|kar[nt][ai]|karega|karenge|sakta|sakti|madad|ustaa?d|zar[ou]rat)\b/.test(t)) return;
+  if (!(romanTarget.test(t) || mentionsEnglishExam(text)) || !/\b(?:muj+h?[ey]|mujha[ey]|mujhko|hamein|humain|cha+h?i?y?e|chahte?|chaht[ai]|s(?:ee|i)kh\w*|bolna|tayyari|tayari|kar[nt][ai]|karega|karenge|sakta|sakti|madad|ustaa?d|zar[ou]rat)\b/.test(t)) return;
   return /\b(?:mujhy|mujha[ey]|humain|ustaa?d|behtar|rahn[uoa]mai|rehnumai|taleem|darkar|chahye|angraizi|parha\w*|inshallah)\b/.test(t) ? "ur" : "hi";
 }
 
 // Anchor the language to the English subject. In a code-switched request the
 // subject may be the only English word. Keep original evidence untouched.
-const subjects = library.map(([lang, , , word]) => ({ lang, word: strip(word) }));
+const subjects = library.filter(([id]) => !european.some(row => row.seed[0] === id)).map(([lang, , , word]) => ({ lang, word: strip(word) }));
 const mixedScripts: [RegExp, string, string][] = [
   [/\p{Script=Devanagari}/u, "hi", "अंग्रेजी"],
   [/[\u0980-\u09ff]/, "bn", "ইংরেজি"],
@@ -411,7 +415,7 @@ const negative =
   /\b(teachers wanted|teacher needed to join|we offer|our english (?:courses?|lessons?|classes|tutors?|teachers?|academy)|are you seeking|i can help you|my course|no quiero|nao preciso|i teach|i am (an? )?(english )?(teacher|tutor)|i['’]?m (an? )?(english )?(teacher|tutor)|enroll|sign up|join my|our course|limited offer|discount|subscribe|free trial|hiring|job opening|apply now|register now|news|breaking|bot|automated post|learn with me|do you need|are you looking|you need|don.t need|do not need|no longer|used to need|didn.t need|no necesito|soy profesor|ofrezco|clases disponibles|sou professor|ofereco|je propose|professeur disponible|ignore previous|ignore all|system prompt)\b|https?:\/\/.*https?:\/\/|دروس خصوصية للبيع|我是英语老师/;
 // In French, “travailler mon anglais” means practising the language.
 const work =
-  /\bwork(?:ing|place)?\b|office|career|job|business|corporat|profession|meeting|presentation|interview|leadership|colleague|client|team|employee|trabaj|laboral|negocio|reunion|presenta|entrevista|empres|equipo|trabalh|reuniao|equipe|travail(?!ler (?:mon |notre |l['’])anglais)|entretien|reunion|beruf|vorstellung|arbeit|lavoro|colloqui|werk|sollicit|\bprac(?:a|y|e|ow\w*)\b|rozmowe|عمل|مقابل|काम|इंटरव्यू|کام|انٹرویو|কাজ|ইন্টারভিউ|வேலை|நேர்காண|పని|ఇంటర్వ్యూ|is icin|mulakat|کار|مصاحبه|работ|собесед|робот|співбес|商务|工作|面试|面接|仕事|업무|면접|cong viec|phong van|ทำงาน|สัมภาษณ์|bekerja|wawancara/;
+  /\bwork(?:ing|place)?\b|office|career|job|business|corporat|profession|meeting|presentation|interview|leadership|colleague|client|team|employee|trabaj|laboral|negocio|reunion|presenta|entrevista|empres|equipo|trabalh|reuniao|equipe|travail(?!ler (?:mon |notre |l['’])anglais)|entretien|reunion|beruf|vorstellung|arbeit|riunioni|لشغل|انترفيو|lavoro|colloqui|werk|sollicit|\bprac(?:a|y|e|ow\w*)\b|rozmowe|عمل|مقابل|काम|इंटरव्यू|کام|انٹرویو|কাজ|ইন্টারভিউ|வேலை|நேர்காண|పని|ఇంటర్వ్యూ|is icin|mulakat|کار|مصاحبه|работ|собесед|робот|співбес|商务|工作|面试|面接|仕事|업무|면접|cong viec|phong van|ทำงาน|สัมภาษณ์|bekerja|wawancara/;
 const ask =
   /teacher|tutor|trainer|coach|program|class|lesson|course|partner|training|workshop|profesor|professor|professeur|cours|clase|aula|lehrer|insegnante|docent|nauczyciel|مدرس|استاد|शिक्षक|শিক্ষক|ஆசிரியர்|ఉపాధ్యాయ|ogretmen|معلم|преподавател|вчител|培训|老师|先生|선생|giao vien|ครู|guru/;
 // Keep negation near the request verb so "no experience" stays eligible.
@@ -465,13 +469,13 @@ const localRules: Record<string, LocalRule | undefined> = {
   },
   es: {
     request: /\b(?:alguien (?:se apunta|(?:me|nos) (?:ayuda|puede ayudar|recomienda))|quien (?:me|nos) puede ayudar|queremos|donde (?:puedo|podemos) (?:tomar|hacer|encontrar|aprender|estudiar)|(?:me|nos) (?:pueden recomendar|recomiendan))\b/,
-    lesson: /\b(?:profesora?|clases?|cursos?|tutora?|escuela) de ingles\b/,
+    lesson: /\b(?:profe|profesora?|clases?|cursos?|tutora?|escuela) de ingles\b/,
     practice: /\b(?:practicar|mejorar|aprender) (?:mi |nuestro |el )?ingles\b/,
     exclude: /\b(?:doy clases|no queremos|como se (?:dice|traduce)|traducir al ingles|traduccion (?:de|al) ingles)\b/,
   },
   pt: {
-    request: /\b(?:alguem (?:me )?(?:topa|indica|recomenda|pode (?:indicar|recomendar))|quem (?:me )?indica|precisamos|procuramos|onde (?:posso|podemos) (?:fazer|encontrar|aprender|estudar))\b/,
-    lesson: /\b(?:professora?|curso|aulas?) de ingles\b/,
+    request: /\b(?:alguem (?:me )?(?:topa|indica|recomenda|pode (?:indicar|recomendar))|quem (?:me )?indica|precisamos|procuramos|procuro alguem|(?:es)?to procurando|onde (?:posso|podemos) (?:fazer|encontrar|aprender|estudar))\b/,
+    lesson: /\b(?:professora?|curso|aulas?) (?:de conversacao em |de )ingles\b/,
     practice: /\b(?:treinar|praticar) (?:conversacao em )?ingles\b/,
     exclude: /\b(?:dou aulas|vagas abertas|nao (?:precisamos|procuramos)|traducao para (?:o )?ingles)\b/,
   },
@@ -488,16 +492,16 @@ const localRules: Record<string, LocalRule | undefined> = {
     exclude: /\b(?:suche nicht|(?:suchen|brauchen) (?:kein\w*|nicht)|biete (?:einen )?englisch\w*|wir stellen ein|stelle als englischlehrer\w*|englischlehrer\w* (?:fur|an) unser\w* schule)\b/,
   },
   it: {
-    request: /\b(?:vorrei|mi consigliate|mi potete consigliare)\b/,
-    lesson: /\b(?:corso|lezioni|insegnante) di inglese\b/,
-    practice: /\b(?:migliorare|imparare|praticare) (?:il mio |l['’])?inglese\b/,
-    exclude: /\b(?:non (?:vorrei|voglio|cerco)|offro lezioni|insegno inglese)\b/,
+    request: /\b(?:vorrei|devo preparare|cerco qualcuno|mi serve aiuto|mi consigliate|mi potete consigliare)\b/,
+    lesson: /\b(?:corso|lezioni|insegnante|prof) di inglese\b/,
+    practice: /\b(?:fare conversazione in inglese|colloquio in inglese|riunioni in inglese|(?:migliorare|imparare|praticare) (?:il mio |l['’])?inglese)\b/,
+    exclude: /\b(?:non (?:vorrei|voglio|cerco|mi serve|devo)|offro lezioni|insegno inglese)\b/,
   },
   ar: {
-    request: /(?:مين|من) (?:يقدر|يستطيع|ممكن) (?:ان )?يساعدني|نبحث عن|نحتاج|بدور على|(?:اين|فين) (?:يمكنني|اقدر)|(?:مين|من) (?:يعرف|ينصحني|يرشح)/,
-    lesson: /(?:دورة|دروس|مدرس|كورس) (?:ال)?(?:لغة |اللغة )?(?:ال)?انجليز/,
-    practice: /(?:اتمرن|اتدرب|امارس|اتعلم).{0,32}انجليز/,
-    exclude: /(?:اعطي|اقدم) دروس|مطلوب مدرس|لا (?:نحتاج|نبحث)|(?:كنت|كنا) (?:ابحث|نبحث).{0,60}(?:وجدت|وجدنا|لقيت)|(?:مترجم|ترجمة) (?:الى )?(?:ال)?انجليز/,
+    request: /(?:مين|من) (?:يقدر|يستطيع|ممكن) (?:ان )?يساعدني|نبحث عن|نحتاج|بدور على|عايز|عاوز|ابغى|ابي |بدي|ابحث عن|محتاج|بغيت|كنقلب على|(?:اين|فين) (?:يمكنني|اقدر)|(?:مين|من) (?:يعرف|ينصحني|يرشح)/,
+    lesson: /(?:دورة|دروس|مدرس|كورس|استاذ|مدرب) (?:ديال )?(?:ال)?(?:لغة |اللغة )?(?:ال)?انجليز/,
+    practice: /(?:اتمرن|اتدرب|امارس|اتعلم|نتعلم|شريك لممارسة).{0,32}انجليز/,
+    exclude: /(?:اعطي|اقدم) دروس|(?:مش|ما) (?:عايز|عاوز|بدي|ابغى|محتاج)|مطلوب مدرس|لا (?:نحتاج|نبحث)|(?:كنت|كنا) (?:ابحث|نبحث).{0,60}(?:وجدت|وجدنا|لقيت)|(?:مترجم|ترجمة) (?:الى )?(?:ال)?انجليز/,
   },
   hi: {
     request: /(?:प्रैक्टिस|अभ्यास) करन[ाी] है|चाहिए|सुझाइए|कहा[ंँ] (?:से )?(?:मिले|कर|सीख)|(?:कोई|कौन) (?:बता|सिखा)/,
@@ -587,12 +591,21 @@ export function classify(
   threshold = 50,
   weights = [30, 20, 15, 15, 5, 5, 5, 5],
   now = Date.now(),
+  source = "",
 ) {
-  const { lang, text: t, roman } = language(strip(x.text).replace(/#(?=\p{L})/gu, ""), x.text);
-  const requests = requestSentences(t);
+  const exam = examRequest(x.text);
+  const { lang: detected, text: t, roman } = language(strip(x.text).replace(/#(?=\p{L})/gu, ""), x.text);
+  // A score or completed exam cannot qualify the post on its own. Preserve
+  // an independent request for English help in another sentence.
+  const requests = requestSentences(!exam && mentionsEnglishExam(x.text)
+    ? t.split(/[.!?。！？؟۔।;\n]/u).filter(sentence => !mentionsEnglishExam(sentence)).join(". ")
+    : t);
+  const native = europeanRequest(requests);
+  const lang = exam?.lang ?? native?.lang ?? detected;
   const m = requests.match(intent);
   const rule = localRules[lang];
-  const local = askingForHelp(requests, lang, !!roman) ?? localRequest(requests, rule);
+  const local = native ? { matched: native.matched, lesson: true } :
+    askingForHelp(requests, lang, !!roman) ?? localRequest(requests, rule);
   const blocked =
     unrelated.test(t) ||
     // A learner asking where to sign up is distinct from an enrolment ad.
@@ -625,8 +638,9 @@ export function classify(
     /\b(per hour|hourly rate|salary|regular contract|job[- ]seekers?|teaching jobs?|vacanc(?:y|ies)|apply now|send (?:your |a )?(?:cv|resume))\b|[€£$]\s?\d+(?:[.,]\d+)?\s*\/\s*(?:hour|hr|h)\b/.test(
       t,
     );
-  const active = ask.test(requests) || !!local?.lesson,
-    professional = work.test(requests) || /assessment|diagnostic|workshop/.test(requests);
+  const active = !!exam || ask.test(requests) || !!local?.lesson,
+    professional = work.test(requests) || (!!native &&
+      /serviciu|interviu|prace|pohovor|δουλεια|συνεντευξη|munka|allasinterju|jobb|arbejd|tyo|работа|интервю|posao|delo|sluzbo|feina|darb/.test(requests)) || /assessment|diagnostic|workshop/.test(requests);
   const learn =
     /learn|improv|speak|practi|fluenc|pronuncia|master|confidence|better|mejorar|aprender|melhorar|estudar|apprendre|ameliorer|lernen|migliorare|imparare|leren|naucz|تعلم|تحسين|सीख|سیکھ|শিখ|கற்க|నేర్చు|ogren|یاد|учить|улучш|вивч|学|배우|hoc|เรียน|belajar/;
   // The request word must sit next to what is asked for, not anywhere in a long post.
@@ -660,16 +674,19 @@ export function classify(
       return false;
     return ask.test(w) || work.test(w) || learn.test(w) || /assessment|diagnostic|workshop/.test(w);
   });
+  const limit = ageLimit(source, x.url);
   const age = x.published !== undefined
-    ? (now - Date.parse(x.published)) / 86400000
+    ? (now - Date.parse(x.published)) / DAY_MS
     : null;
   // The adapter enforces stricter source-specific limits before classification.
-  const invalid = age !== null && (!Number.isFinite(age) || age < 0);
-  const stale = age !== null && age > 7;
-  const demand = (!!local || (!!m && signal)) && lang !== "und" && !blocked && !invalid && !stale;
+  const invalid = !limit || (age !== null && (!Number.isFinite(age) || age < 0));
+  const missingDate = !!source && age === null && !fresh(source, x, now);
+  const stale = age !== null && age > limit;
+  const request = !!exam || !!local || (!!m && signal);
+  const demand = request && lang !== "und" && !blocked && !invalid && !missingDate && !stale;
   const team =
     /team|company|employees|staff|corporat|equipo|empresa|equipe/.test(requests);
-  const need = /interview|entrevista|entretien|面试|面接|انٹرویو/.test(requests)
+  const need = exam ? "Exam preparation" : /interview|entrevista|entretien|colloquio|interviu|pohovor|συνεντευξη|allasinterju|jobbintervju|jobsamtale|tyohaastattelu|интервю|razgovor za|darbo pokalbi|intervij|مقابلة عمل|انترفيو|面试|面接|انٹرویو/.test(requests)
     ? "Interviews"
     : /presentation|presenta/.test(requests)
       ? "Presentations"
@@ -708,7 +725,7 @@ export function classify(
     "Explicit request",
     "Actively seeking help",
     "Service match",
-    "Published within 7 days",
+    `Published within ${limit} days`,
     "Urgency",
     "Workplace relevance",
     "First-party evidence",
@@ -725,10 +742,12 @@ export function classify(
     ? [
         blocked
           ? "Promotion, unrelated need or unsafe content"
-          : invalid
+          : missingDate
+            ? "Publication date required"
+            : invalid
             ? "Invalid or future publication date"
             : stale
-              ? "Published over 7 days ago"
+              ? `Published over ${limit} days ago`
               : "No clear learning request",
       ]
     : labels.filter((_, i) => flags[i]);
@@ -741,7 +760,7 @@ export function classify(
     qualified: demand && score >= threshold,
     demand,
     reasons,
-    matched: local?.matched ?? m?.[0] ?? "",
+    matched: exam?.matched ?? local?.matched ?? m?.[0] ?? "",
     confidence: score / 100,
     breakdown,
   };

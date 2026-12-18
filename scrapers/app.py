@@ -169,7 +169,7 @@ def group_results(batches):
     def recent(row):
         try:
             timestamp = datetime.fromisoformat(row["published"]).timestamp()
-            return 0 <= now - timestamp <= 86400
+            return 0 <= now - timestamp <= 7 * 86400
         except (ValueError, KeyError, TypeError, OverflowError, OSError):
             return False
     return [r for tier in (True, False)
