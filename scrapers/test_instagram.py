@@ -70,8 +70,9 @@ class InstagramTests(unittest.TestCase):
         self.assertEqual(rows[0]["published"], "2024-01-01T00:00:00+00:00")
         self.assertTrue(all("published" not in row for row in rows[1:]))
         self.assertEqual(calls[1], call(app.IG, "/posts/details", timeout=25, post="sample0"))
-        with self.assertRaises(HTTPError):
-            self.fetch({"posts": records}, HTTPError(app.IG, 429, "limited", {}, None))
+        for status in (429, 503):
+            with self.assertRaises(HTTPError):
+                self.fetch({"posts": records}, HTTPError(app.IG, status, "limited", {}, None))
 
 
 if __name__ == "__main__":

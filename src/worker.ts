@@ -13,7 +13,8 @@ import {
 import { learnerQueries } from "./searches.ts";
 import { mentionsEnglishExam } from "./exams.ts";
 import { classify, itemSchema, norm, sha } from "./intent.ts";
-import { adapter, missing, safeGet, fresh } from "./adapters.ts";
+import { ProviderHttpError } from "./http.ts";
+import { actorSources, adapter, missing, safeGet, fresh } from "./adapters.ts";
 import { ingest } from "./ingest.ts";
 import { enrich } from "./reader.ts";
 import { train, generate, approvedEmail } from "./workflow.ts";
@@ -199,7 +200,7 @@ export async function execute(get = safeGet) {
             [b.query_id, b.checkpoint],
           );
           await d.query(
-            "update source_configs set failures=0,retry_after=null where source=$1",
+            "update source_configs set failures=0,retry_after=null where source=$1 and (retry_after is null or retry_after<=now())",
             [job.source],
           );
           await d.query("delete from staging where id=$1", [b.id]);
@@ -259,7 +260,7 @@ export async function execute(get = safeGet) {
           : "Job failed";
     const dead =
       job.attempts >= 3 ||
-      ["Disabled", "Source quota exhausted", "Free plan not verified", "HTTP 401", "HTTP 402", "HTTP 403", "HTTP 429"].includes(reason);
+      ["Disabled", "Source quota exhausted", "Free plan not verified", "HTTP 401", "HTTP 402", "HTTP 403", "HTTP 407", "HTTP 429", "HTTP 451"].includes(reason);
     await tx(async (d) => {
       await d.query(
         "update worker_jobs set state=$2,run_at=now()+make_interval(mins=>$3),error=$4 where id=$1",
@@ -276,9 +277,21 @@ export async function execute(get = safeGet) {
           ],
         );
         await d.query(
-          "update source_configs set failures=failures+1,retry_after=now()+make_interval(mins=>case when failures>=2 or $2 then 1440 else 30 end) where source=$1",
-          [job.source, dead],
+          `update source_configs set failures=failures+1,
+            retry_after=greatest(retry_after,
+              now()+make_interval(mins=>case when failures>=2 or $2 then 1440 else 30 end),
+              $3::timestamptz)
+            where source=$1`,
+          [job.source, dead, e instanceof ProviderHttpError ? e.retryAt ?? null : null],
         );
+        // These three actors share one token, account allowance and plan checks.
+        if (actorSources.includes(job.source) && ["HTTP 402", "HTTP 429", "HTTP 503"].includes(reason)) {
+          await d.query(
+            `update source_configs f set retry_after=greatest(f.retry_after,failed.retry_after)
+             from source_configs failed where failed.source=$1 and f.source<>$1 and f.source=any($2::text[])`,
+            [job.source, actorSources],
+          );
+        }
       }
       if (job.queue === "training")
         await d.query("update training_runs set status=$2,log=$3 where id=$1", [

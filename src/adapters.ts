@@ -1,4 +1,6 @@
 import https from "node:https";
+import { setTimeout as delay } from "node:timers/promises";
+import { checkResponse, ProviderHttpError } from "./http.ts";
 import { DAY_MS, SOCIAL_DAYS, WEB_DAYS, webEngines } from "./freshness.ts";
 export { fresh, social, webEngines } from "./freshness.ts";
 import { lookup } from "node:dns/promises";
@@ -105,11 +107,14 @@ export async function safeGet(
   u: URL,
   headers: Record<string, string> = {},
   timeout = 30000, // search APIs often take 10-20 s
+  budget?: AbortSignal,
 ) {
-  const address = await publicEndpoint(u);
-  return readAt(u, headers, timeout, address);
+  const address = await publicEndpoint(u, budget);
+  const timer = AbortSignal.timeout(timeout);
+  return readAt(u, headers, budget ? AbortSignal.any([timer, budget]) : timer, address);
 }
-export async function publicEndpoint(u: URL) {
+export async function publicEndpoint(u: URL, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   check(
     u.protocol === "https:" &&
       !u.username &&
@@ -120,9 +125,7 @@ export async function publicEndpoint(u: URL) {
   );
   const all = await Promise.race([
     lookup(u.hostname, { all: true, family: 4 }),
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(Error("DNS timeout")), 8000).unref(),
-    ),
+    delay(8000, undefined, { ref: false, signal }).then(() => { throw Error("DNS timeout"); }),
   ]);
   check(
     all.length && all.every((x) => publicAddress(x.address)),
@@ -130,7 +133,7 @@ export async function publicEndpoint(u: URL) {
   );
   return all[0].address;
 }
-function readAt(u: URL, headers: Record<string, string>, timeout: number, address: string) {
+function readAt(u: URL, headers: Record<string, string>, signal: AbortSignal, address: string) {
   return new Promise<string>((resolve, reject) => {
     const req = https.get(
       u,
@@ -139,12 +142,12 @@ function readAt(u: URL, headers: Record<string, string>, timeout: number, addres
         agent: false,
         family: 4,
         lookup: (_h, _o, cb) => cb(null, address, 4),
-        signal: AbortSignal.timeout(timeout),
+        signal,
       },
       (res) => {
         if (res.statusCode !== 200) {
           res.resume();
-          return reject(new Error("HTTP " + res.statusCode));
+          return reject(new ProviderHttpError(res.statusCode ?? 502, res.headers["retry-after"]));
         }
         let size = 0;
         const data: Buffer[] = [];
@@ -178,7 +181,7 @@ async function post(url: string, init: { headers: Record<string, string>; body: 
     ...init,
     signal: AbortSignal.timeout(timeout),
   });
-  if (!r.ok) throw Error("HTTP " + r.status);
+  checkResponse(r);
   return (await r.json()) as any;
 }
 const actors: Record<string, string> = {
@@ -186,6 +189,7 @@ const actors: Record<string, string> = {
   apifyli: "harvestapi~linkedin-post-search",
   apifyx: "kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest",
 };
+export const actorSources = Object.keys(actors);
 // Check the account again on every attempt. A plan change or a missing
 // field closes the route even when an old local opt-in is still present.
 export async function apifyBudget(get = fetch) {
@@ -195,7 +199,7 @@ export async function apifyBudget(get = fetch) {
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
-    if (!r.ok) throw Error("HTTP " + r.status);
+    checkResponse(r);
     return (await r.json()).data;
   };
   const plan = (await read(""))?.plan;
@@ -840,7 +844,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
               ? // Fixed internal containers skip the public-endpoint guard; browser scrapers can be slow.
                 await (async () => {
                   const r = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(sidecar ? 170000 : 15000) });
-                  if (!r.ok) throw Error("HTTP " + r.status);
+                  checkResponse(r);
                   return r.text();
                 })()
               : await this.fetch(url, headers);
