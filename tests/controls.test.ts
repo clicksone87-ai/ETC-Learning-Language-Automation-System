@@ -8,7 +8,7 @@ import { sha } from "../src/intent.ts";
 import { action } from "../src/workflow.ts";
 import { readPage, reserveJina } from "../src/reader.ts";
 import { execute } from "../src/worker.ts";
-import { safeProfile } from "../src/contacts.ts";
+import { dmLink, extract, safeProfile } from "../src/contacts.ts";
 import { reserveActor, reserveReader, reserveSearch } from "../src/usage.ts";
 import { gmailReady } from "../src/gmail.ts";
 
@@ -37,6 +37,32 @@ test("SYNTHETIC keys alone do not enable metered routes, reserve full charge", a
   const balance = (n: unknown) => async () => Response.json({data:{current:{monthlyUsageUsd:n}}});
   await apifyBudget(balance(4.4));
   for (const used of [4.41, 5, -1, null, ""]) await assert.rejects(apifyBudget(balance(used)));
+});
+
+test("SYNTHETIC email grants never extract a suffix of another address", () => {
+  const emails = (value: string) => extract("SYNTHETIC " + value).filter(c => c.channel === "Email").map(c => c.ref);
+  assert.deepEqual(emails("o'brien@fixture.invalid."), ["o'brien@fixture.invalid"]);
+  assert.deepEqual(emails("<Name+tag@fixture.invalid>"), ["name+tag@fixture.invalid"]);
+  for (const ref of ["a@b@fixture.invalid", "test..user@fixture.invalid", "汉user@fixture.invalid",
+    "name#part@fixture.invalid", "name@fixture.invalid_bad", "https://fixture.invalid/?q=name@fixture.invalid"]) {
+    assert.deepEqual(emails(ref), []);
+  }
+});
+
+test("SYNTHETIC message links require the full intended profile URL", () => {
+  const other = "https://linkedin.com/reddit.com/u/syn_a";
+  assert.equal(dmLink(other, "SYNTHETIC"), other);
+  for (const ref of ["https://reddit.com/user/syn_a/comments", "https://instagram.com/./syn_a",
+    "https://x.com/./syn_old", "https://twitter.com/%2e/syn_old", "https://t.me/./syn_old", "https://telegram.me/../syn_old",
+    "https://reddit.com/u/abcdefghijklmnopqrstuvwxyz", "https://ig.me/m/syn_a?extra=1"]) {
+    assert.equal(safeProfile(ref), false);
+    assert.equal(dmLink(ref, "SYNTHETIC"), ref);
+  }
+  for (const [profile, alias] of [["https://instagram.com/syn_a", "https://ig.me/m/syn_a"],
+    ["https://www.reddit.com/user/syn_a/", "https://reddit.com/u/syn_a"]]) {
+    assert.ok(safeProfile(profile) && safeProfile(alias));
+    assert.equal(dmLink(profile, "SYNTHETIC"), dmLink(alias, "SYNTHETIC"));
+  }
 });
 
 test("SYNTHETIC unsafe profiles and reader credentials are withheld", async () => {
@@ -146,6 +172,20 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     await assert.rejects(act({...permission,lead:web.id,contact:"+12025550124"}), /suppressed/);
     assert.equal((await one(pool,"select count(*)::int n from channels where opportunity=$1",[web.id])).n,0);
   });
+  await t.test("legacy social aliases remain suppressed after channel retention", async () => {
+    const permission = {action:"permission",type:"Social",lead:web.id,evidence:"SYNTHETIC grant"};
+    for (const [old, alias] of [["www.instagram.com/syn_old/", "ig.me/m/syn_old"],
+      ["ig.me/m/syn_other", "instagram.com/syn_other"], ["reddit.com/u/syn_old", "www.reddit.com/user/Syn_old/"],
+      ["www.twitter.com/syn_old/", "x.com/syn_old"], ["t.me/syn_old", "telegram.me/syn_old"]]) {
+      await pool.query("insert into suppression_list values(contact_hash($1)) on conflict do nothing", ["https://"+old]);
+      await assert.rejects(act({...permission, contact:"https://"+alias}), /suppressed/);
+    }
+    assert.equal((await one(pool,"select contact_suppressed('https://ig.me/m/syn_different') blocked")).blocked,false);
+    const {id} = await tx(d=>ingest(d,"manual",[{
+      text:"SYNTHETIC. I need English lessons for work https://ig.me/m/syn_old "+randomUUID(),synthetic:true,
+    }]));
+    assert.equal((await one(pool,"select count(*)::int n from channels where opportunity=$1",[id])).n,0);
+  });
   for (const [index,ref] of ["https://www.instagram.com/fixture_a/","https://instagram.com/fixture_b"].entries()) {
     const item = {text:"SYNTHETIC. I need English classes for job interviews "+randomUUID(),synthetic:true,authorUrl:ref};
     const { id } = await tx(d=>ingest(d,"manual",[item]));
@@ -163,6 +203,7 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     assert.equal((await one(pool,"select count(*)::int n from worker_jobs where queue='writing' and payload->>'lead'=$1",[String(id)])).n,1);
     await act(index ? {action:"remove",id} : {action:"stage",id,stage:"Not interested"});
     await assert.rejects(act({action:"stage",id,stage:"Review"}));
+    await assert.rejects(act({...permission,lead:web.id,contact:"https://ig.me/m/fixture_"+(index?"b":"a")}), /suppressed/);
     await assert.rejects(act({...permission,lead:web.id,contact:index?"https://www.instagram.com/fixture_b/":"https://instagram.com/fixture_a"}), /suppressed/);
   }
 });

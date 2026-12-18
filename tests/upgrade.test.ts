@@ -36,6 +36,13 @@ test("SYNTHETIC upgrade from 010 preserves evidence, drafts and explicit decisio
       insert into api_usage values('jina',current_date,17),('search:apifyfb',current_date,2),
         ('search:apifyx',current_date,3);
     `);
+    await d.query(`insert into duplicate_clusters(digest,normalized) values('syn2','synthetic legacy channels');
+      insert into opportunities(cluster,source,lang,synthetic,qualified) values(2,'manual','en',true,true);
+      insert into contact_channels(opportunity,channel,contact_ref)
+        values(2,'Email','one@fixture.invalid,two@fixture.invalid'),(2,'Social','https://ig.me/m/syn_legacy');
+      insert into contact_permissions(channel_id,status,evidence) values
+        (4,'Granted','SYNTHETIC legacy address'),(5,'Granted','SYNTHETIC legacy profile');
+      insert into suppression_list values(encode(sha256(convert_to('https://www.instagram.com/syn_legacy/','UTF8')),'hex'))`);
     for (const name of names.filter(n => n > "010.sql")) await apply(name);
     const lead = await one(d,`select l.qualified,l.contactable,l.stage,l.body,o.demand_confirmed_at
         from leads l join opportunities o on o.id=l.id where l.id=1`);
@@ -47,7 +54,15 @@ test("SYNTHETIC upgrade from 010 preserves evidence, drafts and explicit decisio
       { channel:"Email", allowed:true, needs_permission:false },
       { channel:"Social", allowed:false, needs_permission:true },
       { channel:"WhatsApp", allowed:false, needs_permission:false },
+      { channel:"Email", allowed:false, needs_permission:false },
+      { channel:"Social", allowed:false, needs_permission:false },
     ]);
+    for (const ref of ["https://x.com/./syn_old","https://t.me/%2e/syn_old","https://reddit.com/u/syn_legacy/extra"]) {
+      await d.query("update contact_channels set contact_ref=$1 where id=5",[ref]);
+      assert.equal((await one(d,"select allowed from channels where id=5")).allowed,false);
+    }
+    await d.query("update contact_channels set contact_ref='https://x.com/syn_new' where id=5");
+    assert.equal((await one(d,"select allowed from channels where id=5")).allowed,true);
     assert.deepEqual(await one(d,"select body,status from communication_drafts where id=1"),
       {body:"SYNTHETIC previously approved",status:"Approved"});
     assert.equal((await one(d,"select calls from api_usage where provider='lifetime:jina'")).calls,17);

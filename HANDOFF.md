@@ -1,6 +1,12 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 10:53 PKT · Codex coordinator
+## Latest · 18 December 2026 · 11:02 PKT · Codex coordinator
+
+Main after 45228d6. Integrated 016 and 017, full-recipient checks, retained social suppressions, complete email tokens and corrected cohort eligibility. Independent etc-privacy and etc-verification reviewers flagged path rewriting, address suffixes, an outdated test expectation and a missing demand check. Fixed all four. The first new suite was 58/59 because five legacy rows were compared to an expected three. The corrected suite passed 60/60 including the expanded cases on 010 through 017. Build, separate strict report checks, 3/3 Chromium journeys, three focused axe scans and npm and register audit passed. Five disposable services started. Recovery verified restart, all four dump hashes, a synthetic record and 17 restored migrations. Disposable volumes removed. Pilot unchanged.
+
+At 10:50 PKT on 18 December, 1,014 unique observations gave 297 age-eligible records. The added demand predicate reduced the stored eligible count from 13 to 11. Eight revised matches overall, seven among those 11. No evidence of 500/day. etc-qualification is preparing only an independent synthetic sample under .work. Coordinator will score the frozen rules once and finish reports. No active test jobs. Live dependencies unchanged.
+
+## 18 December 2026 · 10:53 PKT · Codex coordinator
 
 The reporter on 1d907de plus local edits passed direct strict type-check and printed a full 86,400 s gap for an empty window, 49,918.442 s through the 10:40 cutoff and 50,084.791 s for the interval ending 10:50. A premature future cutoff correctly failed and the run after 10:50 passed. For the latter day there were 1,014 unique records, 297 age-eligible and eight replay matches. Four had a service, two of those were dated. No retained match had qualifying permission and a service. No human count available.
 

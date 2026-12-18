@@ -30,6 +30,7 @@ select json_build_object(
   ) r),
   'leads',(select json_agg(l) from (
     select o.source,o.lang,e.body as text,e.published,o.country,o.geo_evidence as "geoEvidence",
+      exists(select 1 from classifications c where c.opportunity=o.id and c.intent='Demand') demand,
       o.qualified,to_jsonb(o)->>'demand_confirmed_at' as confirmed,o.stage,o.removed_at is not null removed,
       exists(select 1 from channels h where h.opportunity=o.id and h.allowed) contactable,
       exists(select 1 from channels h where h.opportunity=o.id and h.allowed
@@ -48,7 +49,7 @@ try {
   const rows = leads ?? [];
   const eligible = rows.filter((x: any) =>
     !x.removed && !["Suppressed", "Archived", "Not interested"].includes(x.stage) &&
-    x.qualified && fresh(x.source, { ...x, published: x.published ?? undefined }, end));
+    x.qualified && x.demand && fresh(x.source, { ...x, published: x.published ?? undefined }, end));
   const decision = (x: Item & { source: string }) =>
     classify({ ...x, published: x.published ?? undefined }, ["inbound","owned"].includes(x.source),
       config.min_score, config.weights, end);

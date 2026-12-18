@@ -1,4 +1,4 @@
-import { safeProfile } from "./contacts.ts";
+import { emailAddress, safeProfile } from "./contacts.ts";
 import { z } from "zod";
 import { sha, itemSchema } from "./intent.ts";
 import { ingest } from "./ingest.ts";
@@ -301,6 +301,7 @@ export async function action(d: DB, a: any) {
         })
         .parse(a);
       let contact = raw;
+      if (type === "Email") check(emailAddress.safeParse(contact).success, "Enter one valid email address");
       if (type === "WhatsApp" || type === "Phone") {
         check(/^\+?[0-9 (.)-]+$/.test(raw), "Use a phone number with country code");
         contact = "+" + raw.replace(/\D/g, "");

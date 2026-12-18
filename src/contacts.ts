@@ -1,5 +1,7 @@
+import { z } from "zod";
 import { canonical } from "./intent.ts";
 import { findPhoneNumbersInText } from "libphonenumber-js";
+export const emailAddress = z.email().max(254);
 export type Contact = {
   channel: "WhatsApp" | "Email" | "Social";
   ref: string;
@@ -8,9 +10,25 @@ export type Contact = {
 const region = new Intl.DisplayNames(["en"], { type: "region" });
 const socialHosts =
   /https?:\/\/(?:www\.)?(t\.me|telegram\.me|instagram\.com|ig\.me|m\.me|facebook\.com|fb\.com|x\.com|twitter\.com|bsky\.app|reddit\.com|linkedin\.com)\/[^\s"'<>)\]]{2,120}/gi;
+const instagram = /^https:\/\/(?:www\.)?instagram\.com\/([\w.]{1,30})\/?$/i;
+const redditUser = /^https:\/\/(?:www\.)?reddit\.com\/(?:user|u)\/([\w-]{3,20})\/?$/i;
+const xUser = /^https:\/\/(?:www\.)?(?:x|twitter)\.com\/\w{1,15}\/?$/i;
+const telegramUser = /^https:\/\/(?:www\.)?(?:t|telegram)\.me\/\w{1,32}\/?$/i;
+const directProfiles: Record<string, RegExp | undefined> = {
+  "instagram.com": instagram,
+  "ig.me": /^https:\/\/(?:www\.)?ig\.me\/m\/[\w.]{1,30}\/?$/i,
+  "reddit.com": redditUser,
+  "x.com": xUser,
+  "twitter.com": xUser,
+  "t.me": telegramUser,
+  "telegram.me": telegramUser,
+};
 export function safeProfile(ref: string) {
   try {
+    if (/[\s\\]|\/\.{1,2}(?:\/|$)|%2e/i.test(ref)) return false;
     const u = new URL(ref);
+    const direct = directProfiles[u.hostname.replace(/^www\./, "")];
+    if (direct && !direct.test(ref)) return false;
     return u.protocol === "https:" && !!canonical(ref) &&
       !u.hash && (!u.search || (u.pathname === "/profile.php" && /^\?id=\d+$/.test(u.search))) &&
       !/\.(localhost|internal|local|lan|home)$/.test(u.hostname) &&
@@ -32,9 +50,12 @@ export function extract(text: string, authorUrl?: string): Contact[] {
       country: p.number.country ? region.of(p.number.country) : undefined,
     });
   }
-  for (const m of text.matchAll(/[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}/gi)) {
-    const ref = m[0].toLowerCase().replace(/\.$/, "");
-    if (!/@(example|test|domain|email)\./.test(ref))
+  // Validate the complete token. A valid suffix of a different address must
+  // never become a permission grant for that suffix.
+  for (const token of text.split(/[\s,;:()<>\[\]"]+/u)) {
+    if (!token.includes("@")) continue;
+    const ref = token.toLowerCase().replace(/[.!?]$/, "");
+    if (emailAddress.safeParse(ref).success && !/@(example|test|domain|email)\./.test(ref))
       out.set(ref, { channel: "Email", ref });
   }
   for (const m of [...text.matchAll(socialHosts)].map((m) => m[0]).concat(authorUrl ?? [])) {
@@ -67,7 +88,7 @@ export function platform(ref: string) {
 }
 // Direct-message link; Reddit is the only platform that accepts a pre-filled message in the URL.
 export function dmLink(ref: string, body: string) {
-  const reddit = ref.match(/reddit\.com\/(?:user|u)\/([\w-]{3,20})/i);
+  const reddit = ref.match(redditUser);
   if (reddit)
     return (
       "https://www.reddit.com/message/compose/?to=" +
@@ -77,7 +98,7 @@ export function dmLink(ref: string, body: string) {
       "&message=" +
       encodeURIComponent(body)
     );
-  const ig = ref.match(/instagram\.com\/([\w.]{1,30})\/?$/i);
+  const ig = ref.match(instagram);
   if (ig) return "https://ig.me/m/" + ig[1];
   return ref;
 }
