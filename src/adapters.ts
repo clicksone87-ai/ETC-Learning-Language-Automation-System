@@ -241,6 +241,18 @@ function webPublication(r: any) {
     r.metadata?.["article:published_time"]);
 }
 
+// SearXNG may return a Google navigation wrapper instead of a destination.
+// Never visit the wrapper or treat an opaque token as a link to a learner.
+function searchLink(row: any) {
+  const link = row.url;
+  if (row.engine !== "google" || typeof link !== "string" ||
+      !/^(?:https?:\/\/(?:www\.)?google\.com|http:\/\/)?\/url\?/i.test(link)) return link;
+  const query = new URLSearchParams(link.slice(link.indexOf("?") + 1));
+  const targets = [...query.getAll("q"), ...query.getAll("url")];
+  if (targets.length !== 1 || !/^https?:\/\/[^/]/i.test(targets[0])) return null;
+  try { return canonical(targets[0]); } catch { return null; }
+}
+
 // A pinned or reordered hit is not a cursor. Keep only bounded hashes
 // of previously observed identifiers, including an old single-ID checkpoint.
 function ranked(items: Item[], previous?: string) {
@@ -383,10 +395,11 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           events = data.results.filter((r: any) => (typeof r?.url === "string" && r.url) ||
             (id === "google" && r?.url === undefined && typeof r?.title === "string")).map((r: any) => ({
             text: clean((r.title ?? "") + " " + (r.content ?? "")),
-            url: r.url,
+            url: searchLink(r),
             published: webPublication(r),
           }));
           if (data.results.length && !events.length) throw Error("Invalid search response");
+          events = events.filter(row => row.url !== null);
           break;
         case "bluesky":
           events = data.posts.filter((p: any) => p?.uri && typeof p.record?.text === "string").map((p: any) => {

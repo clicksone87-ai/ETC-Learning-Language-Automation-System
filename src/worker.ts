@@ -10,6 +10,7 @@ import {
   audit,
   type DB,
 } from "./db.ts";
+import { planSearches } from "./query-plan.ts";
 import { learnerQueries } from "./searches.ts";
 import { mentionsEnglishExam } from "./exams.ts";
 import { classify, itemSchema, norm, sha } from "./intent.ts";
@@ -59,19 +60,31 @@ export async function schedule() {
         from query_metrics m left join history l using(source,lang)
         left join (select source,sum(attempts) total from history group by source) t using(source)
       )
-      select distinct on(m.source) m.*,s.priority from rotation m join sources s on m.source=s.id join source_configs f on f.source=s.id join source_credentials_metadata c on c.source=s.id
- where s.enabled and c.authorized and m.enabled and m.next_run<=now()
+      select distinct on(m.source) m.*,s.priority,
+        case when s.kind in ('feed','page') and m.phrase='' and m.lang='und' and m.interval_min=360
+          then f.interval_min else m.interval_min end as poll_minutes
+      from rotation m join sources s on m.source=s.id join source_configs f on f.source=s.id join source_credentials_metadata c on c.source=s.id
+ where s.enabled and c.authorized and m.enabled
+ -- A seeded page/feed has one empty query. The old scheduler assigned the
+ -- default six-hour phrase rotation on top of its configured poll interval.
+ -- Recognize that exact legacy timestamp only, never a custom deferral.
+ and (m.next_run<=now() or (s.kind in ('feed','page') and m.phrase='' and m.lang='und'
+      and m.interval_min=360 and m.next_run=f.last_poll+interval '6 hours'))
  and (f.retry_after is null or f.retry_after<now()) and (last_poll is null or last_poll+make_interval(mins=>f.interval_min)<now())
- and (f.monthly_cap is null or (select count(*) from discovery_runs r where r.source=s.id and r.created>=date_trunc('month',now())) < f.monthly_cap)
+ and (f.monthly_cap is null or coalesce((select sum(calls) from api_usage
+    where month=date_trunc('month',now())::date and provider in ('search:'||s.id,s.id)),0)<f.monthly_cap)
  and not exists(select 1 from worker_jobs w where w.source=m.source and state in ('ready','running'))
  order by m.source,
    (s.kind='search' and m.total%3=0 and m.lang in ('es','pt','it','ar')) desc,
    (s.kind='search' and m.total%6=1 and m.lang='en') desc,
    m.last_attempt asc nulls first, md5(m.source||m.lang),
    ((m.phrase=any($1::text[]))=(m.attempts%2=0)) desc, (m.runs=0) desc,
+   ($2::boolean and s.kind='search' and m.lang||':'||m.phrase in (
+     select unnest(selected) from search_plans where outcome='ok' and attempted>now()-interval '24 hours'
+   )) desc,
    (m.yield+extract(epoch from now()-m.next_run)/86400) desc,
    md5(m.source||m.phrase),m.id`,
-      [examPhrases],
+      [examPhrases, process.env.AI_QUERY_PLANNING === "true"],
     );
     for (const q of due) {
       if (missing(q.source).length) continue;
@@ -84,8 +97,8 @@ export async function schedule() {
         q.source,
       );
       await d.query(
-        "update discovery_queries set next_run=now()+make_interval(mins=>interval_min) where id=$1",
-        [q.id],
+        "update discovery_queries set next_run=now()+make_interval(mins=>$2) where id=$1",
+        [q.id, q.poll_minutes],
       );
       await d.query(
         "update source_configs set last_poll=now() where source=$1",
@@ -261,8 +274,14 @@ export async function execute(get = safeGet) {
         : job.queue === "discovery"
           ? "Source request or format failed"
           : "Job failed";
+    // Local transport errors rotate to another phrase instead of retrying
+    // one broken query three times and then stopping the source for a day.
+    const localSearch = job.queue === "discovery" && job.source === "search" &&
+      /^http:\/\/searxng:8080\/search$/.test(process.env.SEARX_URL ?? "") &&
+      ["Source timeout","Local source unavailable","Invalid search response",
+        "Invalid source JSON","Invalid source format"].includes(reason);
     const dead =
-      job.attempts >= 3 ||
+      localSearch || job.attempts >= 3 ||
       ["Disabled", "Source quota exhausted", "Free plan not verified", "HTTP 401", "HTTP 402", "HTTP 403", "HTTP 407", "HTTP 429", "HTTP 451"].includes(reason);
     await tx(async (d) => {
       await d.query(
@@ -282,10 +301,12 @@ export async function execute(get = safeGet) {
         await d.query(
           `update source_configs set failures=failures+1,
             retry_after=greatest(retry_after,
-              now()+make_interval(mins=>case when failures>=2 or $2 then 1440 else 30 end),
+              now()+make_interval(mins=>case
+                when $4 then (array[10,20,40,60])[least(4,failures+1)]
+                when failures>=2 or $2 then 1440 else 30 end),
               $3::timestamptz)
             where source=$1`,
-          [job.source, dead, e instanceof ProviderHttpError ? e.retryAt ?? null : null],
+          [job.source, dead, e instanceof ProviderHttpError ? e.retryAt ?? null : null, localSearch],
         );
         // These three actors share one token, account allowance and plan checks.
         if (actorSources.includes(job.source) && ["HTTP 402", "HTTP 429", "HTTP 503"].includes(reason)) {
@@ -336,6 +357,10 @@ if (
 ) {
   await migrate();
   console.log(JSON.stringify({ status: "worker started" }));
+  if (process.env.AI_QUERY_PLANNING === "true" && process.env.DISCOVERY_ENABLED === "true") {
+    void planSearches();
+    setInterval(() => { void planSearches(); }, 30 * 60_000).unref();
+  }
   while (true) {
     try {
       await schedule();

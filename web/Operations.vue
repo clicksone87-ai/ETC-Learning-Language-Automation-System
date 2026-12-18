@@ -8,6 +8,7 @@ type Writer = {
   configured: boolean;
   available: boolean;
   limits: number[];
+  managed?: boolean;
   rpm: number;
   rpd: number;
   tpm: number;
@@ -57,7 +58,7 @@ defineExpose({ show });
         <h3>Request review</h3>
         <p class="muted">Reviewers confirmed {{ confirmed }} of {{ current }} current qualified requests. Contact permission is checked separately.</p>
         <h3>AI quotas</h3>
-        <p class="muted">Usage and local limits for the last minute and 24 hours. Vendor balances may differ. Offline rules remain available.</p>
+        <p class="muted">Usage for the last minute and 24 hours. Provider-managed accounts follow service limits. Offline rules remain available.</p>
         <section v-for="w in snapshot.writers" :key="w.id">
           <div class="spread">
             <strong>{{ w.id }}</strong>
@@ -68,9 +69,10 @@ defineExpose({ show });
               ['Requests / min', w.rpm], ['Requests / day', w.rpd],
               ['Tokens / min', w.tpm], ['Tokens / day', w.tpd]
             ]" :key="i">
-              <dt>{{ label }}</dt><dd>{{ count }} / {{ w.limits[i] }}</dd>
+              <dt>{{ label }}</dt><dd>{{ count }}<template v-if="!w.managed"> / {{ w.limits[i] }}</template></dd>
             </div>
           </dl>
+          <p v-if="w.managed">Provider-managed limits</p>
           <p v-if="w.errors">Failed calls in 24 hours · {{ w.errors }}</p>
           <p v-if="w.until_at && Date.parse(w.until_at) > Date.now()">Paused until {{ timestamp(w.until_at) }}</p>
         </section>

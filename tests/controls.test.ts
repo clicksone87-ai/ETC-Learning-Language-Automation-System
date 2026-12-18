@@ -160,6 +160,29 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
       if (deleted) await migrate();
     }
   });
+  await t.test("SYNTHETIC local search rotates after format errors and honors upstream waits", async t => {
+    const q = await one(pool, "select id from discovery_queries where source='search' and enabled limit 1");
+    const prev = process.env.SEARX_URL;
+    process.env.SEARX_URL = "http://searxng:8080/search";
+    let mode = 0;
+    t.mock.method(globalThis, "fetch", async () => mode === 0
+      ? Response.json({results:[null]})
+      : new Response(null,{status:429,headers:{"Retry-After":"172800"}}));
+    try {
+      for (const [failures,minutes] of [[0,10],[1,20],[2,40],[3,60],[4,2880]]) {
+        await pool.query("update source_configs set failures=$1,retry_after=null where source='search'",[failures]);
+        if (failures === 4) mode = 1;
+        const job = await enqueue(pool,"discovery",{query:q.id},randomUUID(),10000,"search");
+        await execute();
+        const actual = await one(pool, `select w.state,w.error,round(extract(epoch from f.retry_after-now())/60)::int as minutes
+          from worker_jobs w join source_configs f on f.source=w.source where w.id=$1`,[job.id]);
+        assert.deepEqual(actual,{state:"dead",error:mode?"HTTP 429":"Invalid search response",minutes});
+      }
+    } finally {
+      if (prev) process.env.SEARX_URL=prev; else delete process.env.SEARX_URL;
+      await pool.query("update source_configs set failures=0,retry_after=null where source='search'");
+    }
+  });
   await t.test("two-week Exa and You search windows still require dates", async t => {
     const now = Date.UTC(2026,11,18,12);
     t.mock.timers.enable({apis:["Date"],now});
@@ -296,7 +319,9 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
   await t.test("SYNTHETIC explicit refusals and feed summaries cannot create automatic grants", async () => {
     for (const [source, refusal] of [["forum",""],["manual"," Please do not contact me."]]) {
       const text = "SYNTHETIC. I need help with my spoken English for work." + refusal + " learner@fixture.invalid " + randomUUID();
-      const lead = await tx(d => ingest(d,source,[{text,synthetic:true,published:new Date().toISOString()}]));
+      // This checks permission. Avoid a future timestamp if the VM clock resynchronizes.
+      const published = new Date(Date.now()-60_000).toISOString();
+      const lead = await tx(d => ingest(d,source,[{text,synthetic:true,published}]));
       assert.equal((await one(pool, "select count(*)::int n from channels where opportunity=$1 and allowed",[lead.id])).n,0);
       assert.equal((await one(pool, "select count(*)::int n from worker_jobs where queue='writing' and payload->>'lead'=$1",[String(lead.id)])).n,0);
     }
