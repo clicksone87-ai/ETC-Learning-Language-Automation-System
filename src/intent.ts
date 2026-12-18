@@ -336,31 +336,34 @@ type LocalRule = {
 };
 const localRules: Record<string, LocalRule | undefined> = {
   en: {
-    request: /\b(?:who (?:can|could|would)|(?:can|could) (?:anyone|somebody)) help (?:me|us)\b/,
+    request: /\b(?:(?:who (?:can|could|would)|(?:can|could) (?:anyone|somebody)) help (?:me|us)|(?:any |seeking )recommendations for)\b/,
+    lesson: /\brecommendations for (?:an? )?(?:(?:online|business|spoken|professional) ){0,2}english (?:tutors?|teachers?|lessons?|classes|courses?|training|coaching)\b/,
     practice: /\b(?:practi[cs]e|improve|learn) (?:my |our )?(?:spoken |speaking |business )?english\b/,
-    exclude: /\b(?:no longer looking|already found (?:an? |my )?english (?:teacher|tutor))\b/,
+    exclude: /\balready found (?:an? |my |our )?english (?:teacher|tutor)\b/,
   },
   es: {
-    request: /\b(?:alguien (?:me|nos) (?:ayuda|puede ayudar|recomienda)|quien (?:me|nos) puede ayudar)\b/,
+    request: /\b(?:alguien (?:se apunta|(?:me|nos) (?:ayuda|puede ayudar|recomienda))|quien (?:me|nos) puede ayudar|queremos)\b/,
     lesson: /\b(?:profesora?|clases?|curso) de ingles\b/,
-    practice: /\b(?:practicar|mejorar|aprender) (?:mi |el )?ingles\b/,
-    exclude: /\b(?:doy clases|ofrezco clases|ya no (?:busco|necesito))\b/,
+    practice: /\b(?:practicar|mejorar|aprender) (?:mi |nuestro |el )?ingles\b/,
+    exclude: /\b(?:doy clases|no queremos|como se (?:dice|traduce)|traducir al ingles|traduccion (?:de|al) ingles)\b/,
   },
   pt: {
-    request: /\b(?:alguem (?:me )?(?:indica|recomenda|pode (?:indicar|recomendar))|quem (?:me )?indica)\b/,
+    request: /\b(?:alguem (?:me )?(?:topa|indica|recomenda|pode (?:indicar|recomendar))|quem (?:me )?indica|precisamos|procuramos)\b/,
     lesson: /\b(?:professora?|curso|aulas?) de ingles\b/,
-    exclude: /\b(?:dou aulas|ofereco aulas|vagas abertas)\b/,
+    practice: /\b(?:treinar|praticar) (?:conversacao em )?ingles\b/,
+    exclude: /\b(?:dou aulas|vagas abertas|nao (?:precisamos|procuramos)|traducao para (?:o )?ingles)\b/,
   },
   fr: {
-    request: /\b(?:qui|quelqu['’]un) (?:peut|pourrait) (?:m['’]aider|nous aider)\b/,
+    request: /\b(?:(?:qui|quelqu['’]un) (?:peut|pourrait) (?:m['’]aider|nous aider)|(?:on|je) cherche|nous cherchons)\b/,
+    lesson: /\b(?:formation|cours) (?:en |d['’])anglais\b/,
     practice: /\b(?:travailler|ameliorer|pratiquer|apprendre) (?:mon |notre |l['’])anglais\b/,
-    exclude: /\b(?:je donne des cours|plus besoin|je ne cherche (?:plus|pas))\b/,
+    exclude: /\b(?:je donne des cours|plus besoin|je ne cherche (?:plus|pas)|(?:travail|poste|emploi) (?:comme |de |en tant que )(?:prof(?:esseur)?|enseignant|formateur))\b/,
   },
   de: {
-    request: /\b(?:ich suche|ich brauche|wer (?:mochte|kann|will) mit mir)\b/,
-    lesson: /\benglisch(?:kurs|unterricht|nachhilfe|lehrer)/,
+    request: /\b(?:ich (?:suche|brauche)|wir (?:suchen|brauchen)|kennt jemand|wer (?:mochte|kann|will) mit mir)\b/,
+    lesson: /\benglisch(?:kurse?|unterricht|nachhilfe|training|lehrerin|lehrer)\b/,
     practice: /\benglisch (?:sprechen )?(?:uben|lernen)\b/,
-    exclude: /\b(?:suche nicht|biete (?:einen )?englisch\w*|wir stellen ein)\b/,
+    exclude: /\b(?:suche nicht|(?:suchen|brauchen) (?:kein\w*|nicht)|biete (?:einen )?englisch\w*|wir stellen ein|stelle als englischlehrer\w*|englischlehrer\w* (?:fur|an) unser\w* schule)\b/,
   },
   it: {
     request: /\b(?:vorrei|mi consigliate|mi potete consigliare)\b/,
@@ -369,60 +372,77 @@ const localRules: Record<string, LocalRule | undefined> = {
     exclude: /\b(?:non (?:vorrei|voglio|cerco)|offro lezioni|insegno inglese)\b/,
   },
   ar: {
-    request: /(?:مين|من) (?:يقدر|يستطيع|ممكن) (?:ان )?يساعدني/,
-    practice: /(?:اتمرن|اتدرب|امارس|اتعلم).{0,24}انجليز/,
-    exclude: /(?:اعطي|اقدم) دروس|مطلوب مدرس/,
+    request: /(?:مين|من) (?:يقدر|يستطيع|ممكن) (?:ان )?يساعدني|نبحث عن|نحتاج|بدور على/,
+    lesson: /(?:دورة|دروس|مدرس|كورس) (?:ال)?(?:لغة |اللغة )?(?:ال)?انجليز/,
+    practice: /(?:اتمرن|اتدرب|امارس|اتعلم).{0,32}انجليز/,
+    exclude: /(?:اعطي|اقدم) دروس|مطلوب مدرس|لا (?:نحتاج|نبحث)|(?:كنت|كنا) (?:ابحث|نبحث).{0,60}(?:وجدت|وجدنا|لقيت)|(?:مترجم|ترجمة) (?:الى )?(?:ال)?انجليز/,
   },
   hi: {
-    request: /(?:प्रैक्टिस|अभ्यास) करन[ाी] है/,
-    practice: /अंग्रेजी.{0,16}(?:प्रैक्टिस|अभ्यास)/,
-    exclude: /(?:आप|तुम)[^?।\n]{0,36}चाहते|क्लास में शामिल हों|भर्ती|आवेदन करें|नहीं (?:चाह|सीख|करन)/,
+    request: /(?:प्रैक्टिस|अभ्यास) करन[ाी] है|चाहिए|सुझाइए/,
+    lesson: /(?:अंग्रेजी|इंग्लिश).{0,32}(?:टीचर|ट्यूटर|कोर्स|क्लास)/,
+    practice: /(?:अंग्रेजी|इंग्लिश).{0,24}(?:प्रैक्टिस|अभ्यास)/,
+    exclude: /(?:आप|तुम)[^?।\n]{0,36}चाहते|(?:क्लास|बैच) में (?:शामिल हों|जुडिए)|पहली क्लास मुफ्त|भर्ती|आवेदन करें|नहीं (?:सीख|करन)|अनुवादक/,
   },
   ur: {
-    request: /سیکھنا ہے|مشق کرنی ہے|تجویز کریں|کوئی بتا/,
-    lesson: /انگریزی.{0,32}(?:استاد|کلاس|ٹیوٹر)/,
-    practice: /انگریزی.{0,20}(?:سیکھنا ہے|مشق کرنی ہے)/,
-    exclude: /(?:اسکول|سکول|اکیڈمی) (?:کو|کے لیے).{0,32}استاد|امیدوار|سی وی جمع|نہیں (?:چاہ|سیکھ)|ضرورت نہیں/,
+    request: /سیکھنا ہے|مشق کرنی ہے|تجویز کریں|کوئی بتا|درکار ہے|چاہیے/,
+    lesson: /(?:انگریزی|انگلش).{0,32}(?:استاد|کلاس|ٹیوٹر|کورس)|(?:ٹیوٹر|استاد).{0,24}(?:انگریزی|انگلش) سکھا/,
+    practice: /(?:انگریزی|انگلش).{0,20}(?:سیکھنا ہے|مشق کرنی ہے)/,
+    exclude: /(?:اسکول|سکول|اکیڈمی) (?:کو|کے لیے).{0,32}استاد|امیدوار|سی وی جمع|نہیں سیکھ|داخلہ لیں|رجسٹر کریں|اسامی خالی/,
   },
   zh: {
-    request: /谁(?:能|可以)?推荐|求推荐|请推荐|想找/,
-    lesson: /(?:英语|英文)(?:口语|听力|写作|阅读)?(?:老师|课程?|培训班|辅导班)/,
-    exclude: /招生|招聘|(?:现在|立即|欢迎|马上)报名|名额有限|还剩.{0,4}名额|看过来|不(?:想找|用推荐)/,
+    request: /谁(?:能|可以)?推荐|求推荐|请推荐|想找|想(?:给.{1,12})?报(?:名|个)?|有没有老师/,
+    lesson: /(?:英语|英文)(?:口语|听力|写作|阅读)?(?:老师|课程?|培训班|辅导班|家教)/,
+    practice: /(?:一起练习?|陪我练习?|教我用)(?:英语|英文)/,
+    exclude: /招生|招聘|(?:现在|立即|欢迎|马上)报名|名额有限|还剩.{0,4}名额|看过来|(?:快来|来听|参加我的).{0,12}(?:体验课|课程)|不(?:想找|用推荐|想报)|已经找到/,
   },
   ja: {
-    request: /教えてください|探しています|おすすめは/,
-    lesson: /(?:英会話|英語)(?:の)?(?:教室|レッスン|講座|スクール|先生)/,
-    exclude: /(?:スタッフ|受講生|生徒|会員)(?:を|の)?募集|求人|応募|受付終了|探していません/,
+    request: /教えてください|探しています|おすすめは|受けたい|方はいませんか/,
+    lesson: /(?:英会話|英語)(?:の)?(?:教室|レッスン|講座|スクール|先生|研修)/,
+    practice: /(?:英会話|英語)(?:の|を)?練習/,
+    exclude: /(?:スタッフ|受講生|生徒|会員)(?:を|の)?募集|求人|応募|受付終了|探してい(?:ません|ました|た)|(?:先生|講師|教師)(?:に(?:渡|贈|あげ)|への)/,
   },
   ko: {
-    request: /추천해\s*주세요|추천\s*부탁|찾고 있어/,
+    request: /추천해\s*주세요|추천\s*부탁|찾고 있어|해 주실 분/,
     lesson: /영어\s*(?:회화\s*)?(?:학원|수업|강좌|선생님)/,
-    practice: /영어\s*(?:말하기|회화|듣기)?\s*연습/,
-    exclude: /수강생 모집|채용|구인|가르칩니다|필요 없|찾지 않/,
+    practice: /영어\s*(?:말하기|회화|듣기)?\s*연습|영어로 모의 면접/,
+    exclude: /수강생 모집|채용|구인|가르칩니다|필요 없|찾지 않|이미 (?:구했|찾았)/,
   },
   tr: {
-    request: /\b(?:istiyorum|ariyorum|onerebilir misiniz)\b/,
-    lesson: /\bingilizce (?:kursu|dersi|ogretmeni)\b/,
-    practice: /\bingilizce(?:mi|yi)? (?:gelistirmek|ogrenmek|pratik yapmak)\b/,
-    exclude: /\b(?:istemiyorum|aramiyorum|ders veriyorum|ise alim)\b/,
+    request: /\b(?:istiyorum|istiyoruz|ariyorum|ariyoruz|onerebilir misiniz|gelistirmem gerekiyor)\b/,
+    lesson: /\bingilizce(?:si)? (?:kursu|dersi|egitimi|ogretmeni)\b/,
+    practice: /\bingilizce(?:mi|yi)? (?:gelistirme[km]|ogrenmek|(?:konusma )?prati(?:k|gi) yapmak)\b/,
+    exclude: /\b(?:istemiyorum|istemiyoruz|aramiyorum|aramiyoruz|ders veriyorum|ise alim|ogretmen araniyor)\b/,
   },
   ru: {
     // strip() removes the breve in й.
     request: /ищу|хочу|посоветуите/,
-    lesson: /репетитор[а-я]* (?:по )?англииск/,
+    lesson: /(?:репетитор|курс|урок)[а-я]* (?:по )?(?:делового |разговорного )?англииск/,
     practice: /(?:подтянуть|улучшить|выучить) (?:разговорныи |свои )?англииск/,
     exclude: /уже наш(?:ла|ел)|набираю учеников|ваканси/,
   },
   vi: {
-    request: /\b(?:(?:minh|toi) (?:can|muon)|co (?:ban|ai) nao|co ai)\b/,
+    request: /\b(?:(?:minh|toi) (?:can|muon|đang tim)|co (?:ban|ai) nao|co ai)\b/,
+    lesson: /\b(?:khoa(?: hoc)?|lop|gia su) tieng anh\b/,
     practice: /\b(?:hoc|luyen(?: noi| nghe)?) tieng anh\b/,
-    exclude: /\b(?:khong (?:can|muon)|tuyen (?:sinh|giao vien)|nhan hoc vien|day tieng anh)\b/,
+    exclude: /\b(?:khong (?:can|muon)|tuyen (?:sinh|giao vien)|nhan hoc vien|day tieng anh|muon ban lai|[dđ]ang ky ngay)\b/,
   },
   pl: {
-    request: /\b(?:szukam|chce|potrzebuje)\b/,
-    lesson: /\b(?:korepetytor\w*|lekcj\w*|kurs\w*) (?:z )?angiel/,
-    practice: /\b(?:po)?cwiczyc (?:mowienie )?(?:po )?angiel/,
-    exclude: /\b(?:nie (?:chce|szukam|potrzebuje)|udzielam korepetycji|zatrudnimy)\b/,
+    request: /\b(?:szukam|szukamy|chce|chcemy|potrzebuje|potrzebujemy|czy ktos mogłby)\b/,
+    lesson: /\b(?:korepetytor|korepetycj|lekcj|kurs|szkoleni)\w* (?:z )?angiel/,
+    practice: /\b(?:po)?cwiczyc (?:(?:mowienie|rozmowe) )?(?:po )?angiel/,
+    exclude: /\b(?:nie (?:chce|chcemy|szukamy|potrzebuje|potrzebujemy)|udzielam korepetycji|zatrudnimy|pracy jako (?:lektor|nauczyciel|korepetytor)\w*|tłumaczenia)\b/,
+  },
+  id: {
+    request: /\b(?:butuh|perlu|(?:lagi |sedang )?cari|mencari)\b/,
+    lesson: /\b(?:kursus|pelatihan|les|guru) bahasa inggris\b/,
+    practice: /\blatihan (?:bicara|ngobrol|percakapan) (?:pakai )?bahasa inggris\b/,
+    exclude: /\b(?:buka les|daftar sekarang|murid baru|(?:tidak|bukan) (?:lagi )?(?:cari|butuh)|lowongan|penerjemah)\b/,
+  },
+  th: {
+    request: /อยาก|กำลังหา|มีใครว่าง/,
+    lesson: /(?:คอร์ส|หลักสูตร|ครูสอน)ภาษาอังกฤษ/,
+    practice: /ฝึก(?:พูด|สนทนา|ฟัง)ภาษาอังกฤษ/,
+    exclude: /(?:สมัครเรียน|ลงทะเบียน).{0,16}(?:วันนี้|ตอนนี้)|รับสมัครครู|ไม่อยาก|ไม่ต้องการ/,
   },
 };
 function localRequest(text: string, rule?: LocalRule) {
@@ -463,15 +483,17 @@ export function classify(
         ? "en"
         : /انجليز/.test(t)
           ? "ar"
-          : /अंग्रेजी/.test(t)
+          : /अंग्रेजी|इंग्लिश/.test(t)
             ? "hi"
-            : /英文/.test(t)
-              ? "zh"
-              : /英会話/.test(t)
-                ? "ja"
-                : /ఇంగ్లీష్/.test(t)
-                  ? "te"
-                  : "und");
+            : /انگلش/.test(t)
+              ? "ur"
+              : /英文/.test(t)
+                ? "zh"
+                : /英会話/.test(t)
+                  ? "ja"
+                  : /ఇంగ్లీష్/.test(t)
+                    ? "te"
+                    : "und");
   const m = t.match(intent);
   const rule = localRules[lang];
   const local = localRequest(t, rule);

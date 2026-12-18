@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { fresh, social } from "../src/adapters.ts";
 import { classify, itemSchema } from "../src/intent.ts";
 import { holdout } from "./intent-holdout.ts";
+import { auditCases } from "./intent-audit.ts";
 
 const now = Date.parse("2026-12-17T10:23:45.000Z");
 const day = 86_400_000;
@@ -15,6 +16,50 @@ test("SYNTHETIC frozen multilingual requests and non-demand examples", () => {
     assert.equal(result.demand, demand, text);
     if (demand) assert.ok(result.matched, text);
     else assert.equal(result.score, 0, text);
+  }
+});
+
+test("SYNTHETIC audit exclusions and nearby ads, gifts, jobs and completed searches", () => {
+  const negatives = auditCases.filter((row) => !row.demand).map((row) => row.text);
+  for (const text of [
+    ...negatives,
+    "Any recommendations for a farewell gift for my English teacher?",
+    "¿Cómo se traduce «necesito clases de inglés» al francés?",
+    "Je cherche un emploi de professeur d'anglais pour la rentrée.",
+    "Wir suchen eine Englischlehrerin für unsere Schule.",
+    "كنا نبحث عن مدرس لغة انجليزية ووجدنا مدرسا امس.",
+    "انگلش سیکھنا چاہتے ہیں؟ ہماری اکیڈمی میں داخلہ لیں۔",
+    "इंग्लिश सीखना चाहते हैं? हमारे बैच में जुड़िए।",
+    "想学英语吗？快来参加我们的口语体验课！",
+    "英語の先生へのプレゼントを探しています。",
+    "영어 선생님은 이미 찾았어요. 새로운 교실을 찾고 있어요.",
+    "Szukam pracy jako nauczyciel angielskiego w liceum.",
+    "Cari guru bahasa Inggris? Daftar sekarang untuk kelas saya!",
+    "อยากเรียนภาษาอังกฤษไหม ลงทะเบียนเรียนวันนี้",
+  ]) {
+    const result = classify({ synthetic: true, text });
+    assert.equal(result.demand, false, text);
+    assert.equal(result.score, 0, text);
+  }
+});
+
+test("SYNTHETIC recommendations, group training and alternate spellings", () => {
+  for (const [lang, text] of [
+    ["en", "Any recommendations for an online English tutor?"],
+    ["es", "Queremos aprender inglés desde cero."],
+    ["pt", "Precisamos de aulas de inglês para três adultos."],
+    ["fr", "On cherche des cours d'anglais pour toute l'équipe."],
+    ["de", "Wir brauchen Englischkurse für unsere Schule."],
+    ["ar", "نبحث عن دورة انجليزية لمجموعة صغيرة."],
+    ["hi", "मुझे इंग्लिश का टीचर चाहिए।"],
+    ["ur", "انگلش کا کورس درکار ہے۔"],
+    ["id", "Kami perlu kursus bahasa Inggris malam hari."],
+    ["pl", "Potrzebujemy szkolenia z angielskiego."],
+  ]) {
+    const result = classify({ synthetic: true, text });
+    assert.equal(result.lang, lang, text);
+    assert.equal(result.demand, true, text);
+    assert.ok(result.matched, text);
   }
 });
 

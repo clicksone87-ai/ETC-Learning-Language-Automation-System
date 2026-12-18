@@ -3,7 +3,7 @@ import { z } from "zod";
 import { sha, itemSchema } from "./intent.ts";
 import { ingest } from "./ingest.ts";
 import { parseCSV, missing } from "./adapters.ts";
-import { one, rows, check, audit, enqueue, tx, type DB } from "./db.ts";
+import { one, rows, check, audit, enqueue, ledgerTx, type DB } from "./db.ts";
 import { cloud, limit, route, templates, type Context, type Usage } from "./writer.ts";
 import { fit, evaluate, predict } from "./model.ts";
 const env = process.env;
@@ -114,7 +114,7 @@ export async function generate(d: DB, payload: any) {
         await insertUsage(d, u);
         return;
       }
-      await tx(async (conn) => {
+      await ledgerTx(async (conn) => {
         const updated = await conn.query(
           "update ai_usage set status=$2,tokens=$3,ms=$4 where id=$1 and status='pending'",
           [reservation, u.status, u.tokens, u.ms],
@@ -136,7 +136,7 @@ export async function generate(d: DB, payload: any) {
           })
         : undefined,
     undefined,
-    (u) => tx((conn) => insertUsage(conn, u)),
+    (u) => ledgerTx((conn) => insertUsage(conn, u)),
   );
   const row = await one(
     d,
@@ -292,7 +292,7 @@ export async function action(d: DB, a: any) {
       );
       break;
     case "permission": {
-      const { lead, type, evidence, contact } = z
+      const { lead, type, evidence, contact: raw } = z
         .object({
           lead: id,
           type: channel,
@@ -300,6 +300,12 @@ export async function action(d: DB, a: any) {
           contact: z.string().trim().min(3).max(180),
         })
         .parse(a);
+      let contact = raw;
+      if (type === "WhatsApp" || type === "Phone") {
+        check(/^\+?[0-9 (.)-]+$/.test(raw), "Use a phone number with country code");
+        contact = "+" + raw.replace(/\D/g, "");
+        check(/^\+[1-9]\d{6,14}$/.test(contact), "Use a phone number with country code");
+      }
       const allowed = await one(
         d,
         "select o.id,l.qualified,l.service from opportunities o join leads l on l.id=o.id where o.id=$1 and l.active_evidence for update of o",
@@ -307,7 +313,7 @@ export async function action(d: DB, a: any) {
       );
       check(allowed, "This record is closed");
       check(
-        !(await one(d, "select 1 from suppression_list where fingerprint in (contact_hash($1),contact_hash(normalized_contact($1)))", [
+        !(await one(d, "select 1 where contact_suppressed($1)", [
           contact,
         ])),
         "Contact is suppressed",

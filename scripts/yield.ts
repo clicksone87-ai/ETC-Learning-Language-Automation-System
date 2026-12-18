@@ -12,6 +12,8 @@ const until = new Date(end).toISOString();
 const window = `created >= '${from}' and created < '${until}' and not synthetic`;
 const sql = `begin read only;
 select json_build_object(
+  'confirmationAvailable',exists(select 1 from migrations where name='014.sql' and applied <= '${from}'),
+  'services',(select coalesce(json_agg(id),'[]') from valid_services),
   'config',(select json_object_agg(key,value) from settings where key in ('min_score','weights')),
   'runs',(select json_agg(r) from (
     select source,count(*) runs,count(failure) failures,sum(results) accepted,sum(duplicates) duplicates,
@@ -23,10 +25,10 @@ select json_build_object(
   ) r),
   'leads',(select json_agg(l) from (
     select o.source,o.lang,e.body as text,e.published,o.country,o.geo_evidence as "geoEvidence",
-      o.qualified,o.service,to_jsonb(o)->>'demand_confirmed_at' as confirmed,o.stage,o.removed_at is not null removed,
+      o.qualified,to_jsonb(o)->>'demand_confirmed_at' as confirmed,o.stage,o.removed_at is not null removed,
       exists(select 1 from channels h where h.opportunity=o.id and h.allowed) contactable,
       exists(select 1 from channels h where h.opportunity=o.id and h.allowed
-         and h.evidence <> 'Posted publicly by the person in this request') confirmed_permission
+         and h.evidence <> 'Posted publicly by the person in this request') policy_permission
     from (select * from opportunities where ${window}) o
     join lateral (select body,published from raw_events where opportunity=o.id order by id limit 1) e on true
   ) l)
@@ -37,16 +39,18 @@ try {
     "compose", "--env-file", ".env.local", "exec", "-T", "postgres",
     "psql", "-XqtA", "-U", "etc", "-d", "etc", "-v", "ON_ERROR_STOP=1",
   ], { input: sql, encoding: "utf8", maxBuffer: 128 * 1024 * 1024, stdio: "pipe" });
-  const { config, runs, leads } = JSON.parse(result);
+  const { config, runs, leads, services, confirmationAvailable } = JSON.parse(result);
   const rows = leads ?? [];
   const eligible = rows.filter((x: any) =>
     !x.removed && !["Suppressed", "Archived", "Not interested"].includes(x.stage) &&
     x.qualified && fresh(x.source, { ...x, published: x.published ?? undefined }, end));
-  const passes = (x: Item & { source: string }) =>
+  const decision = (x: Item & { source: string }) =>
     classify({ ...x, published: x.published ?? undefined }, ["inbound","owned"].includes(x.source),
-      config.min_score, config.weights, end).qualified;
+      config.min_score, config.weights, end);
+  const passes = (x: Item & { source: string }) => decision(x).qualified;
   const replay = eligible.filter(passes);
   const freshUnique = rows.filter((x: any) => fresh(x.source, { ...x, published: x.published ?? undefined }, end));
+  const replayFresh = freshUnique.filter(passes);
   const totals = (runs ?? []).reduce((t: Record<string, number | null>, r: any) => {
     for (const key of Object.keys(r)) {
       if (key === "source") continue;
@@ -62,9 +66,14 @@ try {
     storedQualified: rows.filter((x: any) => x.qualified).length, eligible: eligible.length,
     datedEligible: eligible.filter((x: any) => x.published).length,
     contactable: eligible.filter((x: any) => x.contactable).length,
-    reviewerConfirmed: eligible.filter((x: any) => x.confirmed && Date.parse(x.confirmed) < end).length,
-    freshUnique: freshUnique.length, replayAllFresh: freshUnique.filter(passes).length,
-    replayRetained: replay.length, replayWithPermissionAndMatch: replay.filter((x: any) => x.confirmed_permission && x.service).length,
+    // An older installation cannot distinguish a positive demand label from a
+    // service assignment. Report unknown for any window without full coverage.
+    reviewerConfirmed: confirmationAvailable
+      ? eligible.filter((x: any) => x.confirmed && Date.parse(x.confirmed) < end).length : null,
+    freshUnique: freshUnique.length, replayAllFresh: replayFresh.length,
+    replayDated: replayFresh.filter((x: any) => x.published).length,
+    replayRetained: replay.length, replayWithPolicyPermissionAndMatch: replay.filter((x: any) =>
+      x.policy_permission && services.includes(decision(x).service)).length,
   }));
 } catch {
   console.error("Read-only cohort unavailable. Verify local Compose and the reporting window.");

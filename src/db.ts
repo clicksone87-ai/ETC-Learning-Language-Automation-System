@@ -2,18 +2,25 @@ import pg from "pg";
 import fs from "node:fs";
 import { library, phrases } from "./intent.ts";
 import { templates } from "./writer.ts";
-export const pool = new pg.Pool({
+const options = {
   connectionString: process.env.DATABASE_URL,
   max: 6,
   connectionTimeoutMillis: 5000,
   statement_timeout: 15000,
-});
-pool.on("error", () =>
+};
+// A draft request can hold the action lock while every other application
+// connection waits for it. Keep a single independent slot for its quota writes.
+export const pool = new pg.Pool(options);
+const ledger = new pg.Pool({ ...options, max: 1, allowExitOnIdle: true });
+for (const db of [pool, ledger]) db.on("error", () =>
   console.error(JSON.stringify({ error: "database connection lost" })),
 );
 export type DB = Pick<pg.PoolClient, "query">;
-export async function tx<T>(fn: (d: DB) => Promise<T>): Promise<T> {
-  const d = await pool.connect();
+export function ledgerTx<T>(fn: (d: DB) => Promise<T>) {
+  return tx(fn, ledger);
+}
+export async function tx<T>(fn: (d: DB) => Promise<T>, db = pool): Promise<T> {
+  const d = await db.connect();
   try {
     await d.query("BEGIN");
     const value = await fn(d);

@@ -34,6 +34,7 @@ test("dashboard tabs, SYNTHETIC lead contact flow and accessibility", async ({ p
   await status.click();
   const usage = page.getByRole("dialog");
   await expect(usage.getByRole("heading", { name: "AI quotas", exact: true })).toBeVisible();
+  await expect(usage.getByText(/Reviewers confirmed 0 of 0/)).toBeVisible();
   await expect(usage.getByText("gemini", { exact: true })).toBeVisible();
   await expect(usage.getByText("Tokens / day")).toHaveCount(4);
   await expect(usage.getByRole("heading", { name: "Source health", exact: true })).toBeVisible();
