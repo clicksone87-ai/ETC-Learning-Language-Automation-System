@@ -7,7 +7,7 @@ export const planners = ["gemini","groq","openrouter"] as const;
 type Planner = typeof planners[number];
 const languages = [...new Set(learnerQueries.map(x => x.lang))];
 
-// One batch per account per day. Rotate languages between providers without
+// One successful batch per account per day. Rotate languages between providers without
 // passing text, addresses, links or search history from any real lead.
 export function ballot(provider: Planner, day: number) {
   return languages.filter((_,i) => planners[(i+day)%planners.length] === provider).map(lang => {
@@ -28,13 +28,20 @@ export function decodeVotes(data:unknown, rows:ReturnType<typeof ballot>) {
   return picks;
 }
 
+// A transient failure can retry on a later planning sweep, after any provider
+// deadline. An in-flight or interrupted attempt remains claimed for a full day.
+const eligible = `search_plans.attempted <= now() - case
+  when search_plans.outcome in ('Timeout','Unavailable','HTTP 429','Invalid output')
+    or search_plans.outcome like 'HTTP 5__' then interval '5 minutes'
+  else interval '24 hours' end`;
+
 // This task runs independently of the source loop. A busy writer takes priority.
 export async function rankBatch(name:Planner, request = fetch) {
   if (process.env.AI_QUERY_PLANNING !== "true" || process.env.DISCOVERY_ENABLED !== "true" ||
       !providerLimits() || !planners.includes(name)) return;
   await tx(async d => {
     if (!(await one(d, `select 1 where not (select value::boolean from settings where key='paused')
-      and not exists(select 1 from search_plans where provider=$1 and attempted>now()-interval '24 hours')
+      and not exists(select 1 from search_plans where provider=$1 and not (${eligible}))
       and not exists(select 1 from worker_jobs where queue='writing' and state in ('ready','running'))
       and pg_try_advisory_xact_lock(6111)`,[name]))) return;
     const state = (await providers(d)).find(s => s.id === name);
@@ -44,7 +51,7 @@ export async function rankBatch(name:Planner, request = fetch) {
     // Commit the daily claim before dispatch. A restart cannot repeat a billed attempt.
     const claim = await ledgerTx(conn => one(conn,`insert into search_plans(provider,outcome)
       values($1,'pending') on conflict(provider) do update set attempted=now(),outcome='pending',selected='{}'
-      where search_plans.attempted<=now()-interval '24 hours' returning provider`,[name]));
+      where ${eligible} returning provider`,[name]));
     if (!claim) return;
     const rows = ballot(name,Math.floor(Date.now()/86400000));
     const prompt = 'Select the most natural search phrase in each row for a person requesting English tutoring, speaking practice, or exam help. Prefer first-person requests over ads, tutor offers or news. Return only JSON with one key "picks", an array of zero-based choice indices, exactly one per row in order. Row count: ' +

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pool, migrate, one, tx } from "../src/db.ts";
 import { adapter, fresh } from "../src/adapters.ts";
-import { cloud } from "../src/writer.ts";
+import { cloud, cloudCall } from "../src/writer.ts";
 import { ballot, decodeVotes, planners, rankBatch } from "../src/query-plan.ts";
 import { providers } from "../src/workflow.ts";
 
@@ -32,6 +32,28 @@ test("SYNTHETIC models can only select existing indexed phrases across 40 langua
     for (const bad of [{picks, text:"SYNTHETIC"}, {picks:[]}, null, {picks:rows.map(()=>5)},
       {picks:rows.map(()=>"0")},{picks:rows.map(()=>-1)}]) assert.equal(decodeVotes(bad,rows),undefined);
   }
+});
+
+test("SYNTHETIC Groq ranking uses a strict schema and a refill timer is not a rate rejection",async ()=>{
+  const model="openai/gpt-oss-20b";
+  Object.assign(process.env,{GROQ_API_KEY:"synthetic",GROQ_MODEL:model,AI_FREE_ONLY:"true",CONFIRMED_FREE_PROVIDERS:"groq"});
+  let body:any;
+  const p=cloud("groq",{rpm:0,rpd:0,tpm:0,tpd:0},async (_url,init)=>{
+    body=JSON.parse(String(init?.body));
+    return new Response(null,{status:400,headers:{
+      "x-ratelimit-remaining-requests":"99","x-ratelimit-reset-requests":"14m24s"
+    }});
+  });
+  let until=0;
+  await cloudCall(p,()=>p.rank!("SYNTHETIC"),()=>undefined,async u=>{until=+(u.until??0);});
+  assert.equal(body.response_format.json_schema.strict,true);
+  assert.equal(body.response_format.json_schema.schema.properties.picks.items.type,"integer");
+  assert.equal(body.include_reasoning,false);
+  assert.equal(body.max_completion_tokens,1200);
+  assert.ok(until>Date.now() && until<Date.now()+65000);
+  await p.generate([]);
+  assert.equal(body.response_format.type,"json_object");
+  assert.equal(body.max_tokens,450);
 });
 
 test("SYNTHETIC provider-managed writing and discovery share reservations, locks and 48h waits",async t=>{
@@ -81,6 +103,12 @@ test("SYNTHETIC provider-managed writing and discovery share reservations, locks
   assert.ok(writer.managed && !writer.available);
   assert.ok(+new Date(writer.until_at)>Date.now()+47*3600000);
   assert.equal(sent,2);
+  await pool.query("update search_plans set attempted=now()-interval '35 minutes' where provider='groq'");
+  await rankBatch("groq",send);
+  assert.equal(sent,2); // Retry-After still applies.
+  await pool.query("delete from quota_windows where provider='groq'");
+  await rankBatch("groq",send);
+  assert.equal(sent,3); // A temporary rejection can recover on the next sweep.
   await pool.query("delete from quota_windows where provider='groq'");
   await pool.query("delete from search_plans where provider='groq'");
 });
