@@ -1,6 +1,20 @@
 # Local upgrade verification · 18 December 2026
 
-The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `9ff98e6` runs through migration 018. Earlier snapshots below are historical. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `919b0cc` runs through migration 019. Earlier snapshots below are historical. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+
+## Release 919b0cc · 18 December 2026 · migration 019
+
+The owner's new age limits supersede the earlier policy. See [source dates](source-connectors.md) and [recorded yield](benchmark-report.md). No contact permissions, subscription settings or sending controls changed.
+
+|Check|Observed result|
+|---|---|
+|Migration and boundaries|019 replaces both age functions without editing 001–018. Synthetic tests cover exactly 7 days on social posts and 14 days on other dated records, one millisecond on either side, time zone offsets, future and missing timestamps, expiry during review and social links in imports and web results. No renewal by duplicate evidence.|
+|Queries and templates|The 22 enabled search configurations each have 447 distinct terms in 40 languages. All 40 have IELTS and TOEFL searches and draft templates. Two tag configurations have 38 terms each. Some connections still require credentials. No new discovery permissions or larger provider budgets.|
+|Review|A privacy review found missing absolute date fields and tag seeding that could revive a disabled language. Independent verification identified multilingual teacher jobs, independent non-exam requests and scheduling gaps. Additional examples caught a Romanian hiring post, an Arabic job search and missed Spanish and Portuguese exam requests. Corrected and retested. Historical cursors retained.|
+|Automated checks|Node 24.24.0, npm build, scripts/test.ps1 on disposable etc_test, 83/83 passed. The final wording correction also passed 23 targeted checks and a repeated 83/83 run. Nine Python unit tests and pip check in both environments passed. scripts/audit.ps1 found no npm vulnerabilities and preserved the 31/20/25 inventories.|
+|Browser|All three Playwright tests passed with the updated age guidance, isolated database and existing baselines. Live Chromium smoke checked six tabs, refresh, source health dialog, 13/250 daily card, event stream and mobile multilingual search. No page errors.|
+|Deployment|All four protected backup hashes passed. The original work volume retained 1,318 opportunities, 1,518 events, 28 channels and 28 drafts at cutover. The migration and worker startup completed. An early Czech exam search returned seven items, six inside the age window and zero qualified. The first Spanish web search returned one item and none passed freshness.|
+|Limitations|These checks cannot demonstrate universal language coverage or sustained delivery of 250 genuine leads daily. No native-speaker sign-off, new independent training benchmark or automatic outreach. No new Gmail jobs.|
 
 ## Release 9ff98e6 · 14:13 PKT · migration 018
 

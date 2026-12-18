@@ -1,5 +1,13 @@
 # Benchmarks · 18 December 2026
 
+## Wider windows · 18 December at 14:38 PKT
+
+At cutover, all 1,318 opportunities, 1,518 raw events, 28 channels and 28 drafts remained in place. Replacing the expiry functions on migration 019 increased current eligible records from ten to 13. The three additional records came from the existing database. No new acquisition was credited for restoring their eligibility.
+
+`node scripts/yield.ts 2026-12-18T09:38:44Z` recorded 412 runs with 33 failures over the previous 24 hours. There were 630 accepted observations, 40 duplicates and 590 unique records, 457 within the new age limits. Thirteen were still eligible by stored decisions. Ten matched the revised rules, nine of which overlapped the stored 13. Eight replay matches had dates, six had a service match and four had both. Ten records contained contact hints, none of which qualified. The dashboard showed zero confirmations and no permitted contact channels. This mixed-release interval had a gap of nearly 14 hours. The 250-per-day target remains unverified.
+
+After the new rule changes the original synthetic set found 32/32 requests. The second regression set found 48/60. The two previously inspected comparison sets found 19/30 and 10/30. No negative was scored positive in those four replays. The targeted language and exam checks are additional regression tests, not an estimate of live accuracy. Native review is still needed.
+
 ## Free-account update · 18 December at 14:11 PKT
 
 At 14:11:40 PKT, `node scripts/yield.ts 2026-12-18T09:11:40Z` measured 405 attempts, 34 failures, 639 accepted events and 45 duplicates over 24 hours. Of 594 unique observations, 351 passed current freshness checks. Ten retained a current stored qualification. Six matched current rules on replay, five had a matching service, and three had both a service match and a publication date. Seven fresh records had contact hints. None matched a qualifying learner request. The live dashboard had zero confirmed and zero permitted.

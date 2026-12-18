@@ -2,6 +2,12 @@
 
 On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
 
+## Wider searches · 18 December 2026 at 14:43 PKT
+
+Owner policy now allows social evidence for seven days and other web results for up to 14 days. This overrides the original agent archive on freshness. Daily yield still uses first discoveries in the previous 24 hours. `9d7c694` applied 019 and added 16 European languages, native exam and workplace queries, and search priority for Spanish, Portuguese, Italian and Arabic. `919b0cc` refines regional wording and recruitment exclusions. Worldwide targeting, monthly caps, suppression and human approval remain unchanged.
+
+The new limits restored three stored records, bringing the initial dashboard count from 10 to 13, with no confirmed or contactable candidates. The first live runs included Italian, Norwegian, Czech and Spanish. The 250 daily goal remains unproven. Final Node build, 83 automated tests, nine Python tests, three browser checks, npm audit, both pip checks, backup validation and live browser smoke passed. See [results](docs/testing-report.md), [search scope](docs/lead-operations.md) and [comparison](docs/benchmark-report.md).
+
 ## Free accounts and search recovery · 18 December 2026 at 14:13 PKT
 
 `9ff98e6` is deployed on 018. The owner confirmed free allowances. The private configuration permits 15 search, actor and reader identifiers and four writing providers. Billing remains unchanged. Local limits, offline fallback, contact permission, retention and schedules remain in force. X recovered after a request format fix. SearXNG recovered on Google and Naver. DDGS has a working fallback but the direct engine returned a challenge. Cloudflare verified the account token. R2 is inactive. Reddit, Threads and Telegram still need approved connections.

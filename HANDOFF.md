@@ -1,6 +1,36 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 14:14 PKT · Codex coordinator
+## Latest · 18 December 2026 · 14:44 PKT · Codex coordinator
+
+**Local 019 verified, application 919b0cc.** The owner superseded the ZIP's age rule with seven days social and up to 14 days for other searches. The 24-hour daily cohort and target 250 are unchanged. See [testing](docs/testing-report.md), [current searches](docs/lead-operations.md) and [measurement](docs/benchmark-report.md). All five services running. No external sends, Gmail jobs, billing changes or new approvals. At 14:43:55 PKT, 13 stored candidates, zero confirmed, zero contactable. The first six live jobs on 019 fetched 18 items, 11 passed freshness and zero qualified. The three recovered candidates are existing records.
+
+The 40 language configurations and native templates passed focused checks. Additional regional fixes are deployed. Final 83/83 Node, 9/9 Python, 3/3 isolated Playwright, live six-tab smoke, pip checks, audit, backup and migration checks passed. No outstanding specialist edits. Preserve cursors and reviewer decisions. Next compare a full uninterrupted 019 day after 14:39 PKT on 19 December. Still need representative real labels and permitted enquiries. Direct DuckDuckGo, account gaps and R2 status are documented. No push.
+
+## 18 December 2026 · 14:41 PKT · Codex coordinator
+
+Live browser smoke on 019 passed the six tabs, refresh, event stream and mobile multilingual searches. At 14:38:44 the 24-hour window had 590 unique observations, 457 passing the new age check, 13 eligible stored and ten replay matches. Additional synthetic review of regional wording caught two missed requests and two hiring false positives. A follow-up patch in exams, intent, europe and tests passed all 23 focused checks. Full suite and rebuild running before final refresh.
+
+## 18 December 2026 · 14:38 PKT · Codex coordinator
+
+Deployed 9d7c694 with additive migration 019 at 14:38 PKT. Protected local backup verified four files. Before and after migration, counts were 1,318 opportunities, 1,518 events, 28 channels and 28 drafts. 22 enabled search routes have 447 unique queries in 40 languages each, two tag routes have 38 each. Current stored candidates changed from 10 to 13 on the wider window, no new qualifications or confirmed contacts at this checkpoint. Languages and search phrases indicate configuration, not live country coverage. Verify live scheduling and update dated docs.
+
+## 18 December 2026 · 14:38 PKT · Codex coordinator
+
+Build and final tests before cutover passed 83/83 isolated, 9/9 Python and 3/3 Playwright. Both app and scraper images built. Local backup verified via all four hashes, no upload. Git checks passed on staged changes. Upgrade 018 to 019 at next idle point, compare stored record counts, verify rolling day separately and check actual searches. No change to account spending, permissions or external messaging.
+
+## 18 December 2026 · 14:36 PKT · Codex coordinator
+
+First isolated run passed 79 checks. Independent verification found exam-related teacher job posts and secondary exam mentions. Privacy review found dropped absolute dates and language seeding for disabled hashtags. Fixed these cases, added regression coverage including 40-language exam checks, and prioritized exam rotation within each language. Nine Python tests passed and npm audit was clean. Rerunning Node and browser tests before protected backup and deployment.
+
+## 18 December 2026 · 14:32 PKT · Codex coordinator
+
+Working on 019 with ageLimit enforcing seven days for dated social items and 14 for dated web items. Missing dates on results from a one-week provider filter leave up to one more week. Discovery and qualification specialists delivered native terms and exam rules. Draft specialist delivered 16 additional European templates. Read-only age review flagged URL, older checkpoint and undated-result risks. Integrated 40 languages, per-source rotation and exam-preparation detection. Existing cursor values and first-seen times retained. Isolated build and tests running. No change to the live 018 service yet.
+
+## 18 December 2026 · 14:24 PKT · Codex coordinator
+
+Owner superseded the previous age policy. Apply seven days to social posts including social URLs in web search and 14 days to other searches. Keep the separate 24-hour throughput metric and target 250. Extend genuine learner and exam requests across languages with emphasis on European languages, Brazilian Portuguese and Arabic. Starting clean at c97dd8a, migration 018. Three prior agent attempts reported no workspace credits. Coordinator owns integration, SQL, documentation and isolated test runs.
+
+## 18 December 2026 · 14:14 PKT · Codex coordinator
 
 Live release 9ff98e6 on 018. Read [source and account status](docs/lead-operations.md) and [verification](docs/testing-report.md). Free accounts authorized and configured with existing ceilings, no billing or sending changes. X, SearXNG and DDGS fallback confirmed. Direct DuckDuckGo challenge persists. R2 requires optional activation. Reddit, Threads and Telegram credentials absent. No further account actions taken. Tests 77/77, 3/3 browser, 8/8 Python, both pip checks and npm audit passed. No new migrations. Dashboard at 14:13 PKT shows 10/250 with zero confirmed, zero permitted and no Gmail work. Next review the full-day cohort after continuous operation and inspect dates from Jina and Context.dev before any change to freshness. Do not infer countries or permissions. Application and docs committed locally. No push.
 

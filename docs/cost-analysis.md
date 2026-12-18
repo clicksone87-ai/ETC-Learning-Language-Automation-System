@@ -1,6 +1,6 @@
 # Current cost boundary · 18 December 2026
 
-After the owner confirmed free accounts, 018 enabled the configured searches, readers and writing providers within their existing ceilings. For Apify Facebook, LinkedIn and X, the runtime rechecks the free tier, zero base fee, monthly limits and current usage. The existing local reservation ceiling is unchanged. [Apify documents the hard stop](https://docs.apify.com/account/subscriptions). For other services this relies on the owner's confirmation. The local counters cannot verify other users' spending or paid overage settings. Discovery pauses for a day on the first HTTP 402. No R2 subscription was started. See [current source checks](lead-operations.md).
+After the owner confirmed free accounts, the 018 release enabled the configured searches, readers and writing providers within their existing ceilings. For Apify Facebook, LinkedIn and X, the runtime rechecks the free tier, zero base fee, monthly limits and current usage. The existing local reservation ceiling is unchanged. [Apify documents the hard stop](https://docs.apify.com/account/subscriptions). For other services this relies on the owner's confirmation. The local counters cannot verify other users' spending or paid overage settings. Discovery pauses for a day on the first HTTP 402. No R2 subscription was started. See [current source checks](lead-operations.md).
 
 ## Earlier 017 deployment
 
