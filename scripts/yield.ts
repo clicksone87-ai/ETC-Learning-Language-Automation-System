@@ -2,7 +2,8 @@
 // exports, contact details, post bodies or changes to the stored decisions.
 import { execFileSync } from "node:child_process";
 import { classify, type Item } from "../src/intent.ts";
-import { fresh } from "../src/adapters.ts";
+import { fresh, webEngines } from "../src/adapters.ts";
+import { extract } from "../src/contacts.ts";
 
 type Observation = Omit<Item, "published" | "synthetic"> & {
   published: string | null; source: string; removed: boolean; stage: string;
@@ -73,6 +74,24 @@ try {
   const replayFresh = freshUnique.filter(x => x.decision.qualified);
   const matched = replayFresh.filter(x => x.hasService);
   const datedMatched = matched.filter(x => x.published);
+  // Count records, never addresses or numbers. A search result may include
+  // text from another page. No hint changes permission or triggers a draft.
+  const hints = freshUnique.flatMap(x => {
+    if (x.removed || ["Suppressed","Not interested"].includes(x.stage)) return [];
+    const types = new Set(extract(x.text).map(c => c.channel));
+    if (!types.has("WhatsApp") && !types.has("Email")) return [];
+    return [{ email: types.has("Email"), phone: types.has("WhatsApp"),
+      search: webEngines.includes(x.source), decision: x.decision }];
+  });
+  const contactHints = {
+    uniqueRecords: hints.length,
+    email: hints.filter(x => x.email).length,
+    phone: hints.filter(x => x.phone).length,
+    searchContext: hints.filter(x => x.search).length,
+    learnerRequests: hints.filter(x => x.decision.demand).length,
+    qualified: hints.filter(x => x.decision.qualified).length,
+    excluded: counts(hints.filter(x => !x.decision.demand).map(x => x.decision.reasons[0])),
+  };
   const totals = (runs ?? []).reduce((t: Record<string, number | null>, r: any) => {
     for (const key of Object.keys(r)) {
       if (key === "source") continue;
@@ -86,7 +105,7 @@ try {
     replayAllFresh: replayFresh.filter(x => x.source === r.source).length,
     withService: matched.filter(x => x.source === r.source).length,
     datedWithService: datedMatched.filter(x => x.source === r.source).length })));
-  console.log(JSON.stringify({ from, until, coverage, totals, unique: rows.length,
+  console.log(JSON.stringify({ from, until, coverage, totals, contactHints, unique: rows.length,
     datedUnique: rows.filter(x => x.published).length,
     storedQualified: rows.filter(x => x.qualified).length, eligible: eligible.length,
     datedEligible: eligible.filter(x => x.published).length,
