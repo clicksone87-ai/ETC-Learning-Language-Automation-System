@@ -87,10 +87,14 @@ test("PostgreSQL migrations, origin-guarded API, CRM, quota jobs and restart rec
   assert.equal((await state()).today.discovered, before.today.discovered);
   await post("draft", { lead, channelId: 99, kind: "Short" }, 400);
   await post("stage", { id: lead, stage: "Contacted" }, 400);
+  for (const contact of [nonce, "one@fixture.invalid,two@fixture.invalid", "bad..name@fixture.invalid"]) {
+    await post("permission", {lead, type: "Email", contact, evidence: "SYNTHETIC invalid address"}, 400);
+  }
+  assert.equal((await detail()).contactable, false);
   await post("permission", {
     lead,
     type: "Email",
-    contact: nonce,
+    contact: nonce + "@fixture.invalid",
     evidence: "Synthetic test only",
   });
   const l = await detail();
@@ -161,7 +165,7 @@ test("PostgreSQL migrations, origin-guarded API, CRM, quota jobs and restart rec
   await post("permission", {
     lead,
     type: "Email",
-    contact: nonce,
+    contact: nonce + "@fixture.invalid",
     evidence: "Synthetic renewed",
   });
   await post("stage", { id: lead, stage: "Suppressed" });

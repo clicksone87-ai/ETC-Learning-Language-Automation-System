@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 import { ImapFlow } from "imapflow";
-import { z } from "zod";
+import { emailAddress as address } from "./contacts.ts";
 const env = process.env;
-const address = z.email().max(254);
 export const gmailReady = () =>
   address.safeParse(env.GMAIL_USER).success && !!env.GMAIL_APP_PASSWORD?.trim() &&
   !/^[A-Z][A-Z_0-9]*=/.test(env.GMAIL_APP_PASSWORD.trim());
