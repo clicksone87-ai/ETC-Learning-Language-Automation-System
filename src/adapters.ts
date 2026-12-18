@@ -323,6 +323,17 @@ export interface SourceAdapter {
   getMetrics(): { items: number; ms: number };
   shutdown(): void;
 }
+// Apify's X actor expects Unix seconds as text and uses the legacy ISO
+// code for Indonesian. Keep the query and evidence language unchanged.
+export function xActorInput(q: Query) {
+  return {
+    searchTerms: [q.phrase + " -filter:retweets"],
+    maxItems: 20,
+    queryType: "Latest",
+    lang: q.lang === "id" ? "in" : q.lang,
+    since_time: String(Math.floor(+dayAgo() / 1000)),
+  };
+}
 export function adapter(id: string, get = safeGet): SourceAdapter {
   let next: string | undefined,
     stats = { items: 0, ms: 0 };
@@ -807,7 +818,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
                 ? { query: q.phrase, resultsCount: 20, searchType: "latest" }
                 : id === "apifyli"
                   ? { searchQueries: [q.phrase], maxPosts: 20, postedLimit: "24h", sortBy: "date" }
-                  : { searchTerms: [q.phrase + " -filter:retweets"], maxItems: 20, queryType: "Latest", lang: q.lang, since_time: Math.floor(+dayAgo() / 1000) };
+                  : xActorInput(q);
             break;
           case "telegram":
             check(/^[\d]+:[\w-]+$/.test(env.TELEGRAM_BOT_TOKEN!));

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { adapter, apifyBudget, meter, missing } from "../src/adapters.ts";
+import { adapter, apifyBudget, meter, missing, xActorInput } from "../src/adapters.ts";
 import { migrate, one, pool, tx, enqueue } from "../src/db.ts";
 import { ingest } from "../src/ingest.ts";
 import { sha } from "../src/intent.ts";
@@ -11,6 +11,18 @@ import { execute, runBatch } from "../src/worker.ts";
 import { dmLink, extract, safeProfile } from "../src/contacts.ts";
 import { reserveActor, reserveReader, reserveSearch } from "../src/usage.ts";
 import { gmailReady } from "../src/gmail.ts";
+
+test("SYNTHETIC X actor uses a string timestamp and the supported Indonesian filter", t => {
+  const now = Date.UTC(2026, 11, 18);
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const query = { phrase: "SYNTHETIC", lang: "id" };
+  assert.deepEqual(xActorInput(query), {
+    searchTerms: ["SYNTHETIC -filter:retweets"], queryType: "Latest", maxItems: 20,
+    lang: "in", since_time: String(now / 1000 - 86400),
+  });
+  assert.equal(query.lang, "id");
+  assert.equal(xActorInput({ ...query, lang: "ur" }).lang, "ur");
+});
 
 test("SYNTHETIC copied variable assignment is not a Gmail password", () => {
   process.env.GMAIL_USER = "synthetic@example.org";
@@ -167,6 +179,17 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     assert.deepEqual(waiting,{state:"ready",attempts:1});
     assert.equal(requests,0);
     await pool.query("update worker_jobs set state='dead' where id=$1",[job.id]);
+  });
+  await t.test("payment-required stops retries on the first response and pauses the route", async () => {
+    // Earlier API fixtures may have fed XML to Lemmy and left a cooldown.
+    await pool.query("update source_configs set retry_after=null,failures=0 where source='lemmy'");
+    const q = await one(pool, "select id from discovery_queries where source='lemmy' and enabled limit 1");
+    const first = await enqueue(pool, "discovery", {query:q.id}, randomUUID(), 10000, "lemmy");
+    await execute(async () => { throw new Error("HTTP 402"); });
+    const result = await one(pool, `select w.state,w.error,w.attempts,
+      f.retry_after > now()+interval '23 hours' as paused from worker_jobs w
+      join source_configs f on f.source=w.source where w.id=$1`, [first.id]);
+    assert.deepEqual(result,{state:"dead",error:"HTTP 402",attempts:1,paused:true});
   });
   process.env.DISCOVERY_ENABLED = "false";
   await pool.query("update api_usage set calls=279 where provider='lifetime:jina'");

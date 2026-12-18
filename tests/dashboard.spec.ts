@@ -45,6 +45,9 @@ test("dashboard tabs, SYNTHETIC lead contact flow and accessibility", async ({ p
   await expect(usage.getByText("gemini", { exact: true })).toBeVisible();
   await expect(usage.getByText("Tokens / day")).toHaveCount(4);
   await expect(usage.getByRole("heading", { name: "Source health", exact: true })).toBeVisible();
+  await expect(usage.getByText(/Threads user token with keyword search permission/)).toBeVisible();
+  await expect(usage.getByText(/dedicated bot to one approved chat/)).toBeVisible();
+  await expect(usage.getByText(/Reddit app approved/)).toBeVisible();
   await usage.getByRole("button", { name: "Refresh" }).click();
   await expect(usage.getByText("openrouter", { exact: true })).toBeVisible();
   await page.setViewportSize({width:390,height:844});

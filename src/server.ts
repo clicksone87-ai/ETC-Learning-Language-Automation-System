@@ -26,6 +26,30 @@ function dailyTarget() {
   const value = Number(env.DAILY_QUALIFIED_TARGET);
   return Number.isSafeInteger(value) && value > 0 ? value : 250;
 }
+// Only return fixed operator guidance. Vendor bodies and configuration values stay private.
+function sourceGuidance(id: string, status: string, failure: string | null) {
+  if (status === "Credentials missing") {
+    if (id === "reddit") return "Connect a Reddit app approved for this use with its OAuth client ID and secret.";
+    if (id === "threads") return "Connect a Threads user token with keyword search permission.";
+    if (id === "telegram") return "Connect a dedicated bot to one approved chat with message access and no webhook.";
+    return "Complete this connection in the private local settings.";
+  }
+  if (status.startsWith("Degraded")) {
+    switch (failure) {
+      case "HTTP 400": return "The provider rejected the request. Check the connector parameters.";
+      case "HTTP 401": return "The provider rejected the credentials. Check the token and its expiry.";
+      case "HTTP 402": return "The provider requires payment. Wait for free access to reset.";
+      case "HTTP 403": return "Access denied. Check the approved permissions for this account.";
+      case "HTTP 429": return "The provider is limiting requests. The worker will wait before trying again.";
+      case "Source quota exhausted": return "The local allowance has been used. A trial may have a lifetime limit.";
+      case "Free plan not verified": return "The account check could not verify a free plan with a spending limit.";
+      case "Search engines unavailable": return "SearXNG is reachable, but upstream engines did not return usable results.";
+    }
+  }
+  if (status === "Missing dates") return "Results without a required publication time were excluded.";
+  if (id === "search") return "Uses the local SearXNG service.";
+  if (id === "google" && meter(id) === "serper") return "Uses Serper with the past-week filter.";
+}
 const same = (a: unknown, b?: string) =>
   typeof a === "string" &&
   !!b &&
@@ -185,7 +209,8 @@ export function app() {
   api.get("/api/operations", async (_req, res) => {
     const [writers, sources] = await Promise.all([
       providers(pool),
-      rows(pool, `select s.id,s.name,s.kind,s.enabled,c.authorized,h.success,h.failed,f.retry_after,r.failure,r.results,r.fetched,r.fresh,r.dated
+      rows(pool, `select s.id,s.name,s.kind,s.enabled,c.authorized,h.success,h.failed,f.retry_after,r.failure,r.results,r.fetched,r.fresh,r.dated,
+          f.last_poll + make_interval(mins=>f.interval_min) as next_poll
         from sources s join source_configs f on f.source=s.id
         join source_credentials_metadata c on c.source=s.id
         left join source_health h on h.source=s.id
@@ -209,7 +234,9 @@ export function app() {
         }
         if (s.id === "google" && !meter(s.id) && !missing(s.id).length)
           status += " · SearXNG fallback";
-        return { name: s.name, status, success: s.success, retry: s.retry_after };
+        return { name: s.name, status, success: s.success, retry: s.retry_after,
+          detail: sourceGuidance(s.id, status, s.failure),
+          nextPoll: !missing(s.id).length && s.authorized ? s.next_poll : null };
       }),
     });
   });
