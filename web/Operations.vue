@@ -9,6 +9,7 @@ type Writer = {
   available: boolean;
   limits: number[];
   managed?: boolean;
+  plan?: { outcome: string; attempted: string };
   rpm: number;
   rpd: number;
   tpm: number;
@@ -62,7 +63,7 @@ defineExpose({ show });
         <section v-for="w in snapshot.writers" :key="w.id">
           <div class="spread">
             <strong>{{ w.id }}</strong>
-            <span>{{ !w.configured ? "Not configured" : w.available ? "Available" : "Paused" }}</span>
+            <span>{{ !w.configured ? "Not configured" : !w.available ? "Paused" : w.plan?.outcome === "HTTP 429" ? "Ready to retry" : "Available" }}</span>
           </div>
           <dl>
             <div v-for="([label, count], i) in [
@@ -73,6 +74,7 @@ defineExpose({ show });
             </div>
           </dl>
           <p v-if="w.managed">Provider-managed limits</p>
+          <p v-if="w.plan">Search planning · {{ w.plan.outcome === 'ok' ? "Completed" : w.plan.outcome }} · {{ timestamp(w.plan.attempted) }}</p>
           <p v-if="w.errors">Failed calls in 24 hours · {{ w.errors }}</p>
           <p v-if="w.until_at && Date.parse(w.until_at) > Date.now()">Paused until {{ timestamp(w.until_at) }}</p>
         </section>
