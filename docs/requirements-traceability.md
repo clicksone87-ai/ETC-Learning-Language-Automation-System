@@ -26,7 +26,7 @@ Each criterion earns one point when supported for its stated scope. No partial p
 
 ## Requirement statuses
 
-Completed and verified **62** · Implemented but unverified **4** · Partially completed **16** · Pending **0** · Blocked **2** · Deferred **5**
+Completed and verified **62** · Implemented but unverified **4** · Partially completed **17** · Pending **0** · Blocked **1** · Deferred **5**
 
 |ID|Original requirement|Status|Evidence or remaining work|
 |---|---|---|---|
@@ -54,7 +54,7 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R238|Multilingual discovery|Partially completed|Worldwide queries exercised. All eight replay matches in the measured day carried an English label. Actual language unverified.|
 |R239|500 unique qualified/day experimental target|Partially completed|24 hours ending 18 Dec 10:50 PKT had 1,014 unique observations, 297 age-eligible and eight replay matches. Human count unavailable. Target unproven.|
 |R240|Separate qualified from contactable|Completed and verified|Demand confirmation, service assignment and contact evidence are separate. Browser grant, revocation and false positives tested.|
-|R241|Email communication|Blocked|Owner deferred Gmail. Local email and IMAP double passed. Removed the invalid placeholder. No live credential supplied.|
+|R241|Email communication|Partially completed|Local review and simulated save passed. The worker opened Gmail Drafts read-only on 18 December. Zero email channels. Live save awaits a permitted, approved email.|
 |R242|WhatsApp communication|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|
 |R243|Phone/social workflows|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|
 |R244|Human review before outbound messaging|Completed and verified|Review approval required for mailbox save and channel links. Rechecked permission and suppression. No automatic sends.|
@@ -87,7 +87,7 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R271|Logs|Completed and verified|Heartbeat, source state, scheduler, failure logs and lease recovery. Single-worker scope.|
 |R272|Analytics|Completed and verified|Current counts, confirmation status, coverage gaps, service matches and nullable legacy review counts checked.|
 |R273|CRM|Completed and verified|Six tabs, aggregate reporting, workflow actions and contacted history tested locally.|
-|R274|Draft-review system|Completed and verified|Approval edits, stale and suppressed recipients, duplicate jobs and IMAP retry tested locally. Live Gmail remains blocked.|
+|R274|Draft-review system|Completed and verified|Approval edits, stale and suppressed recipients, duplicate jobs and IMAP retry tested locally. Live read-only access verified. See R241 for mailbox saves.|
 |R275|AI quota dashboard|Completed and verified|Worker status opens read-only quotas, source health and confirmation totals. Refresh, keyboard and phone width checked.|
 |R276|Training-data UI|Deferred|Model operations remain API-only under the simplified dashboard decision.|
 |R277|Model-management UI|Deferred|Model operations remain API-only under the simplified dashboard decision.|

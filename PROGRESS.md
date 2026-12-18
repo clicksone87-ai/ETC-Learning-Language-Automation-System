@@ -4,7 +4,9 @@ On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkp
 
 ## Running locally · 18 December 2026
 
-The owner authorized deployment and deferred Gmail. The local upgrade finished after the original noon deadline. Application `10caf3d` is running at [localhost:4317](http://localhost:4317). Web applied migrations 011–017 at 12:10 PKT. On the original volume, all 1,233 opportunities, 1,429 evidence records, 28 drafts and 28 channel decisions survived. Only migration and usage records changed in an aggregate comparison of the original columns of all 46 tables before worker startup. The existing authorized discovery schedule resumed. Cloud writing and unconfirmed metered sources are off. The private file retains the original provider selections as comments, with the invalid Gmail label cleared.
+The owner initially deferred Gmail during deployment. The local upgrade finished after the original noon deadline. Application `10caf3d` is running at [localhost:4317](http://localhost:4317). Web applied migrations 011–017 at 12:10 PKT. On the original volume, all 1,233 opportunities, 1,429 evidence records, 28 drafts and 28 channel decisions survived. Only migration and usage records changed in an aggregate comparison of the original columns of all 46 tables before worker startup. The existing authorized discovery schedule resumed. Cloud writing and unconfirmed metered sources are off. The private file retains the original provider selections as comments, with the invalid Gmail label cleared.
+
+**Gmail at 12:47 PKT.** After the owner provided the credential, the host and the recreated worker each opened Gmail Drafts read-only and counted zero messages. Worker and Gmail configuration heartbeats were current. All 28 pending drafts were social. ETC had zero email channels and zero Gmail jobs. The credential stays in the protected, ignored local configuration. No mailbox changes or email delivery.
 
 **Verification.** Node 24.24.0 install and build passed. The isolated suite passed 63/63, including the new busy worker heartbeat check. All three Chromium journeys, three focused accessibility checks, audit and disposable restart and restore passed. Protected local backups on both sides of the upgrade passed eight SHA-256 checks. Each new Windows backup is restricted to the executing account and SYSTEM. The final helper at `e78e6e6` prevents overlapping backup paths. Isolated same-timestamp, failure cleanup and recovery checks passed. No real data was restored or uploaded. See the [deployment checks](docs/testing-report.md).
 
@@ -21,7 +23,7 @@ The owner authorized deployment and deferred Gmail. The local upgrade finished a
 
 ## Current limits and remaining work
 
-Gmail is deferred. Local review and simulated saves pass. A live draft requires a valid securely provisioned credential and authorization. Reddit, direct X and several accounts and feeds require approved access. Some routes remain empty or unreliable. Mistral and R2 remain unverified. The deployment requires confirmed free access for metered routes. No paid service, new source, offsite transfer or sending was enabled. External billing remains unverified.
+Local review, simulated saves and live read-only Gmail access pass. A live save still requires a permitted email channel and approval of a real draft. Reddit, direct X and several accounts and feeds require approved access. Some routes remain empty or unreliable. Mistral and R2 remain unverified. The deployment requires confirmed free access for metered routes. No paid service, new source, offsite transfer or sending was enabled. External billing remains unverified.
 
 Review the source evidence, confirm genuine requests and record permission separately. A full day after the upgrade, compare source counters, host availability and actual decisions. Advanced generative work and model management screens remain separate. See [deployment](docs/deployment.md) and [handoff](HANDOFF.md).
 

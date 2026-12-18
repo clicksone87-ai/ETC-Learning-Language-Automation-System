@@ -1,6 +1,20 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 12:23 PKT · Codex coordinator
+## Latest · 18 December 2026 · 12:48 PKT · Codex coordinator
+
+**Gmail connected and read-only check complete.** The refreshed worker on 017 authenticated to the configured mailbox and opened Drafts read-only at 12:47 PKT. Both the host and worker counted zero messages. The dashboard showed zero email drafts. All 28 pending drafts were social. No email channels or Gmail jobs. All five services running with zero restarts and only the worker supplied with the Gmail credential. Local configuration is protected and ignored. No mailbox change, external send or cloud generation.
+
+Updated README, PROGRESS, deployment, project and management summaries, security, testing and traceability. R241 is partial until a permitted real email is reviewed, approved and saved. Original score stays 31/33. All 89 statuses, nine agent pairs, links, seven additive migrations and credential scans passed. No application or schema edits. Recheck live save only when a real approved draft exists. Rotate app passwords privately. No pending specialist work or push.
+
+## 18 December 2026 · 12:46 PKT · Codex coordinator
+
+At 12:46 PKT, read-only Gmail authentication succeeded against the configured account. Drafts contained zero messages. The ignored local configuration now has a protected access list for the current user and SYSTEM. No credential or mailbox data in Git. No running tasks, Gmail jobs or email channels. Next recreate only the worker, verify its heartbeat and repeat read-only mailbox access. No append or send authorized.
+
+## 18 December 2026 · 12:43 PKT · Codex coordinator
+
+Owner requested Gmail connection and draft verification. Local main fbe66ff on 017. All five services up. Read-only aggregate shows 28 pending social drafts, zero email channels, zero email drafts and no queued Gmail work. The chat connector and ETC mailbox differ. Coordinator checking the configured account through read-only IMAP, without a mailbox append or send. Do not record account details or credentials. No specialist edits or QA jobs active.
+
+## 18 December 2026 · 12:23 PKT · Codex coordinator
 
 **Local deployment complete. Gmail deferred by owner.** Main runs the application at 10caf3d on migration 017. The Windows backup helper is at e78e6e6. This documentation commit records the final evidence. Verify the branch with `git status --short --branch` and the latest checkpoint with `git log -1 --oneline`. No remote push, pending QA jobs or active specialist edits.
 

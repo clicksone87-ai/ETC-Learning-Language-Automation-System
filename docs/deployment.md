@@ -6,7 +6,7 @@ This build targets a Windows workstation and Linux containers under Docker Deskt
 
 The authorized 010 to 017 upgrade completed with the existing PostgreSQL and scraper data volumes. The dashboard is on [loopback port 4317](http://localhost:4317). The worker uses the existing discovery schedule and local writing rules. Leave the metered source and provider lists empty until the relevant external free limits and permissions have been verified. Keep the old backup private. See [release checks](testing-report.md).
 
-Gmail is deferred. Once the owner provisions a valid app password privately in the ignored configuration, recreate only the worker to pick up the value. Verify its heartbeat and read-only authentication separately. Use the private app password field in .env.local. The mailbox indicator only confirms configuration. A real mailbox draft requires approval. No email is sent by the application.
+The worker opened Gmail Drafts read-only on 18 December. At 12:47 PKT the folder was empty. When rotating an app password, update the protected, ignored `.env.local` privately. With the worker idle, run `docker compose --env-file .env.local up -d --no-deps --no-build --wait worker`. Verify read-only access separately because the dashboard indicator only confirms configuration. A real draft requires a permitted email channel and human approval. The application never sends email.
 
 ## Start
 
