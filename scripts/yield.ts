@@ -12,6 +12,11 @@ const until = new Date(end).toISOString();
 const window = `created >= '${from}' and created < '${until}' and not synthetic`;
 const sql = `begin read only;
 select json_build_object(
+  'coverage',(select json_build_object('firstRun',min(created),'lastRun',max(created),
+      'longestGapSeconds',round(extract(epoch from greatest(max(created-previous),
+        '${until}'::timestamptz-coalesce(max(created),'${from}'::timestamptz))),3))
+    from (select created,lag(created,1,'${from}'::timestamptz) over(order by created) as previous
+      from discovery_runs where ${window}) observed),
   'confirmationAvailable',exists(select 1 from migrations where name='014.sql' and applied <= '${from}'),
   'services',(select coalesce(json_agg(id),'[]') from valid_services),
   'config',(select json_object_agg(key,value) from settings where key in ('min_score','weights')),
@@ -39,7 +44,7 @@ try {
     "compose", "--env-file", ".env.local", "exec", "-T", "postgres",
     "psql", "-XqtA", "-U", "etc", "-d", "etc", "-v", "ON_ERROR_STOP=1",
   ], { input: sql, encoding: "utf8", maxBuffer: 128 * 1024 * 1024, stdio: "pipe" });
-  const { config, runs, leads, services, confirmationAvailable } = JSON.parse(result);
+  const { config, runs, leads, services, confirmationAvailable, coverage } = JSON.parse(result);
   const rows = leads ?? [];
   const eligible = rows.filter((x: any) =>
     !x.removed && !["Suppressed", "Archived", "Not interested"].includes(x.stage) &&
@@ -51,6 +56,7 @@ try {
   const replay = eligible.filter(passes);
   const freshUnique = rows.filter((x: any) => fresh(x.source, { ...x, published: x.published ?? undefined }, end));
   const replayFresh = freshUnique.filter(passes);
+  const hasService = (x: Item & { source: string }) => services.includes(decision(x).service);
   const totals = (runs ?? []).reduce((t: Record<string, number | null>, r: any) => {
     for (const key of Object.keys(r)) {
       if (key === "source") continue;
@@ -61,7 +67,7 @@ try {
   console.table((runs ?? []).map((r: any) => ({ ...r,
     retained: eligible.filter((x: any) => x.source === r.source).length,
     replay: replay.filter((x: any) => x.source === r.source).length })));
-  console.log(JSON.stringify({ from, until, totals, unique: rows.length,
+  console.log(JSON.stringify({ from, until, coverage, totals, unique: rows.length,
     datedUnique: rows.filter((x: any) => x.published).length,
     storedQualified: rows.filter((x: any) => x.qualified).length, eligible: eligible.length,
     datedEligible: eligible.filter((x: any) => x.published).length,
@@ -72,8 +78,10 @@ try {
       ? eligible.filter((x: any) => x.confirmed && Date.parse(x.confirmed) < end).length : null,
     freshUnique: freshUnique.length, replayAllFresh: replayFresh.length,
     replayDated: replayFresh.filter((x: any) => x.published).length,
+    replayWithMatch: replayFresh.filter(hasService).length,
+    replayDatedWithMatch: replayFresh.filter((x: any) => x.published && hasService(x)).length,
     replayRetained: replay.length, replayWithPolicyPermissionAndMatch: replay.filter((x: any) =>
-      x.policy_permission && services.includes(decision(x).service)).length,
+      x.policy_permission && hasService(x)).length,
   }));
 } catch {
   console.error("Read-only cohort unavailable. Verify local Compose and the reporting window.");

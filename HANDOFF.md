@@ -1,6 +1,16 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 10:44 PKT · Codex coordinator
+## Latest · 18 December 2026 · 10:53 PKT · Codex coordinator
+
+The reporter on 1d907de plus local edits passed direct strict type-check and printed a full 86,400 s gap for an empty window, 49,918.442 s through the 10:40 cutoff and 50,084.791 s for the interval ending 10:50. A premature future cutoff correctly failed and the run after 10:50 passed. For the latter day there were 1,014 unique records, 297 age-eligible and eight replay matches. Four had a service, two of those were dated. No retained match had qualifying permission and a service. No human count available.
+
+Synthetic checks showed that two spellings of the same Instagram or Reddit recipient generated the same message link but used different suppression keys. An unrelated host could also be reinterpreted as a Reddit link, and an email grant accepted a UUID. Coordinator owns 016, contacts, workflow, Gmail and focused cases. Repeat independent checks, the build, isolated tests, browser and recovery. No live activity beyond read-only aggregate queries.
+
+## 18 December 2026 · 10:49 PKT · Codex coordinator
+
+On main at 1d907de. All tests finished. The unchanged 010 pilot ran at 20:48:01 PKT on 17 December, then at 10:42:46 on 18 December, a gap of 13h 54m 45s. Host sleep and wake events overlap the gap. The worker heartbeat recovered and all five containers report zero restarts. A 24-hour window ending at 10:40 on 18 December had 957 unique records, 240 age-eligible, eight replay matches, four dated. Reviewer counts unavailable. Coordinator adding the visible coverage gap and service-fit counts to scripts/yield.ts and updating release docs. No live mutations or changes to workstation power policy.
+
+## 18 December 2026 · 10:44 PKT · Codex coordinator
 
 On main after 3a1ee0a. This commit integrates 015 and the reviewed changes below. Node 24 build passed. The last isolated run passed 57/57 including one valid Telegram text after a media-only update and the synthetic 010 to 015 upgrade. Three Chromium journeys and focused axe checks passed. Audit found 31/20/25 entries and zero npm findings. The disposable recovery stack started with discovery off, kept a synthetic record after restart and restored it with all 15 migrations after four SHA-256 checks. Test volumes removed. Pilot still on the prior build, five services running at 10:43. No active specialists or test jobs. The reporter now returns null for reviewer labels without a full window of migration 014 coverage. Earlier references to zero human confirmations mean no demonstrated confirmations, with no reliable human count. Coordinator is refreshing the read-only aggregate and reconciling reports. Live upgrade, vendor free limits, valid Gmail credential and human evidence remain open.
 
