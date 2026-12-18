@@ -2,20 +2,28 @@
 
 On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
 
-## Candidate on main
+## Running locally · 18 December 2026
+
+The owner authorized deployment and deferred Gmail. The local upgrade finished after the original noon deadline. Application `10caf3d` is running at [localhost:4317](http://localhost:4317). Web applied migrations 011–017 at 12:10 PKT. On the original volume, all 1,233 opportunities, 1,429 evidence records, 28 drafts and 28 channel decisions survived. Only migration and usage records changed in an aggregate comparison of the original columns of all 46 tables before worker startup. The existing authorized discovery schedule resumed. Cloud writing and unconfirmed metered sources are off. The private file retains the original provider selections as comments, with the invalid Gmail label cleared.
+
+**Verification.** Node 24.24.0 install and build passed. The isolated suite passed 63/63, including the new busy worker heartbeat check. All three Chromium journeys, three focused accessibility checks, audit and disposable restart and restore passed. Protected local backups on both sides of the upgrade passed eight SHA-256 checks. Each new Windows backup is restricted to the executing account and SYSTEM. The final helper at `e78e6e6` prevents overlapping backup paths. Isolated same-timestamp, failure cleanup and recovery checks passed. No real data was restored or uploaded. See the [deployment checks](docs/testing-report.md).
+
+**Current review state.** At 12:11 PKT the dashboard showed 15 open candidates, zero positive reviewer decisions and no permission-cleared channels. The upgrade kept 25 historical references pending evidence and blocked three invalid social references. By 12:17 PKT six scheduled runs completed without a failure. One dated Mastodon observation reached scoring and storage. It did not qualify. By 12:23 PKT nine runs had finished with no failures and no new qualifications. Full-day reviewer coverage starts only after 24 hours on 017. [Measurement limits](docs/benchmark-report.md) still apply.
+
+## Earlier candidate on main
 
 - At `5482fa8`, evidence supported **27 of 33 criteria (81.8%)**. At `d296911`, **31 of 33 (93.9%)** meet the same scope, including dated generation evidence for three providers. Requiring new live generations gives 28 of 33. Non-demand rejection and vendor billing protection remain partial. The [full matrix](docs/requirements-traceability.md) classifies all 89 requirements.
 - `f7de1f7` installed nine validated specialist pairs. `d4bd1db` and `7de7d87` fixed date handling, isolated dependencies, added eligibility checks and exposed source health and quotas. Instagram recovered three dates from 24 public candidates, none within 24 hours. Six Python cases and two dependency checks passed.
-- `3a1ee0a`, `1d907de` and `a9ef2df` add durable usage reservations, explicit reviewer confirmation and stronger checks on complete recipients, suppressed aliases, eligible drafts and connector retries. `45228d6` added gap and service counts. All seven SQL changes since takeover are additive. The live pilot remains on 010.
+- `3a1ee0a`, `1d907de` and `a9ef2df` add durable usage reservations, explicit reviewer confirmation and stronger checks on complete recipients, suppressed aliases, eligible drafts and connector retries. `45228d6` added gap and service counts. All seven SQL changes since takeover are additive. The live pilot was still on 010 at this checkpoint.
 - [Verification](docs/testing-report.md) passed Node 24 installation and build, **62/62** isolated tests, **3/3** Chromium journeys, three focused accessibility scans, 31/20/25 repository checks, npm audit and separate Docker recovery through 017. Independent privacy and verification reviews led to corrections and repeat testing. The optional CPU classifier smoke passed. No custom generator was trained.
 - [Pilot results](docs/benchmark-report.md) for 24 hours ending 18 December at 10:50 PKT show 1,014 unique observations, 297 age-eligible, 11 stored eligible and eight revised matches. Four matched services, two of them dated. All eight were labeled English. `544ab40` makes this breakdown reproducible. Human confirmations are unavailable. A nearly 14-hour gap coincided with host sleep. The pilot provides no support for 500 qualified leads a day.
 - `d296911` separates course inquiries from purchases, administrative requests and unrelated subjects. All 89 seed phrases and 14 focused qualification groups passed. `eb22a9b` and `82741c9` preserve two independent SYNTHETIC evaluations. On the final application they found 20 of 60 requests with two false positives among 60 other posts. Combined recall was 33.3% and precision 90.9%. The newest set alone had 20% recall. Keep the first scores separate from regression results. Obtain independent human labels before making production claims.
 
-## Blockers and remaining work
+## Current limits and remaining work
 
-Gmail rejected a placeholder. Local review and simulated saves pass. A live draft requires a valid securely provisioned credential and authorization. Reddit, direct X and several accounts and feeds require approved access. Some routes remain empty or unreliable. Mistral and R2 remain unverified. The candidate requires confirmed free access for metered routes. The existing 010 pilot continued its own schedule. No spending, new discovery, offsite transfer or sending was enabled during takeover. External billing remains unverified.
+Gmail is deferred. Local review and simulated saves pass. A live draft requires a valid securely provisioned credential and authorization. Reddit, direct X and several accounts and feeds require approved access. Some routes remain empty or unreliable. Mistral and R2 remain unverified. The deployment requires confirmed free access for metered routes. No paid service, new source, offsite transfer or sending was enabled. External billing remains unverified.
 
-Keep the pilot unchanged pending an authorized maintenance window and protected local backup. After an approved upgrade, verify the heartbeat, check current permissions and collect a complete window of labeled data. Advanced generative work and model management screens remain separate. See [deployment](docs/deployment.md) and [handoff](HANDOFF.md).
+Review the source evidence, confirm genuine requests and record permission separately. A full day after the upgrade, compare source counters, host availability and actual decisions. Advanced generative work and model management screens remain separate. See [deployment](docs/deployment.md) and [handoff](HANDOFF.md).
 
 ## History from 15 December 2026
 ## DONE

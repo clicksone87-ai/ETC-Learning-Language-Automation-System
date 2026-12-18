@@ -2,6 +2,16 @@
 
 ## Latest · 18 December 2026 · 12:23 PKT · Codex coordinator
 
+**Local deployment complete. Gmail deferred by owner.** Main runs the application at 10caf3d on migration 017. The Windows backup helper is at e78e6e6. This documentation commit records the final evidence. Verify the branch with `git status --short --branch` and the latest checkpoint with `git log -1 --oneline`. No remote push, pending QA jobs or active specialist edits.
+
+At 12:23 PKT [the local dashboard](http://localhost:4317), live event stream, operations, all five lists and summary responded. The five services were up with no restarts. The worker had processed nine scheduled runs with no failures. One dated, fresh, unique Mastodon item was classified and stored. It did not qualify. Fifteen earlier open candidates, zero explicit confirmations and no currently permitted contacts. Verify actual learning need and channel permission separately. No cloud writing, unconfirmed metered routes, automatic sending, offsite transfer or mailbox access during deployment.
+
+The original database volume remains attached. Pre-upgrade backup `backups/20261218-120927-357` and post-upgrade backup `backups/20261218-121405-408` have verified manifests and restricted Windows access. Keep them private. The comparison of all 46 original tables preserved the evidence, drafts and decisions. [Testing and recovery](docs/testing-report.md), [measurement limits](docs/benchmark-report.md) and [all requirements](docs/requirements-traceability.md) have the current details.
+
+The next Gmail step waits for secure provisioning in the ignored local configuration. Recreate the worker only after that and check read-only authentication before any separately authorized mailbox action. Keep the existing free-only limits and permission controls. New worker coverage for a 24-hour report begins at 12:11 PKT on 18 December. The first full window can be assessed after 12:11 PKT on 19 December. Check for interruptions and independent reviewer decisions. Earlier entries describing the pilot as on hold at 010 are historical.
+
+## 18 December 2026 · 12:23 PKT · Codex coordinator
+
 The pilot processed a dated Mastodon observation after the upgrade. Six runs through 12:17 PKT recorded one fresh, unique, scored observation and zero new qualifications. No cloud generation or external messaging. The 15 open candidates at 12:11 were older records.
 
 The Windows backup helper now uses a unique run ID for both host folders and container files, with cleanup around pg_dump. A concurrent simulation initially failed in one process. An isolated repeat reproduced a directory collision with identical timestamps. After the fix, two same-time exports and another two normal overlapping exports verified 16 hashes altogether. An injected missing-table failure left no temporary dump. The latest synthetic archive restored one opportunity and all 17 migrations into a fresh etc_test. Disposable volumes removed. No further application restart needed. Coordinator completing documentation and final Git checks.

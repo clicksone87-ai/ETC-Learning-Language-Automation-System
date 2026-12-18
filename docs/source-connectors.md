@@ -1,6 +1,6 @@
 # Source connectors · 18 December 2026
 
-The pilot was already running on 010. New installs start with DISCOVERY_ENABLED=false. Many database switches were seeded on by 005–009. Check source permissions and query switches through the API before enabling collection. The dashboard shows counts and latest errors. Open the header status for source health, retry times and AI quotas based on local usage. /api/state includes configuration gaps and run history.
+The 017 upgrade retained the existing authorized discovery schedule. Metered services require a separate confirmation. The installed configuration currently uses no metered readers or search accounts. Google uses the local search fallback when configured. New installs start with DISCOVERY_ENABLED=false. Many database switches were seeded on by 005–009. Check source permissions and query switches through the API before enabling collection. The dashboard shows counts and latest errors. Open the header status for source health, retry times and AI quotas based on local usage. /api/state includes configuration gaps and run history.
 
 |Route|Implementation|Evidence boundary|
 |---|---|---|

@@ -1,3 +1,38 @@
+# Local upgrade verification · 18 December 2026
+
+The owner authorized local deployment and explicitly deferred Gmail. The deployment finished after the original noon deadline. Application `10caf3d` runs through migration 017. This section supersedes earlier statements that the pilot remained on 010. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+
+## Checks before the switch
+
+|Check|Result|
+|---|---|
+|Independent review|Runtime and verification identified that a 170-second source request could outlast the one-minute worker check. The privacy review confirmed the controls needed to prevent cloud generation, metered source calls and Gmail access.|
+|Heartbeat|A separate transaction refreshes the worker and configured mailbox status every 15 seconds during a batch. Heartbeat writes cannot overlap. New refreshes stop at the four-minute job limit. The last heartbeat can remain healthy for up to one more minute. A simulated clock exercised busy, expired and failed jobs on an isolated database.|
+|Install and build|Node 24.24.0, `npm ci` with lifecycle scripts disabled, 203 packages. `npm run build` passed with 2,232 modules, 125.51 kB main JS and 49.37 kB gzip.|
+|Regression|`scripts/test.ps1` passed 63/63 on a disposable `etc_test` database in 23,620.73 ms reported by Node. No failures, skips or cancellations.|
+|Browser|`scripts/browser-test.ps1` passed all three isolated Chromium journeys in 38.1 seconds. Three focused axe scans had no findings. No new baselines.|
+|Audit|`scripts/audit.ps1` checked the 31/20/25 repository groups. npm reported zero vulnerabilities. The excluded runtime was absent.|
+|Recovery rehearsal|Separate images, project, port and temporary volumes with discovery off and no production credentials. One synthetic record persisted through restart. A new isolated `etc_test` restored the record, six knowledge services and all 17 migrations. All four hashes passed. Disposable volumes removed.|
+|Image check|PowerShell initially treated Docker build progress on stderr as an error. Repeated the build in quiet mode and verified the application and scraper filesystem layers matched the rehearsed images. Prior local images retained under `before-017-20261218`.|
+
+### Follow-up backup verification
+
+The independent privacy review flagged shared temporary names and incomplete cleanup on export errors. The first concurrent rehearsal failed in one process without capturing its error. A separate forced same-timestamp run reproduced a Windows folder collision. The isolated harness also needed a duplicate encoding marker removed. The final host helper at `e78e6e6` uses unique run IDs in both locations and runs cleanup even if pg_dump fails. Two same-timestamp backups and two ordinary overlapping backups verified all 16 hashes. An intentionally missing synthetic table caused the expected export failure and left no temporary archive. The final helper produced a full archive that restored one synthetic opportunity, six knowledge services and all 17 migrations to a fresh isolated `etc_test`. Disposable services and volumes were removed. These follow-up checks used no user records.
+
+## Live deployment and read-only observations
+
+The worker and web stopped with zero ready or running jobs and zero pending batches. PostgreSQL stayed on its original volume. Before starting the replacement services the operator verified a local full dump and three subsets. After the upgrade a second local set was created. Both sets passed archive inventory, four SHA-256 checks each and Windows access checks for the directory and files. New directories grant access to the executing user and SYSTEM. No change to existing backup permissions. No live restore, external transfer, power-policy change or Windows reboot.
+
+Web applied 011–017 at 12:10 PKT before the worker resumed. Comparing order-independent digests of the original columns in 46 tables showed changes only in the migration and usage tables. The check covered 1,233 opportunities, 1,429 evidence records, 28 drafts, 28 channels and permission decisions, 39 source definitions and 2,159 queries. The original PostgreSQL and scraper volumes remained attached. The comparison excluded new columns. The updated views held 25 unconfirmed channels for evidence and blocked three invalid social references. Existing decisions and draft text remained in storage.
+
+`scripts/diagnose.ps1` passed. The worker heartbeat advanced after the migration. Five services were running with zero restarts and the configured restart policy. PostgreSQL, web and worker reported healthy. Only the dashboard port was published on loopback. GET checks verified the dashboard HTML, script and stylesheet, health, 14 daily totals, five tab totals matching the summary, quota and source status, and the live event stream. Only aggregate results were recorded. No fixtures or test writes were sent to the pilot.
+
+At 12:11 PKT there were 15 open candidates, zero explicit positive decisions and zero permission-cleared contacts. The current qualified view contained no undated social posts, expired evidence or future timestamps. Operations showed ten healthy routes based on prior success, one degraded, twelve missing credentials or feed configuration, and eleven without free-service confirmation. By 12:13 the first four scheduled runs had completed the discovery, normalization, classification and deduplication stages with no failures and zero accepted evidence. By 12:17 PKT six runs had completed with no failures. One new Mastodon observation had a date inside the 24-hour window. It was deduplicated, classified, scored and stored. It did not qualify. The count of opportunities rose to 1,234, with no new synthetic rows or failed jobs. This verifies ingestion without implying a rate. See the [overlapping 24-hour report](benchmark-report.md).
+
+The 12:23 PKT check confirmed nine completed runs across seven routes with no failures, one new unique observation and no new qualifications. Dashboard totals and the worker heartbeat were rechecked. The original provider selections remain as private comments. Runtime controls confirmed offline rules, both free-service lists empty and all four cloud adapters unavailable. The invalid assignment in the Gmail field was cleared. No Gmail login was retried. No real mailbox draft, cloud generation, automatic message or paid activation occurred during the switch. Owner access, vendor billing and independent human lead quality remain separate checks.
+
+---
+
 # Release verification · 18 December 2026
 
 The application at `d296911` on local main passed the isolated regression and recovery runs through migration 017. `eb22a9b` and `82741c9` preserve the two independent synthetic evaluations. Both are separate from the application. The existing live pilot remained on 010. The following checks supersede earlier counts below. See the [89 requirements and 33 criteria](requirements-traceability.md) and [measured outcomes](benchmark-report.md).

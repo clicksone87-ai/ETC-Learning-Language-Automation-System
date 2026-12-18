@@ -2,6 +2,12 @@
 
 This build targets a Windows workstation and Linux containers under Docker Desktop with WSL2. Docker and Compose are the core runtime prerequisites. Node 24 and npm are for host tests. First boot needs access to the pinned container images and the npm registry. The installed rules-based workflow can run offline.
 
+## Local deployment · 18 December 2026
+
+The authorized 010 to 017 upgrade completed with the existing PostgreSQL and scraper data volumes. The dashboard is on [loopback port 4317](http://localhost:4317). The worker uses the existing discovery schedule and local writing rules. Leave the metered source and provider lists empty until the relevant external free limits and permissions have been verified. Keep the old backup private. See [release checks](testing-report.md).
+
+Gmail is deferred. Once the owner provisions a valid app password privately in the ignored configuration, recreate only the worker to pick up the value. Verify its heartbeat and read-only authentication separately. Use the private app password field in .env.local. The mailbox indicator only confirms configuration. A real mailbox draft requires approval. No email is sent by the application.
+
 ## Start
 
 ```powershell
@@ -25,7 +31,7 @@ For host development only, add -f docker-compose.yml -f docker-compose.dev.yml b
 
 For an existing 010 pilot, obtain approval for a maintenance window and take a protected local backup before starting the new images. Startup applies migrations 011–017. The candidate adds evidence-age checks and usage accounting, separates explicit demand confirmation from service assignment and rechecks legacy contacts. Older approved messages remain in history. Recheck channel evidence before any use. Review discovery and cloud settings before rollout. Metered routes without explicit free-source confirmation remain unavailable. See [source controls](source-connectors.md). The mailbox indicator reflects worker configuration. Authentication requires a separate check.
 
-The scheduler depends on a running workstation and Docker Desktop. Host sleep can interrupt collection even when container restart counters remain zero. After wake, check the worker heartbeat, successful run times and the largest gap reported by `node scripts/yield.ts`. The original 24-hour and seven-day age limits still apply.
+The scheduler depends on a running workstation and Docker Desktop. Host sleep can interrupt collection even when container restart counters remain zero. After wake, check the worker heartbeat, successful run times and the largest gap reported by `node scripts/yield.ts`. The original 24-hour and seven-day age limits still apply. The first 24-hour reporting interval consisting entirely of the new worker can end at 12:11 PKT on 19 December 2026. At or after that point, the command for that fixed window is `node scripts/yield.ts 2026-12-19T07:11:00Z`. Check the largest gap before interpreting the result.
 
 ## Recovery
 
@@ -35,7 +41,7 @@ $dump = (Get-ChildItem backups/*/full.dump | Sort-Object LastWriteTime -Descendi
 .\scripts\restore.ps1 -Dump $dump
 ```
 
-Backups stay local by default. Only a separately authorized backup.ps1 -Offsite invocation can upload to R2. The restore script checks the manifest and creates a new timestamped database inside the current PostgreSQL service. Inspect the reported counts and run a read-only comparison before using recovered data. The full dump is authoritative. Settings, training and registry subset exports are additional data files with dependencies on related tables. The configuration export includes knowledge, queries, schedules, source switches and rule versions. It excludes secrets. Store credentials separately in protected storage.
+Backups stay local by default. On Windows, new backup directories grant access to the current account and SYSTEM. Each backup run has a unique identifier in the timestamped Windows directory and the temporary filenames. The script checks each archive with pg_restore --list before copying it and cleans up the container file even when the export fails. Protect older backups separately. Only a separately authorized backup.ps1 -Offsite invocation can upload to R2. The restore script checks the manifest and creates a new timestamped database inside the current PostgreSQL service. Inspect the reported counts and run a read-only comparison before using recovered data. The full dump is authoritative. Settings, training and registry subset exports are additional data files with dependencies on related tables. The configuration export includes knowledge, queries, schedules, source switches and rule versions. It excludes secrets. Store credentials separately in protected storage.
 
 The optional -ReplaceLive switch creates a safety backup and stops web and worker before restoring into the active database in a transaction. Use only after explicit approval to replace data and verification of a trusted archive. This destructive path is not part of the smoke test. Close any additional database clients. Restores invalidate saved sessions. Account for current suppression and erasure requests before re-enabling discovery. Backups contain personal data and require separate access control, encryption, expiry and an off-device copy.
 

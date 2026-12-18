@@ -1,15 +1,29 @@
 # Benchmarks · 18 December 2026
 
-## What the pilot produced
+## Measurement boundary
 
-In the 24 hours ending **18 December at 10:50 PKT**, the pilot recorded **1,014 unique observations**. Of 297 that met the age rules, **eight** passed the candidate classifier in a read-only replay. Four of the eight matched a current company service. Only two of those four had a publication date. The pilot lacks a separate positive demand decision, so the number of genuine, reviewer-confirmed leads is **unknown**. These results do not support 500 qualified requests per day.
+The local database moved to 017 on 18 December at 12:10 PKT. Each section identifies the window and version measured. Current channel counts reflect the new permission rules, so a fresh replay can differ from the stored historical figures. The new counters and positive demand decisions need a complete post-upgrade day for a comparable report. An open dashboard candidate is not a human-confirmed lead.
+
+### First scheduled activity on 017
+
+From 12:10 to 12:17 PKT, the worker completed one run each for local search, Facebook search, Lemmy, Stack Exchange, Bluesky and Mastodon. All six succeeded. The counters recorded one fetched observation after checkpoint filtering, one dated, one fresh, one accepted, no duplicates and zero new qualifications. This was a single Mastodon observation, classified and scored on the original volume. The earlier 15 eligible candidates were existing records. By 12:23 PKT nine runs had completed across seven routes. The new observation and qualification counts were unchanged. This short period does not establish a daily rate.
+
+### Overlapping day ending 18 December at 12:13 PKT
+
+The local `node scripts/yield.ts 2026-12-18T07:13:00Z` report at 12:14 PKT spans both versions. It counted 399 runs, 37 failures, 836 accepted events, 111 duplicates, 725 unique observations and 388 age-eligible records. Of 15 stored eligible candidates, 10 passed a read-only replay with the revised rules. Six matched services and three had both a service and a date. Zero of the 15 had usable contact permission. The dashboard's zero new confirmations and the report's unavailable historical total answer different questions. Only the last few minutes had the new confirmation field and collection counters. The window still includes the 13 h 54 min 45 s gap.
+
+The 10 replay matches all carried English labels. Earlier stored decisions have been preserved. Do not add results across overlapping days or present these observations as confirmed production leads.
+
+## What the 010 pilot produced
+
+In the 24 hours ending **18 December at 10:50 PKT**, the pilot recorded **1,014 unique observations**. Of 297 that met the age rules, **eight** passed the candidate classifier in a read-only replay. Four of the eight matched a current company service. Only two of those four had a publication date. The earlier pilot lacked a separate positive demand decision, so the number of genuine, reviewer-confirmed leads is **unknown**. These results do not support 500 qualified requests per day.
 
 The interval starts on 17 December at 05:50 UTC inclusive and ends on 18 December at 05:50 UTC exclusive. The longest gap between source runs was **13 h 54 min 45 s**. The last run before the gap was at 20:48:01 PKT and the next was at 10:42:46 the following morning. Windows sleep and wake events fell inside the gap. The worker resumed without a container restart. This is a calendar window with interrupted coverage. No rate has been extrapolated from its active hours.
 
 |Measure|Count|Meaning|
 |---|---:|---|
 |Recorded source runs|375|337 successes and 38 failures across 23 routes. A successful response can be empty.|
-|Fetched, dated, fresh before ingestion|Unknown|The running schema at 010 lacks these counters.|
+|Fetched, dated, fresh before ingestion|Unknown|Schema 010 lacked these counters.|
 |Accepted evidence|1,197|Includes repeat observations.|
 |Duplicate events|183|15.29% of accepted events.|
 |Unique observations|1,014|736 have a publication timestamp.|

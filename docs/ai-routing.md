@@ -1,5 +1,7 @@
 # Provider routing
 
+The local 017 deployment uses only deterministic rules. Both free-service confirmation lists are empty. Prior provider settings are retained as comments in private configuration. The rotation below remains available for separately confirmed accounts.
+
 The default order is Gemini, Groq, optional Mistral, OpenRouter, local classifier, deterministic rules. AI_PROVIDER_PRIORITY controls order. The last safe fallback is mandatory. Optional endpoints use server-side keys. No raw posts, contact IDs, credentials, customer names or URLs are prompt inputs. Cloud generation is constrained to reproducing one of two locally prepared variants. This favors factual control over creative rewriting.
 
 Configure *_API_KEY and *_MODEL only for a free-only project with no paid method or auto-upgrade. Explicitly name approved providers in CONFIRMED_FREE_PROVIDERS and keep AI_FREE_ONLY=true. A key alone has no effect. A false free-only flag disables cloud use. The application cannot determine whether an administrator later enables account billing. Recheck billing outside the application before enabling any provider. OpenRouter additionally requires :free and sets zero maximum prompt and completion price.

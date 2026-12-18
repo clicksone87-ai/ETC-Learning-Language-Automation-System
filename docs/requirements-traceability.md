@@ -8,7 +8,7 @@ Each criterion earns one point when supported for its stated scope. No partial p
 
 **Takeover at 5482fa8** earned 27/33 (81.8%) on reconstructed evidence. Prior passing runs and source inspection supported most local gates. Six lacked sufficient proof or had a demonstrated defect. Gate 8 had an uncaught gzip decoding path, 10 admitted promotional results, 12 omitted reasons from the six tabs, 13 allowed inferred profiles, 14 allowed reopening or logging closed records, and 24 lacked sufficient usage safeguards. This supports the approximate 80% estimate within this rubric. No baseline suite was rerun on a separate checkout.
 
-**Candidate at d296911** earns 31/33 (93.9%) on the same evidence rules. Gates 10 and 24 remain partial. Gates 15–17 include dated earlier generation results plus current client tests and account/model metadata. If fresh generation in this session is required, the verified count is 28/33 (84.8%). Gate 9 counts the project’s specified multilingual fixture checks. Generalization is weak on independent samples. Counting gate 9 as partial for that reason would reduce the score to 30/33 with dated provider evidence. See the [four evaluations](benchmark-report.md) at `82741c9`. No new live generation calls were made. The live stack remains on migration 010.
+**Local deployment at 10caf3d** earns 31/33 (93.9%) on the same evidence rules. Gates 10 and 24 remain partial. Gates 15–17 include dated earlier generation results plus current client tests and account/model metadata. If fresh generation in this session is required, the verified count is 28/33 (84.8%). Gate 9 counts the project’s specified multilingual fixture checks. Generalization is weak on independent samples. Counting gate 9 as partial for that reason would reduce the score to 30/33 with dated provider evidence. See the [four evaluations](benchmark-report.md) at `82741c9`. No new live generation calls were made. The owner subsequently approved the local upgrade to 017. The same gates apply to this deployment.
 
 |Gates|Candidate status|Evidence|
 |---|---|---|
@@ -54,7 +54,7 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R238|Multilingual discovery|Partially completed|Worldwide queries exercised. All eight replay matches in the measured day carried an English label. Actual language unverified.|
 |R239|500 unique qualified/day experimental target|Partially completed|24 hours ending 18 Dec 10:50 PKT had 1,014 unique observations, 297 age-eligible and eight replay matches. Human count unavailable. Target unproven.|
 |R240|Separate qualified from contactable|Completed and verified|Demand confirmation, service assignment and contact evidence are separate. Browser grant, revocation and false positives tested.|
-|R241|Email communication|Blocked|Local email and IMAP double pass. Live authentication rejected the configured placeholder.|
+|R241|Email communication|Blocked|Owner deferred Gmail. Local email and IMAP double passed. Removed the invalid placeholder. No live credential supplied.|
 |R242|WhatsApp communication|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|
 |R243|Phone/social workflows|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|
 |R244|Human review before outbound messaging|Completed and verified|Review approval required for mailbox save and channel links. Rechecked permission and suppression. No automatic sends.|
@@ -82,7 +82,7 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R266|Deduplication|Completed and verified|Source IDs, digests, URLs, similar text, concurrent replay and retained original evidence tested.|
 |R267|Source evidence|Completed and verified|Source IDs, digests, URLs, similar text, concurrent replay and retained original evidence tested.|
 |R268|Company knowledge base|Completed and verified|Dated website review and company_knowledge seed, six entries including inactive events. No new website crawl.|
-|R269|Source health|Completed and verified|Heartbeat, failures, source status and coverage reporting verified. The pilot went nearly 14 hours without a run during host sleep.|
+|R269|Source health|Completed and verified|Verified heartbeat and six completed scheduled runs, including one fresh item. Busy jobs refresh within the lease. Host sleep still interrupts discovery.|
 |R270|Queues / scheduler|Completed and verified|Heartbeat, source state, scheduler, failure logs and lease recovery. Single-worker scope.|
 |R271|Logs|Completed and verified|Heartbeat, source state, scheduler, failure logs and lease recovery. Single-worker scope.|
 |R272|Analytics|Completed and verified|Current counts, confirmation status, coverage gaps, service matches and nullable legacy review counts checked.|
@@ -94,9 +94,9 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R278|Docker|Completed and verified|Windows Docker Desktop, isolated startup, persistence, backup, recovery and regression runs.|
 |R279|Local Windows / WSL2|Completed and verified|Windows Docker Desktop, isolated startup, persistence, backup, recovery and regression runs.|
 |R280|Secrets management|Partially completed|Scoped Compose environment and Git scans. Shared database role and third-party session access remain.|
-|R281|Persistence|Completed and verified|Disposable restart retained the synthetic opportunity. Upgrade fixture preserved prior evidence and approval history from 010.|
-|R282|Backup/restore|Completed and verified|Four hashes verified. Fresh isolated etc_test restored one synthetic opportunity and 17 migrations. No live or offsite restore.|
-|R283|Tests / QA|Completed and verified|62/62 isolated Node tests, 3/3 Chromium journeys and six scraper cases. See testing-report.md for scope.|
+|R281|Persistence|Completed and verified|Disposable restart retained the synthetic opportunity. Compared original columns in 46 tables during the 010 to 017 deployment. Only migration and usage history changed.|
+|R282|Backup/restore|Completed and verified|All eight live backup hashes and access checks passed. Isolated etc_test restored one synthetic opportunity and 17 migrations. No live or offsite restore.|
+|R283|Tests / QA|Completed and verified|63/63 isolated Node tests, 3/3 Chromium journeys and six scraper cases. See testing-report.md for scope.|
 |R284|Evaluate TypeScript/Node|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
 |R285|Evaluate Go|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
 |R286|Evaluate Rust|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|

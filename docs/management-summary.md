@@ -16,4 +16,4 @@ In the 24 hours ending at 10:50 PKT on 18 December 2026, the pilot recorded 1,19
 
 On two independent synthetic samples, the final classifier found only 20 of 60 requests and raised two false alarms among 60 other posts. Keep a human reviewer involved and sample rejected posts to quantify missed requests.
 
-The live stack has not been upgraded. Gmail authentication failed. Metered sources require confirmed free access. See [project status](project-status.md).
+The owner-approved local upgrade completed on 18 December. All five services are running. At 12:11 PKT the dashboard showed 15 open candidates, zero explicit confirmations and no permitted contacts. Older draft history is intact. The updated rules withhold inferred and invalid channels. The owner deferred Gmail. Local drafting is available and metered services remain off. See [project status](project-status.md).
