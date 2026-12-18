@@ -1,6 +1,28 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 12:08 PKT · Codex coordinator
+## Latest · 18 December 2026 · 12:23 PKT · Codex coordinator
+
+The pilot processed a dated Mastodon observation after the upgrade. Six runs through 12:17 PKT recorded one fresh, unique, scored observation and zero new qualifications. No cloud generation or external messaging. The 15 open candidates at 12:11 were older records.
+
+The Windows backup helper now uses a unique run ID for both host folders and container files, with cleanup around pg_dump. A concurrent simulation initially failed in one process. An isolated repeat reproduced a directory collision with identical timestamps. After the fix, two same-time exports and another two normal overlapping exports verified 16 hashes altogether. An injected missing-table failure left no temporary dump. The latest synthetic archive restored one opportunity and all 17 migrations into a fresh etc_test. Disposable volumes removed. No further application restart needed. Coordinator completing documentation and final Git checks.
+
+## 18 December 2026 · 12:16 PKT · Codex coordinator
+
+The upgraded pilot continues running at 017. Post-upgrade backup backups/20261218-121405-408 passed four SHA-256 and access checks. All 89 statuses and 33 acceptance statements reconciled. Original held-out examples unchanged. The latest independent privacy review identified fixed temporary filenames in the backup helper and incomplete cleanup on a failed dump. No data loss observed in either deployed backup. Coordinator addressing only host-side backup isolation and repeating an isolated disposable recovery, with no changes to running services. No active specialist edits.
+
+## 18 December 2026 · 12:11 PKT · Codex coordinator
+
+Owner-approved local cutover on 10caf3d succeeded. Web, worker, PostgreSQL, search and scraper containers are up. The 017 worker heartbeat advanced after migration and two scheduled source runs completed by 12:11 PKT. The diagnostic script passed. Verified dashboard HTML, both assets, health, 14-day summary, five tab totals, operations view and event stream on loopback. The dashboard showed 15 open, zero confirmed and no contactable candidates. The earlier 24-hour counts are historical. Cloud generation and unconfirmed metered sources are disabled. Gmail is deferred. Current account and SYSTEM alone have access to the new 010 backup. Coordinator checking ongoing source activity and reconciling release reports. No pending specialist work.
+
+## 18 December 2026 · 12:10 PKT · Codex coordinator
+
+Web and scrapers upgraded on the original 010 database. All migrations through 017 applied. Compared the original columns in 46 tables while the worker was stopped. Only migrations and api_usage changed. Original channels and 28 drafts remain stored. No channel eligible, 25 channels require evidence. No historical permission was rewritten into new approval. Coordinator starting the worker and verifying read-only operational status and real counter updates.
+
+## 18 December 2026 · 12:09 PKT · Codex coordinator
+
+Application 10caf3d. Worker and web stopped with no active or queued jobs and no pending batches. Protected backup backups/20261218-120927-357 verified all four SHA-256 values, archive inventories and directory and file access. The existing 010 database has 1,233 opportunities, 1,429 evidence records, 28 channels, 28 permissions, 28 drafts and 2,159 queries. Coordinator starting web and scrapers only before comparing stored data and starting worker. Do not replace the PostgreSQL volume.
+
+## 18 December 2026 · 12:08 PKT · Codex coordinator
 
 Isolated browser tests passed 3/3 in 38.1 seconds with three clean focused scans. Isolated recovery restored a synthetic record and 17 migrations after verifying four dump hashes. Windows permissions on that backup directory and archive were restricted to the executing user and SYSTEM. The initial image build wrapper treated Docker progress on stderr as an error. A quiet build returned success and both application and scraper filesystem layers match the isolated images. Old images tagged before-017-20261218. Privately retained the previous provider settings as comments, selected rules, emptied both cloud confirmation lists and cleared only the verified invalid Gmail label. All real credentials unchanged. No active QA jobs.
 
