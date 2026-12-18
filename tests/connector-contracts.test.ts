@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { test } from "node:test";
+import { ProviderHttpError } from "../src/http.ts";
 import { adapter, fresh } from "../src/adapters.ts";
 import { extract } from "../src/contacts.ts";
 import { migrate, one, pool } from "../src/db.ts";
@@ -70,13 +71,15 @@ test("SYNTHETIC ranked web results survive a familiar first URL, deduplicate and
 test("SYNTHETIC DuckDuckGo keeps new lower-ranked results and propagates throttling", async t => {
   process.env.SCRAPERS_URL = "http://synthetic.invalid";
   const items = ["first", "new"].map(id => ({ text, synthetic: true, url: "https://example.org/" + id }));
-  const replies = [Response.json({ items }), Response.json({ items }), new Response(null, { status: 429 })];
+  const replies = [Response.json({ items }), Response.json({ items }), new Response(null, { status: 429, headers:{"Retry-After":"172800"} })];
   const calls = t.mock.method(globalThis, "fetch", async () => replies.shift()!);
   const source = adapter("duckduckgo");
   const page = await source.discover({ ...query, checkpoint: items[0].url });
   assert.deepEqual(page.items.map(i => i.url), [items[1].url]);
   assert.deepEqual((await source.discover({ ...query, checkpoint: page.checkpoint })).items, []);
-  await assert.rejects(source.discover(query), /HTTP 429/);
+  await assert.rejects(source.discover(query), (error: unknown) =>
+    error instanceof ProviderHttpError && error.message === "HTTP 429" && !!error.retryAt &&
+    error.retryAt.getTime() > Date.now() + 171000000);
   assert.equal(calls.mock.callCount(), 3);
 });
 

@@ -5,7 +5,7 @@ import { check, one, pool, tx, type DB } from "./db.ts";
 const shared = new Set(["jina", "contextdev", "crawl4ai", "firecrawl"]);
 async function capacity(d: DB, source: string, service: string) {
   const config = await one(d,
-    "select monthly_cap from source_configs where source=$1 for update", [source]);
+    "select monthly_cap from source_configs where source=$1 and (retry_after is null or retry_after<=now()) for update", [source]);
   if (!config?.monthly_cap || config.monthly_cap < 1) return false;
   const usage = await one(d, `select coalesce(sum(calls),0)::int lifetime,
       coalesce(sum(calls) filter(where month=date_trunc('month',now())::date),0)::int monthly

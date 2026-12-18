@@ -9,6 +9,21 @@ import app
 
 
 class SearchTests(unittest.TestCase):
+    def test_synthetic_bridge_passes_only_supported_wait_headers(self):
+        for status, value, permitted in [
+                (429, "172800", True), (503, "Fri, 18 Dec 2026 12:00:00 GMT", True),
+                (503, "120\r\nInjected: yes", False), (403, "120", False), (404, "120", False)]:
+            handler = MagicMock()
+            handler.path = "/search?source=synthetic"
+            handler.reply = lambda *args: app.Handler.reply(handler, *args)
+            error = app.urllib.error.HTTPError("https://synthetic.invalid", status, "private", {"Retry-After": value}, None)
+            with patch.dict(app.SOURCES, {"synthetic": MagicMock(side_effect=error)}):
+                app.Handler.do_GET(handler)
+            handler.send_response.assert_called_once_with(502 if status == 404 else status)
+            waits = [c.args[1] for c in handler.send_header.call_args_list if c.args[0] == "Retry-After"]
+            self.assertEqual(waits, [value] if permitted else [])
+            self.assertNotIn(b"private", handler.wfile.write.call_args.args[0])
+
     def test_late_groups_survive_cap(self):
         stamp = datetime.now(timezone.utc).isoformat()
         batches = [[{"group": i, "published": stamp} for _ in range(10)] for i in range(10)]

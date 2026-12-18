@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ProviderHttpError } from "../src/http.ts";
 import { randomUUID } from "node:crypto";
 import { adapter, apifyBudget, meter, missing, xActorInput } from "../src/adapters.ts";
 import { migrate, one, pool, tx, enqueue } from "../src/db.ts";
@@ -188,6 +189,16 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     assert.equal((await Promise.all([reserve(),reserve()])).filter(Boolean).length,1);
     assert.equal((await one(pool, "select sum(calls)::int n from api_usage where provider='search:searchapi'")).n,100);
   });
+  await t.test("shared search and reader reservations respect the provider cooldown", async () => {
+    await pool.query("update source_configs set retry_after=now()+interval '1 day' where source='firecrawl'");
+    try {
+      assert.equal(await reserveReader(pool,"firecrawl",150),false);
+      assert.equal(await reserveSearch("firecrawl","firecrawl"),false);
+      assert.equal((await one(pool, "select count(*)::int n from api_usage where provider in ('firecrawl','search:firecrawl')")).n,0);
+    } finally {
+      await pool.query("update source_configs set retry_after=null where source='firecrawl'");
+    }
+  });
   await t.test("reader and search contend for a single shared allowance", async () => {
     await pool.query("insert into api_usage values('search:firecrawl',date_trunc('month',now()),279)");
     const results = await Promise.all([reserveSearch("firecrawl","firecrawl"),reserveReader(pool,"firecrawl",150)]);
@@ -196,6 +207,26 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     const limited = () => reserveReader(pool,"SYNTHETIC",1);
     assert.equal((await Promise.all([limited(),limited()])).filter(Boolean).length,1);
     assert.equal((await one(pool, "select calls from api_usage where provider='SYNTHETIC'")).calls,1);
+  });
+  await t.test("shared Apify plan limit pauses all actors without starting a run", async t => {
+    const q = await one(pool, "select id from discovery_queries where source='apifyx' and enabled limit 1");
+    process.env.CONFIRMED_FREE_SOURCES = "searchapi,apifyx";
+    process.env.APIFY_TOKEN = "SYNTHETIC";
+    const calls = t.mock.method(globalThis,"fetch",async () =>
+      new Response(null, { status:429, headers:{"Retry-After":"172800"} }));
+    try {
+      await pool.query("update source_configs set retry_after=null where source like 'apify%'");
+      const attempt = await enqueue(pool, "discovery", {query:q.id}, randomUUID(), 10000, "apifyx");
+      await execute();
+      assert.equal(calls.mock.callCount(),1);
+      assert.equal((await one(pool,"select error from worker_jobs where id=$1",[attempt.id])).error,"HTTP 429");
+      assert.equal((await one(pool, "select count(*)::int n from source_configs where source like 'apify%' and retry_after>now()+interval '47 hours'")).n,3);
+      assert.equal((await one(pool,"select count(*)::int n from api_usage where provider='apify:cents'")).n,0);
+    } finally {
+      delete process.env.APIFY_TOKEN;
+      process.env.CONFIRMED_FREE_SOURCES = "searchapi";
+      await pool.query("update source_configs set retry_after=null,failures=0 where source like 'apify%'");
+    }
   });
   await t.test("competing actors cannot reuse a stale balance", async () => {
     const attempts = await Promise.allSettled([reserveActor(4.40,4.5),reserveActor(4.40,4.5)]);
@@ -215,6 +246,38 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     assert.deepEqual(waiting,{state:"ready",attempts:1});
     assert.equal(requests,0);
     await pool.query("update worker_jobs set state='dead' where id=$1",[job.id]);
+  });
+  await t.test("provider deadlines survive manual retries and older dedup work", async () => {
+    const q = await one(pool, "select id from discovery_queries where source='lemmy' and enabled limit 1");
+    const start = async () => {
+      await pool.query("update source_configs set retry_after=null,failures=0 where source='lemmy'");
+      return enqueue(pool, "discovery", {query:q.id}, randomUUID(), 10000, "lemmy");
+    };
+    // Stage one batch first, then process a newer job with higher priority.
+    const staged = await start();
+    await execute(async () => "{}");
+    assert.equal((await one(pool,"select state from worker_jobs where id=$1",[staged.id])).state,"done");
+    for (const [status,wait,minutes] of [[503,"7200",120],[503,"bad",30],[429,"10",1440],[429,"172800",2880]] as const) {
+      const next = await start();
+      await pool.query("update worker_jobs set priority=20000 where id=$1",[next.id]);
+      await execute(async () => { throw new ProviderHttpError(status, wait); });
+      const read = () => one(pool, `select w.state,w.error,w.attempts,f.failures,
+        round(extract(epoch from f.retry_after-now())/60)::int as minutes from worker_jobs w
+        join source_configs f on f.source=w.source where w.id=$1`,[next.id]);
+      const expected = {state:status === 429 ? "dead" : "ready",error:"HTTP "+status,attempts:1,failures:1,minutes};
+      assert.deepEqual(await read(), expected);
+      await pool.query("update worker_jobs set state='ready',run_at=now() where id=$1", [next.id]);
+      let attempts = 0;
+      const fake = async () => { attempts++; return "{}"; };
+      if (wait === "7200") {
+        for (let i=0; i<3; i++) assert.ok(await execute(fake));
+        assert.equal((await one(pool,"select count(*)::int n from staging where query_id=$1",[q.id])).n,0);
+      }
+      await execute(fake);
+      assert.deepEqual(await read(), {...expected,state:"ready"});
+      assert.equal(attempts,0);
+      await pool.query("update worker_jobs set state='dead' where id=$1",[next.id]);
+    }
   });
   await t.test("payment-required stops retries on the first response and pauses the route", async () => {
     // Earlier API fixtures may have fed XML to Lemmy and left a cooldown.

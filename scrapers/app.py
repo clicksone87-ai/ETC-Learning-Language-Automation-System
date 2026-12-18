@@ -332,7 +332,7 @@ def ighashtags(q, lang):
                 if published:
                     row["published"] = iso(published)
         except urllib.error.HTTPError as error:
-            if error.code in (401, 403, 429):
+            if error.code in (401, 402, 403, 407, 429, 451, 503):
                 raise
         except (OSError, ValueError):
             break
@@ -367,15 +367,20 @@ class Handler(BaseHTTPRequestHandler):
             items = [i for i in fn(qs.get("q", ""), qs.get("lang", "en")) if len(i.get("text", "")) >= 4]
             self.reply(200, {"items": items[:50]})
         except urllib.error.HTTPError as e:
-            self.reply(429 if e.code == 429 else 502, {"error": "Upstream request failed"})
+            code = e.code if e.code in (401, 402, 403, 407, 429, 451, 503) else 502
+            wait = (e.headers or {}).get("Retry-After", "") if code in (429, 503) else ""
+            self.reply(code, {"error": "Upstream request failed"}, wait)
         except Exception:
             self.reply(502, {"error": "Source request failed"})
 
-    def reply(self, code, body):
+    def reply(self, code, body, wait=""):
         data = json.dumps(body, default=str).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
+        # Pass only delay seconds or a GMT date. The worker validates the date and applies its floor.
+        if re.fullmatch(r"[0-9]{1,29}|[A-Z][a-z]{2}, [0-9]{2} [A-Z][a-z]{2} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2} GMT", wait):
+            self.send_header("Retry-After", wait)
         self.end_headers()
         self.wfile.write(data)
 
