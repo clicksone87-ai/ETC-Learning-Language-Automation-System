@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { adapter, fresh } from "../src/adapters.ts";
-import { refresh, render, examNotices } from "../src/catalogue.ts";
+import { refresh, render, learningFeed } from "../src/catalogue.ts";
 import { ProviderHttpError } from "../src/http.ts";
 
 test("SYNTHETIC SearXNG isolates malformed siblings and excludes incorrect dates", () => {
@@ -52,12 +52,12 @@ test("SYNTHETIC resource catalogue retains references through cooldown and escap
 });
 
 test("SYNTHETIC RSSHub uses a fixed educational route with no off-site links", async () => {
-  const links = await examNotices(async (url,options) => {
-    assert.equal(url,"http://rsshub:1200/ielts");
+  const links = await learningFeed(async (url,options) => {
+    assert.equal(url,"http://rsshub:1200/bbc/learningenglish/english-at-work?limit=5");
     assert.equal(options?.redirect,"error");
-    const xml = ["https://ielts.neea.cn/notice?token=private","https://evil.invalid","http://test.neea.cn","https://name@neea.cn"]
+    const xml = ["https://www.bbc.co.uk/learningenglish/episode?token=private","https://evil.invalid","http://www.bbc.co.uk/learningenglish/","https://name@www.bbc.co.uk/learningenglish/","https://www.bbc.co.uk/news/"]
       .map(href=>"<item><title>SYNTHETIC notice</title><link>"+href+"</link></item>").join("");
     return new Response("<rss><channel>"+xml+"</channel></rss>");
   });
-  assert.deepEqual(links.map(x => x.url),["https://ielts.neea.cn/notice"]);
+  assert.deepEqual(links.map(x => x.url),["https://www.bbc.co.uk/learningenglish/episode"]);
 });

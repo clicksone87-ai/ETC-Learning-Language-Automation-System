@@ -7,37 +7,37 @@ import { checkResponse, ProviderHttpError } from "./http.ts";
 import { feedItems } from "./adapters.ts";
 
 const labels = { gdelt:"GDELT", wikipedia:"Wikipedia", archive:"Internet Archive",
-  commoncrawl:"Common Crawl", rsshub:"RSSHub · IELTS notices" };
+  commoncrawl:"Common Crawl", bbc:"RSSHub · BBC Learning English" };
 type Source = keyof typeof labels;
 type Entry = { next:number; fetched?:number; status:string; links:Reference[] };
 type Catalogue = Partial<Record<Source, Entry>>;
 const hour = 3600000;
-const sources: Source[] = [...referenceSources, "rsshub"];
+const sources: Source[] = [...referenceSources, "bbc"];
 const topics = ["IELTS", "TOEFL", "Cambridge English", "TOEIC", "English language learning"];
 const locales = ["en","es","pt","it","ar","fr","de","ja"];
 
-export async function examNotices(request = fetch): Promise<Reference[]> {
+export async function learningFeed(request = fetch): Promise<Reference[]> {
   // A fixed official education route. No user-supplied paths or arbitrary feed proxy.
-  const response = await request("http://rsshub:1200/ielts", {signal:AbortSignal.timeout(20_000), redirect:"error"});
+  const response = await request("http://rsshub:1200/bbc/learningenglish/english-at-work?limit=5", {signal:AbortSignal.timeout(20_000), redirect:"error"});
   checkResponse(response);
   const xml = await response.text();
   if (xml.length > 1_500_000) throw Error("Large feed");
   return feedItems(xml).flatMap(item => {
     try {
       const u = new URL(item.url);
-      if (u.protocol !== "https:" || u.username || u.password || u.port || !/^(?:[a-z0-9-]+\.)*neea\.cn$/.test(u.hostname)) return [];
+      if (u.protocol !== "https:" || u.username || u.password || u.port || u.hostname !== "www.bbc.co.uk" || !u.pathname.startsWith("/learningenglish/")) return [];
       return [{title:item.text.slice(0,140),url:u.origin + u.pathname}];
     } catch { return []; }
   }).slice(0,5);
 }
 
-export async function refresh(source:Source, previous:Entry|undefined, now:number, lookup = referenceSearch, rss = examNotices):Promise<Entry> {
+export async function refresh(source:Source, previous:Entry|undefined, now:number, lookup = referenceSearch, rss = learningFeed):Promise<Entry> {
   if (previous && previous.next > now) return previous;
   const day = Math.floor(now/(24*hour));
   const phrase = topics[day % topics.length];
   const lang = source === "wikipedia" ? locales[day % locales.length] : "en";
   try {
-    const links = source === "rsshub" ? await rss() : await lookup(source, {phrase,lang});
+    const links = source === "bbc" ? await rss() : await lookup(source, {phrase,lang});
     return {links, fetched:now, status:links.length ? "Updated" : "No matching references", next:now+24*hour};
   } catch (error) {
     const http = error instanceof ProviderHttpError ? error : undefined;
