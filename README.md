@@ -5,7 +5,7 @@ Local review workspace for explicit English-learning requests. It preserves evid
 
 ### Start on Windows
 
-Run in this directory with Docker Desktop running in Linux container mode.
+For a new installation, run in this directory with Docker Desktop in Linux container mode. For the existing 010 pilot, follow the [maintenance and backup instructions](docs/deployment.md) before starting new images. Startup applies migrations through 017.
 
 ```powershell
 .\scripts\setup.ps1
@@ -16,10 +16,10 @@ Open [the local dashboard](http://localhost:4317). Access relies on loopback and
 
 ### Review a request
 
-1. The six tabs are Overview, Leads, WhatsApp, Social DMs, Gmail drafts and Contacted. Check the original evidence, reasons, age and service. Flag false positives and assign a service only if it fits.
+1. The six tabs are Overview, Leads, WhatsApp, Social DMs, Gmail drafts and Contacted. Check the original evidence, reasons, age and service. Use **Confirm learner request** only after checking the original request. Flag false positives and assign a service only if it fits. A positive judgment and a service assignment are separate decisions.
 2. Confirm permission for the specific contact. Profile links, search snippets and legacy auto-grants require evidence. Suppression overrides permission.
 3. Edit and approve each local message. Only an approved real email can be copied to Gmail Drafts via IMAP. WhatsApp, social and Gmail links require approval. No automatic delivery exists. Record actual manual contact. Removal suppresses the references and preserves contacted history.
-4. Open the worker status in the header for source health and AI quotas. Imports, advanced CRM actions and model management use the local API. Use synthetic fixtures only in etc_test.
+4. Open the worker status in the header for the count of confirmed current requests, source health and AI quotas. Imports, advanced CRM actions and model management use the local API. Use synthetic fixtures only in etc_test.
 
 ### Discovery and cost
 
@@ -36,6 +36,10 @@ New installations start with discovery off. Existing settings are preserved. Wor
 ```
 
 The [deployment guide](docs/deployment.md) covers restore, provider keys, safe test isolation, development and training. Run Compose directly with `docker compose --env-file .env.local`. No paid path is required.
+
+### Measure outcomes
+
+With Node 24, `node scripts/yield.ts` reports the previous 24 hours from the local Compose database. An optional past UTC cutoff reproduces a window. The report includes gaps between runs, duplicates, eligibility, inferred language, request type, service fit and the number of positive reviews when the field was available for the whole window. It only prints aggregates. `node scripts/intent-report.ts` evaluates labeled synthetic requests offline. The [benchmark report](docs/benchmark-report.md) explains the two measurements.
 
 ### Review material
 
