@@ -1,4 +1,6 @@
 import https from "node:https";
+import { DAY_MS, SOCIAL_DAYS, WEB_DAYS, webEngines } from "./freshness.ts";
+export { fresh, social, webEngines } from "./freshness.ts";
 import { lookup } from "node:dns/promises";
 import { gunzipSync } from "node:zlib";
 import ipaddr from "ipaddr.js";
@@ -212,32 +214,8 @@ export async function apifyBudget(get = fetch) {
 // One search engine per hour in turn, all sharing SerpApi's 250 free searches a month.
 // Only engines that filter to the past week server-side (Bing and Yahoo results carry no date).
 const serpEngines = ["google", "duckduckgo"];
-const weekAgo = () => new Date(Date.now() - 7 * 86400000);
-const dayAgo = () => new Date(Date.now() - 86400000);
-// Owner rule: social posts at most 24 hours old, everything else at most 7 days.
-export const social = [
-  "bluesky", "mastodon", "lemmy", "reddit", "x", "xcommunity", "apifyx", "apifyli", "apifyfb", "fbsearch",
-  "fbgroups", "ighashtags", "instagram", "facebook", "threads", "telegram", "hackernews", "stackexchange",
-];
-// These APIs already return only the past week, so an undated result from them is still recent.
-const weekFiltered = ["google", "search", "duckduckgo", "serpapi", "searchapi", "tavily", "exa", "firecrawl", "you"];
-const socialHost = /(^|\.)(?:facebook\.com|fb\.com|instagram\.com|threads\.(?:net|com)|x\.com|twitter\.com|bsky\.app|reddit\.com|redd\.it|linkedin\.com|t\.me|telegram\.me|mastodon\.social|lemmy\.world|lemmy\.ml|news\.ycombinator\.com|stackexchange\.com|tiktok\.com)\.?$/i;
-const excludedHost = /(^|\.)(?:youtube\.com|youtu\.be)\.?$/i;
-export const webEngines = ["google", "search", "duckduckgo", "serpapi", "searchapi", "you", "jina", "firecrawl", "crawl4ai", "contextdev", "tavily", "exa"];
-export function fresh(source: string, x: Item, now = Date.now()) {
-  let isSocial = social.includes(source);
-  if (x.url && webEngines.includes(source)) {
-    try {
-      const host = new URL(x.url).hostname;
-      if (excludedHost.test(host)) return false;
-      if (socialHost.test(host)) isSocial = true;
-    } catch { return false; }
-  }
-  if (x.published === undefined)
-    return !isSocial && (weekFiltered.includes(source) || ["manual", "csv", "owned", "inbound"].includes(source));
-  const t = Date.parse(x.published);
-  return Number.isFinite(t) && t <= now && now - t <= (isSocial ? 86400000 : 7 * 86400000);
-}
+const socialSince = () => new Date(Date.now() - SOCIAL_DAYS * DAY_MS);
+const webSince = () => new Date(Date.now() - WEB_DAYS * DAY_MS);
 // Drop malformed dates. An invalid supplied date must never become a
 // missing one eligible for a search engine's week-filter exception.
 function publication(value: unknown) {
@@ -249,6 +227,14 @@ function publication(value: unknown) {
     ? Number(s) * (s.length === 10 ? 1000 : 1)
     : Date.parse(s);
   return Number.isFinite(t) && t > 0 && t <= Date.now() ? new Date(t).toISOString() : "invalid";
+}
+
+// Only explicit publication times can broaden the window. A search
+// snippet, a crawl time or a last-modified date is not publication evidence.
+function webPublication(r: any) {
+  return publication(r.published_at ?? r.publishedDate ?? r.published_date ?? r.datePublished ??
+    r.metadata?.published_at ?? r.metadata?.publishedDate ?? r.metadata?.datePublished ??
+    r.metadata?.["article:published_time"]);
 }
 
 // A pinned or reordered hit is not a cursor. Keep only bounded hashes
@@ -330,8 +316,10 @@ export function xActorInput(q: Query) {
     searchTerms: [q.phrase + " -filter:retweets"],
     maxItems: 20,
     queryType: "Latest",
-    lang: q.lang === "id" ? "in" : q.lang,
-    since_time: String(Math.floor(+dayAgo() / 1000)),
+    // The actor does not accept Croatian or Serbian as filters. Keep
+    // the native query and omit its optional language field in that case.
+    ...(["hr", "sr"].includes(q.lang) ? {} : { lang: q.lang === "id" ? "in" : q.lang }),
+    since_time: String(Math.floor(+socialSince() / 1000)),
   };
 }
 export function adapter(id: string, get = safeGet): SourceAdapter {
@@ -367,7 +355,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
             events = (data.organic ?? data.organic_results).map((r: any) => ({
               text: r.title + " " + (r.snippet ?? r.description ?? ""),
               url: r.link ?? r.url,
-              published: r.published_at ?? r.publishedDate,
+              published: webPublication(r),
             }));
             break;
           }
@@ -378,7 +366,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           events = data.results.map((r: any) => ({
             text: clean((r.title ?? "") + " " + (r.content ?? "")),
             url: r.url,
-            published: publication(r.publishedDate ?? r.published_at),
+            published: webPublication(r),
           }));
           break;
         case "bluesky":
@@ -426,7 +414,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           events = data.results.map((r: any) => ({
             text: r.title + " " + (r.content ?? ""),
             url: r.url,
-            published: r.published_date || undefined,
+            published: webPublication(r),
           }));
           break;
         case "threads":
@@ -441,7 +429,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           events = data.results.map((r: any) => ({
             text: r.title + " " + (r.text ?? list(r.highlights).join(" ")),
             url: r.url,
-            published: r.publishedDate,
+            published: webPublication(r),
             author: r.author,
           }));
           break;
@@ -450,39 +438,42 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           events = list(data.organic_results).map((r: any) => ({
             text: r.title + " " + (r.snippet ?? ""),
             url: r.link,
+            published: webPublication(r),
           }));
           break;
         case "you":
           events = list(data.results?.web).map((r: any) => ({
             text: [r.title, r.description, ...list(r.snippets)].join(" "),
             url: r.url,
-            published: r.page_age,
+            published: webPublication(r) ?? publication(r.page_age),
           }));
           break;
         case "jina":
           events = list(data.data).map((r: any) => ({
             text: r.title + " " + (r.description ?? "") + " " + (r.content ?? ""),
             url: r.url,
-            published: r.date,
+            published: webPublication(r) ?? publication(r.date),
           }));
           break;
         case "firecrawl":
           events = list(data.data?.web ?? data.data).map((r: any) => ({
             text: r.title + " " + (r.description ?? r.markdown ?? ""),
             url: r.url,
+            published: webPublication(r),
           }));
           break;
         case "crawl4ai":
           events = list(data.rows).map((r: any) => ({
             text: r.title + " " + (r.snippet ?? ""),
             url: r.url,
+            published: webPublication(r),
           }));
           break;
         case "contextdev":
           events = list(data.results).map((r: any) => ({
             text: r.title + " " + (r.description ?? "") + " " + list(r.highlights).join(" "),
             url: r.url,
-            published: r.published_at,
+            published: webPublication(r),
           }));
           break;
         case "hackernews":
@@ -655,7 +646,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
             params = { q: q.phrase, type_: "All", sort: "New", limit: "25" };
             break;
           case "bluesky":
-            params = { q: q.phrase, sort: "latest", limit: "50", since: dayAgo().toISOString() };
+            params = { q: q.phrase, sort: "latest", limit: "50", since: socialSince().toISOString() };
             // Without an app password, search runs on the public AppView (no login, no paging).
             if (!env.BLUESKY_APP_PASSWORD || !env.BLUESKY_HANDLE) {
               base = "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts";
@@ -737,7 +728,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
               query: q.phrase,
               type: "auto",
               numResults: 10,
-              startPublishedDate: weekAgo().toISOString(),
+              startPublishedDate: webSince().toISOString(),
               contents: { text: { maxCharacters: 1500 } },
             };
             break;
@@ -756,7 +747,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "you":
             base = "https://ydc-index.io/v1/search";
             headers["X-API-Key"] = env.YOU_API_KEY!;
-            params = { query: q.phrase, count: "20", freshness: "week" };
+            params = { query: q.phrase, count: "20", freshness: webSince().toISOString().slice(0, 10) + "to" + new Date().toISOString().slice(0, 10) };
             break;
           case "jina":
             base = "https://s.jina.ai/";
@@ -786,7 +777,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
               query: q.phrase,
               tags: "(story,comment)",
               hitsPerPage: "30",
-              numericFilters: "created_at_i>" + Math.floor(+dayAgo() / 1000),
+              numericFilters: "created_at_i>=" + Math.floor(+socialSince() / 1000),
             };
             break;
           case "stackexchange":
@@ -799,7 +790,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
               sort: "creation",
               filter: "withbody",
               pagesize: "25",
-              fromdate: String(Math.floor(+dayAgo() / 1000)),
+              fromdate: String(Math.floor(+socialSince() / 1000)),
             };
             break;
           case "apifyfb":
@@ -817,7 +808,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
               id === "apifyfb"
                 ? { query: q.phrase, resultsCount: 20, searchType: "latest" }
                 : id === "apifyli"
-                  ? { searchQueries: [q.phrase], maxPosts: 20, postedLimit: "24h", sortBy: "date" }
+                  ? { searchQueries: [q.phrase], maxPosts: 20, postedLimit: "week", sortBy: "date" }
                   : xActorInput(q);
             break;
           case "telegram":

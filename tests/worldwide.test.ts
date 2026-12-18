@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { templates, route } from "../src/writer.ts";
 import { searchTopics } from "../src/topics.ts";
-import { library, romanLanguage } from "../src/intent.ts";
+import { classify, library, romanLanguage } from "../src/intent.ts";
 import { declaredCountry, extract } from "../src/contacts.ts";
 import { learningTopic } from "../src/reader.ts";
 import { learnerQueries } from "../src/searches.ts";
@@ -35,6 +35,31 @@ test("SYNTHETIC short searches, voluntary contacts and native drafts for every r
   }, [], async()=>{}, undefined, "rules");
   assert.match(draft.body, /Aap ne English/);
   assert.equal(draft.subject, "");
+});
+
+test("SYNTHETIC IELTS and TOEFL requests across all 40 languages, including dialects", () => {
+  for (const [lang] of library) {
+    const matches = learnerQueries.filter(q => q.lang===lang);
+    for (const exam of ["IELTS","TOEFL"]) {
+      assert.ok(matches.some(q => {
+        const result = classify({text:q.phrase,synthetic:true});
+        return q.phrase.includes(exam) && result.qualified && result.lang===lang && result.need==="Exam preparation";
+      }),lang + " " + exam);
+    }
+  }
+  for (const [lang,text] of [
+    ["es","Me recomiendan un profe de inglés para mi trabajo?"],
+    ["pt","Tô procurando aulas de conversação em inglês."],
+    ["it","Mi consigliate un prof di inglese?"],
+    ["ar","بدي أتعلم إنجليزي للشغل"], ["ar","بغيت نتعلم الإنجليزية"],
+    ["ar","أبي مدرس إنجليزي للمحادثة"], ["ar","محتاجة أتمرن على انترفيو بالإنجليزي"],
+  ]) {
+    const result = classify({text,synthetic:true});
+    assert.equal(result.lang,lang,text);
+    assert.ok(result.demand,text);
+  }
+  assert.ok(romanLanguage("mujhe IELTS ki tayari karni hai"));
+  assert.ok(romanLanguage("PTE ke liye tutor chahiye"));
 });
 
 test("SYNTHETIC evidence for country and international contact syntax", () => {

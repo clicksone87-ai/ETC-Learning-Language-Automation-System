@@ -4,6 +4,7 @@ import { confirmedFree, publicEndpoint, safeGet, webEngines } from "./adapters.t
 import { reserveReader } from "./usage.ts";
 export { reserveJina } from "./usage.ts";
 import type { DB } from "./db.ts";
+import { mentionsEnglishExam } from "./exams.ts";
 import { canonical, library, type Item } from "./intent.ts";
 
 const env = process.env;
@@ -107,7 +108,7 @@ export async function readPage(d: DB, url: string, list = readers) {
 export const engines = webEngines;
 const subjects = library.map(row => row[3].toLowerCase());
 export function learningTopic(text: string) {
-  return /english|ielts|toefl|toeic|\besl\b|pronunciation|accent|ingles|انگلش|英会話|英文/i.test(text)
+  return mentionsEnglishExam(text) || /english|ielts|toefl|toeic|\besl\b|pronunciation|accent|ingles|انگلش|英会話|英文/i.test(text)
     || subjects.some(word => text.toLowerCase().includes(word));
 }
 export async function enrich(d: DB, source: string, items: Item[], read = readPage) {

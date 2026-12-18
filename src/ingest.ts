@@ -108,7 +108,7 @@ export async function ingest(
           x,
           ["inbound", "owned"].includes(source),
           cfg.min_score,
-          cfg.weights,
+          cfg.weights, Date.now(), source,
         );
       if (c.demand) candidates++;
       if (c.qualified) qualified++;

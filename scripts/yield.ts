@@ -65,7 +65,7 @@ try {
     const item = { ...x, synthetic: false, published: x.published ?? undefined };
     if (!fresh(x.source, item, end)) return [];
     const decision = classify(item, ["inbound", "owned"].includes(x.source),
-      config.min_score, config.weights, end);
+      config.min_score, config.weights, end, x.source);
     return [{ ...x, decision, hasService: !!decision.service && services.includes(decision.service) }];
   });
   const eligible = freshUnique.filter(x => !x.removed && x.qualified && x.demand &&

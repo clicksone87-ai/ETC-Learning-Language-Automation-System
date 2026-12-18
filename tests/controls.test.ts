@@ -18,7 +18,7 @@ test("SYNTHETIC X actor uses a string timestamp and the supported Indonesian fil
   const query = { phrase: "SYNTHETIC", lang: "id" };
   assert.deepEqual(xActorInput(query), {
     searchTerms: ["SYNTHETIC -filter:retweets"], queryType: "Latest", maxItems: 20,
-    lang: "in", since_time: String(now / 1000 - 86400),
+    lang: "in", since_time: String(now / 1000 - 7 * 86400),
   });
   assert.equal(query.lang, "id");
   assert.equal(xActorInput({ ...query, lang: "ur" }).lang, "ur");
@@ -143,6 +143,42 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
   process.env.CONFIRMED_FREE_SOURCES = "searchapi";
   process.env.SEARCHAPI_API_KEY = "synthetic";
   process.env.DISCOVERY_ENABLED = "true";
+  await t.test("expanded terms preserve disabled languages and sources on restart", async () => {
+    const lang = "es";
+    const tags = await pool.query("update discovery_queries set enabled=false where source='mastodon' and lang=$1 and enabled returning id", [lang]);
+    assert.ok(tags.rows.length);
+    const deleted = await one(pool, "delete from discovery_queries where source='mastodon' and phrase='preparacionielts' returning *");
+    try {
+      await migrate();
+      const result = await one(pool, `select count(*)::int n from discovery_queries
+        where enabled and ((source='mastodon' and lang=$1) or source='youtube')`, [lang]);
+      assert.equal(result.n,0);
+      assert.equal((await one(pool, "select count(distinct lang)::int n from discovery_queries where source='exa' and enabled and phrase like '%IELTS%'")).n,40);
+    } finally {
+      await pool.query("update discovery_queries set enabled=true where id=any($1::int[])", [tags.rows.map(r => r.id)]);
+      if (deleted) await migrate();
+    }
+  });
+  await t.test("two-week Exa and You search windows still require dates", async t => {
+    const now = Date.UTC(2026,11,18,12);
+    t.mock.timers.enable({apis:["Date"],now});
+    process.env.CONFIRMED_FREE_SOURCES = "searchapi,exa,you";
+    process.env.EXA_API_KEY = process.env.YOU_API_KEY = "synthetic";
+    const query = {phrase:"SYNTHETIC IELTS",lang:"es"};
+    let sent = false;
+    t.mock.method(globalThis, "fetch", async (_url: string, request: RequestInit) => {
+      sent = true;
+      assert.equal(JSON.parse(String(request.body)).startPublishedDate, "2026-12-04T12:00:00.000Z");
+      return Response.json({results:[]});
+    });
+    await adapter("exa").discover(query);
+    assert.ok(sent);
+    await adapter("you", async u => {
+      assert.equal(u.searchParams.get("freshness"),"2026-12-04to2026-12-18");
+      return JSON.stringify({results:{web:[]}});
+    }).discover(query);
+    process.env.CONFIRMED_FREE_SOURCES = "searchapi";
+  });
   const query = await one(pool,"select id from discovery_queries where source='searchapi' limit 1");
   await t.test("only one competing search can reserve the final lifetime slot", async () => {
     await pool.query(`insert into api_usage values

@@ -14,15 +14,28 @@ const now = Math.floor(Date.now() / 1000) * 1000;
 const hoursAgo = (hours: number) => new Date(now - hours * 3_600_000).toISOString();
 
 test("SYNTHETIC web results retain the original social source's age limit", () => {
-  for (const id of ["search", "duckduckgo", "google", "exa", "jina"]) {
+  for (const id of ["search", "duckduckgo", "google", "exa", "jina", "csv", "manual", "rss"]) {
     for (const host of ["m.facebook.com", "REDDIT.COM", "www.threads.net", "bsky.app", "x.com", "mastodon.social"]) {
       const post = { text, synthetic: true, url: "https://" + host + "/post/123" };
       assert.equal(fresh(id, post, now), false);
-      assert.equal(fresh(id, { ...post, published: hoursAgo(24) }, now), true);
-      assert.equal(fresh(id, { ...post, published: hoursAgo(24.01) }, now), false);
+      assert.equal(fresh(id, { ...post, published: hoursAgo(168) }, now), true);
+      assert.equal(fresh(id, { ...post, published: hoursAgo(168.01) }, now), false);
     }
     assert.equal(fresh(id, { text, synthetic: true, url: "https://youtu.be/123", published: hoursAgo(1) }, now), false);
     assert.equal(fresh(id, { text, synthetic: true, url: "https://notx.com/123", published: hoursAgo(165) }, now), true);
+  }
+});
+
+test("SYNTHETIC web adapters retain dated evidence, reject bad dates and never reset old posts", () => {
+  for (const source of ["serpapi","searchapi","firecrawl"]) {
+    const row = {title:text, url:"https://example.org/", link:"https://example.org/"};
+    const results = [
+      {...row,published_at:hoursAgo(337)}, {...row,publishedDate:hoursAgo(335)},
+      {...row,metadata:{datePublished:hoursAgo(338)}}, {...row,publishedDate:hoursAgo(-1)},
+      {...row,published_at:"2026-02-31T00:00:00Z"},
+    ];
+    const items = adapter(source).normalize({organic_results:results,data:{web:results}});
+    assert.deepEqual(items.map(i=>fresh(source,i,now)),[false,true,false],source);
   }
 });
 
@@ -109,7 +122,7 @@ test("SYNTHETIC Mastodon uses the public author's original content and UTC creat
 });
 
 test("SYNTHETIC Lemmy preserves each public reply independently from its thread and creator", async () => {
-  const post = { ap_id: "https://lemmy.world/post/1", name: "SYNTHETIC thread owner@fixture.invalid", published: hoursAgo(25) };
+  const post = { ap_id: "https://lemmy.world/post/1", name: "SYNTHETIC thread owner@fixture.invalid", published: hoursAgo(169) };
   const comment = { ap_id: "https://lemmy.world/comment/2", content: text, published: hoursAgo(2) };
   const source = adapter("lemmy", async url => {
     assert.equal(url.searchParams.get("type_"), "All");
@@ -142,7 +155,7 @@ test("SYNTHETIC Threads token gate, recent search, publication time and replay",
     return JSON.stringify({
       data: [
         { id: "recent", text, timestamp: hoursAgo(23), permalink: "https://example.org/recent" },
-        { id: "stale", text, timestamp: hoursAgo(25) },
+        { id: "stale", text, timestamp: hoursAgo(169) },
         { id: "undated", text },
       ],
     });
@@ -153,7 +166,7 @@ test("SYNTHETIC Threads token gate, recent search, publication time and replay",
   const { items, checkpoint } = await source.discover(query);
   assert.equal(checkpoint, "recent");
   assert.equal(items[0].url, "https://example.org/recent");
-  assert.deepEqual(items.map((x) => x.published), [hoursAgo(23), hoursAgo(25), undefined]);
+  assert.deepEqual(items.map((x) => x.published), [hoursAgo(23), hoursAgo(169), undefined]);
   assert.deepEqual(items.map((x) => fresh("threads", x, now)), [true, false, false]);
   assert.deepEqual((await source.discover({ ...query, checkpoint })).items, []);
   assert.equal(calls, 2);
@@ -168,7 +181,7 @@ for (const source of ["forum", "tutor"]) {
     const feed = adapter(source, async (url) => {
       calls++;
       assert.equal(url.href, base);
-      const entries = [167, 169, null].map((age, i) => {
+      const entries = [335, 337, null].map((age, i) => {
         const id = source + "-" + i;
         const link = "https://example.org/" + id;
         const date = age === null ? "" : hoursAgo(age);
@@ -188,7 +201,7 @@ for (const source of ["forum", "tutor"]) {
     const { items, checkpoint } = await feed.discover(query);
     assert.equal(checkpoint, source + "-0");
     assert.equal(items[0].url, "https://example.org/" + checkpoint);
-    assert.deepEqual(items.map((x) => x.published), [hoursAgo(167), hoursAgo(169), undefined]);
+    assert.deepEqual(items.map((x) => x.published), [hoursAgo(335), hoursAgo(337), undefined]);
     assert.deepEqual(items.map((x) => fresh(source, x, now)), [true, false, false]);
     assert.deepEqual((await feed.discover({ ...query, checkpoint })).items, []);
     assert.equal(calls, 2);
@@ -208,7 +221,7 @@ test("SYNTHETIC Telegram isolates the allowed chat and advances past non-text up
     offsets.push(offset);
     const result = offset === "0" ? [
       { update_id: 31, message: { chat, date: seconds - 3600, text } },
-      { update_id: 32, message: { chat, date: seconds - 90000, text } },
+      { update_id: 32, message: { chat, date: seconds - 169 * 3600, text } },
       { update_id: 33, message: { chat, text } },
       { update_id: 34, message: { chat: { id: -43 }, date: seconds, text } },
     ] : offset === "35" ? [
@@ -223,7 +236,7 @@ test("SYNTHETIC Telegram isolates the allowed chat and advances past non-text up
   process.env.TELEGRAM_CHAT_ID = String(chat.id);
   const first = await bot.discover(query);
   assert.deepEqual(first.items.map((x) => x.externalId), ["31", "32"]);
-  assert.deepEqual(first.items.map((x) => x.published), [hoursAgo(1), hoursAgo(25)]);
+  assert.deepEqual(first.items.map((x) => x.published), [hoursAgo(1), hoursAgo(169)]);
   assert.deepEqual(first.items.map((x) => fresh("telegram", x, now)), [true, false]);
   assert.equal(first.checkpoint, "35");
   const media = await bot.discover({ ...query, checkpoint: first.checkpoint });
