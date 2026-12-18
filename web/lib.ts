@@ -95,6 +95,28 @@ export const tabs = [
   ["contacted", "Contacted"],
 ] as const;
 export type Tab = (typeof tabs)[number][0];
+export type Dashboard = {
+  asOf: string;
+  worker: boolean;
+  discovery: boolean;
+  gmail: boolean;
+  services: { id: string; name: string }[];
+  target: number;
+  last24: { qualified: number; confirmed: number; contactable: number };
+  totals: {
+    leads: number;
+    open: number;
+    today: number;
+    confirmed: number;
+    whatsapp: number;
+    email: number;
+    dm: number;
+    contacted: number;
+  };
+  byCountry: { country: string; leads: number }[];
+  byLanguage: { name: string; leads: number }[];
+  byDay: { day: string; leads: number }[];
+};
 export async function api(path: string, body?: unknown) {
   const r = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",

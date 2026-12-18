@@ -64,11 +64,20 @@ def get_json(base, path, timeout=60, **params):
 # --- deedy5/ddgs: DuckDuckGo, Bing, Brave and others, no key -------------------------------
 def duckduckgo(q, lang):
     from ddgs import DDGS
+    from ddgs.exceptions import DDGSException
 
     # Named engines only: Brave does not resolve from this network.
-    rows = DDGS().text(q, region="wt-wt", timelimit="w", max_results=25, backend="duckduckgo, bing, google, yahoo, mojeek")
+    # Mojeek in the pinned package ignores timelimit. A literal no-match
+    # response should not put the whole connector in a day-long cooldown.
+    try:
+        rows = DDGS().text(q, region="wt-wt", timelimit="w", max_results=25,
+                           backend="duckduckgo, bing, google, yahoo")
+    except DDGSException as exc:
+        if str(exc) == "No results found.":
+            return []
+        raise
     ads = ("aclick", "/aclk", "doubleclick", "googleadservices")
-    return [item(f"{r.get('title', '')} {r.get('body', '')}", r.get("href")) for r in rows
+    return [item(f"{r.get('title', '')} {r.get('body', '')}", r.get("href"), published=r.get("published_at") or r.get("published")) for r in rows
             if not any(a in (r.get("href") or "") for a in ads)]
 
 
@@ -127,7 +136,9 @@ def fbgroups(q, lang):
     start = (int(time.time() // 3600) * 10) % max(len(groups), 1)
     fgs, ctx = fb_context()
     errors = []
+    batches = []
     for gid in (groups + groups)[start:start + min(10, len(groups))]:
+        first = len(out)
         try:
             group = fgs.Group.from_group_id(ctx, group_id=gid) if gid.isdigit() else fgs.Group.from_groupname(ctx, groupname=gid)
             out += [fb_post(p) for p in take(group.get_posts(), 10)]
@@ -143,10 +154,27 @@ def fbgroups(q, lang):
                     out.append(item(p.get("text"), p.get("post_url"), p.get("post_id"), p.get("time"), p.get("username"), p.get("user_url")))
             except Exception:
                 errors.append(f"{gid}: {type(e).__name__}: {e}")
+        batches.append(out[first:])
     # One bad group must not hide the others; fail only when every group failed.
     if errors and not out:
         raise RuntimeError("; ".join(errors)[:280])
-    return out
+    return group_results(batches)
+
+
+def group_results(batches):
+    # The response is capped at 50 rows. Interleave groups within each
+    # freshness tier so later groups get a chance even on a full page.
+    import itertools
+    now = time.time()
+    def recent(row):
+        try:
+            timestamp = datetime.fromisoformat(row["published"]).timestamp()
+            return 0 <= now - timestamp <= 86400
+        except (ValueError, KeyError, TypeError, OverflowError, OSError):
+            return False
+    return [r for tier in (True, False)
+            for group in itertools.zip_longest(*[[r for r in batch if recent(r) == tier] for batch in batches])
+            for r in group if r]
 
 
 # --- misterzaidxpy/reddipy: Reddit search with the reddit_session cookie ---------------------

@@ -1,3 +1,5 @@
+import { localizedTemplates } from "./locales.ts";
+
 export type Parts = {
   hello: string;
   alt: string;
@@ -28,6 +30,7 @@ const services = [
 const map = (keys: string[], s: string) =>
   Object.fromEntries(s.split("|").map((v, i) => [keys[i], v]));
 export const templates: Record<string, Parts> = {
+  ...localizedTemplates,
   en: {
     hello: "Hello,",
     alt: "Hi there,",
@@ -115,6 +118,16 @@ export type Context = {
 };
 export type Draft = { subject: string; body: string };
 export function write(c: Context, style = 0): Draft {
+  if (localizedTemplates[c.lang]) {
+    const p = c.parts;
+    const subject = p.focus[c.need] || p.subject;
+    const intro = c.kind === "Follow-up" && c.previous ? p.follow : c.service === "corporate" ? p.team : p.intro;
+    const greeting = style && !c.previous ? p.alt : p.hello;
+    const separator = ["zh", "ja"].includes(c.lang) ? "" : " ";
+    const body = c.channel === "Phone" ? [subject, p.more, p.call].join("\n")
+      : [greeting + separator + intro, p.more, p.cta].join(c.channel === "Email" ? "\n\n" : separator);
+    return { subject: c.channel === "Email" ? subject : "", body };
+  }
   const p = c.parts,
     // Even after a reviewer assigns a service, keep a general request general.
     topic =

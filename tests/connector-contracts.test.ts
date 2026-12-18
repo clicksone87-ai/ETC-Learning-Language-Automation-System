@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { test } from "node:test";
 import { adapter, fresh } from "../src/adapters.ts";
+import { extract } from "../src/contacts.ts";
 import { migrate, one, pool } from "../src/db.ts";
 import { app } from "../src/server.ts";
 
@@ -11,6 +12,121 @@ const query = { phrase: "SYNTHETIC English & classes", lang: "en" };
 const text = "SYNTHETIC. I need English lessons for a work presentation.";
 const now = Math.floor(Date.now() / 1000) * 1000;
 const hoursAgo = (hours: number) => new Date(now - hours * 3_600_000).toISOString();
+
+test("SYNTHETIC web results retain the original social source's age limit", () => {
+  for (const id of ["search", "duckduckgo", "google", "exa", "jina"]) {
+    for (const host of ["m.facebook.com", "REDDIT.COM", "www.threads.net", "bsky.app", "x.com", "mastodon.social"]) {
+      const post = { text, synthetic: true, url: "https://" + host + "/post/123" };
+      assert.equal(fresh(id, post, now), false);
+      assert.equal(fresh(id, { ...post, published: hoursAgo(24) }, now), true);
+      assert.equal(fresh(id, { ...post, published: hoursAgo(24.01) }, now), false);
+    }
+    assert.equal(fresh(id, { text, synthetic: true, url: "https://youtu.be/123", published: hoursAgo(1) }, now), false);
+    assert.equal(fresh(id, { text, synthetic: true, url: "https://notx.com/123", published: hoursAgo(165) }, now), true);
+  }
+});
+
+test("SYNTHETIC ranked web results survive a familiar first URL, deduplicate and use publication fields", async () => {
+  process.env.SEARX_URL = "https://searx.example.org/search";
+  process.env.CONFIRMED_FREE_SOURCES = "";
+  const first = "https://example.org/repeat";
+  const results = [
+    { title: text, url: first },
+    { title: "SYNTHETIC", content: "Busco clases de ingl&#233;s. learner&#64;fixture.invalid", url: "https://example.org/new", publishedDate: now / 1000 },
+    { title: text, url: "https://example.org/new?utm_medium=fixture", publishedDate: hoursAgo(1) },
+    { title: text, url: "https://example.org/other", published_at: String(now - 3600000) },
+    { title: text, url: "https://example.org/invalid", publishedDate: "2026-02-31T00:00:00Z" },
+    { title: text, url: "https://example.org/future", publishedDate: hoursAgo(-3) },
+  ];
+  const source = adapter("search", async (url) => {
+    assert.equal(url.searchParams.get("q"), query.phrase);
+    assert.equal(url.searchParams.get("time_range"), "week");
+    return JSON.stringify({ results });
+  });
+  const page = await source.discover({ ...query, checkpoint: first });
+  assert.deepEqual(page.items.map(i => i.published), [hoursAgo(0), hoursAgo(1)]);
+  assert.equal(page.items[0].text, "SYNTHETIC Busco clases de inglés. learner@fixture.invalid");
+  assert.ok(page.checkpoint && !page.checkpoint.includes("example.org"));
+  results.reverse();
+  assert.deepEqual((await source.discover({ ...query, checkpoint: page.checkpoint })).items, []);
+  results.push({ title: text, url: "https://example.org/latest" });
+  const next = await source.discover({ ...query, checkpoint: page.checkpoint });
+  assert.deepEqual(next.items.map(i => i.url), ["https://example.org/latest"]);
+});
+
+test("SYNTHETIC DuckDuckGo keeps new lower-ranked results and propagates throttling", async t => {
+  process.env.SCRAPERS_URL = "http://synthetic.invalid";
+  const items = ["first", "new"].map(id => ({ text, synthetic: true, url: "https://example.org/" + id }));
+  const replies = [Response.json({ items }), Response.json({ items }), new Response(null, { status: 429 })];
+  const calls = t.mock.method(globalThis, "fetch", async () => replies.shift()!);
+  const source = adapter("duckduckgo");
+  const page = await source.discover({ ...query, checkpoint: items[0].url });
+  assert.deepEqual(page.items.map(i => i.url), [items[1].url]);
+  assert.deepEqual((await source.discover({ ...query, checkpoint: page.checkpoint })).items, []);
+  await assert.rejects(source.discover(query), /HTTP 429/);
+  assert.equal(calls.mock.callCount(), 3);
+});
+
+test("SYNTHETIC Bluesky mixed-language requests survive missing profiles and late indexing", async () => {
+  delete process.env.BLUESKY_APP_PASSWORD;
+  delete process.env.BLUESKY_HANDLE;
+  const uri = "at://did:plc:synthetic/app.bsky.feed.post/";
+  const posts: any[] = [
+    { uri: uri + "one", author: { did: "did:plc:synthetic", handle: "synthetic.invalid" }, record: { text, createdAt: hoursAgo(2) } },
+    { uri: uri + "missing", record: { text }, indexedAt: hoursAgo(1) },
+    { uri: uri + "bad" },
+  ];
+  const source = adapter("bluesky", async url => {
+    assert.equal(url.hostname, "api.bsky.app");
+    assert.equal(url.searchParams.has("lang"), false);
+    assert.equal(url.searchParams.get("sort"), "latest");
+    assert.ok(url.searchParams.get("since"));
+    return JSON.stringify({ posts });
+  });
+  const page = await source.discover(query);
+  assert.deepEqual(page.items.map(i => fresh("bluesky", i, now)), [true, false]);
+  assert.equal(page.items[1].authorUrl, undefined);
+  posts.push({ uri: uri + "late", record: { text: "SYNTHETIC Busco clases de inglés para el trabajo.", createdAt: hoursAgo(5) } });
+  const late = await source.discover({ ...query, checkpoint: page.checkpoint });
+  assert.deepEqual(late.items.map(i => i.externalId), [uri + "late"]);
+  assert.equal(late.items[0].authorUrl, undefined);
+  assert.ok(late.items[0].url?.endsWith("/post/late"));
+});
+
+test("SYNTHETIC Mastodon uses the public author's original content and UTC creation time", () => {
+  const s = {
+    visibility: "public", uri: "https://mastodon.social/@synthetic/1", created_at: "2024-01-01T05:00:00+05:00",
+    content: "<p>" + text + " Email learner&#x40;fixture.invalid. WhatsApp &#43;1 202 555 0145.</p>",
+    account: { note: "hidden@fixture.invalid", url: "https://mastodon.social/@synthetic" },
+  };
+  const posts = adapter("mastodon").normalize([
+    { ...s, reblog: s }, { ...s, visibility: "private" }, { ...s, account: { bot: true } }, s,
+  ]);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].published, "2024-01-01T00:00:00.000Z");
+  assert.equal(posts[0].url, s.uri);
+  assert.deepEqual(extract(posts[0].text).map(c => c.ref).sort(), ["+12025550145", "learner@fixture.invalid"]);
+});
+
+test("SYNTHETIC Lemmy preserves each public reply independently from its thread and creator", async () => {
+  const post = { ap_id: "https://lemmy.world/post/1", name: "SYNTHETIC thread owner@fixture.invalid", published: hoursAgo(25) };
+  const comment = { ap_id: "https://lemmy.world/comment/2", content: text, published: hoursAgo(2) };
+  const source = adapter("lemmy", async url => {
+    assert.equal(url.searchParams.get("type_"), "All");
+    return JSON.stringify({
+      posts: [{ post, creator: { name: "SYNTHETIC author" } }],
+      comments: [
+        { post, comment, creator: { name: "SYNTHETIC learner" } },
+        { post, comment: { ...comment, ap_id: "https://lemmy.world/comment/3", removed: true } },
+        { post, comment: { ...comment, ap_id: "https://lemmy.world/comment/4", published: undefined } },
+      ],
+    });
+  });
+  const { items } = await source.discover(query);
+  assert.equal(items.length, 3);
+  const current = items.filter(i => fresh("lemmy", i, now));
+  assert.deepEqual(current.map(i => [i.text, i.url, i.author]), [[text, comment.ap_id, "SYNTHETIC learner"]]);
+});
 
 test("SYNTHETIC Threads token gate, recent search, publication time and replay", async () => {
   delete process.env.THREADS_TOKEN;

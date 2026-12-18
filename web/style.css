@@ -210,6 +210,58 @@ main:focus {
 }
 
 /* Overview */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(335px, 1fr);
+  align-items: center;
+  gap: 28px;
+  margin-bottom: 26px;
+}
+.hero .intro { margin-bottom: 0; }
+.updates, .availability, .availability a, .coverage h2, .goal h2, .goal dl, .goal dl div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.updates, .availability, .goal .muted, .coverage .muted {
+  color: var(--muted);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.updates { margin-top: 18px; }
+.updates time, .goal, .coverage { font-variant-numeric: tabular-nums; }
+.updates time { display: inline-block; width: 64px; }
+.availability { justify-content: space-between; margin: -4px 0 26px; }
+.availability a { color: var(--sky); gap: 7px; }
+.hero .goal { background: linear-gradient(135deg, #152344, var(--panel)); border: 1px solid var(--line-2); }
+.goal h2, .goal dl { justify-content: space-between; }
+.goal h2 span, .goal dt { font-size: 12px; color: var(--muted); font-weight: 500; }
+.goal .progress { color: var(--muted); font-size: 15px; }
+.goal .progress strong { color: var(--text); font-size: 34px; letter-spacing: -.03em; line-height: 1; }
+.goal progress { display: block; width: 100%; height: 8px; margin: 12px 0; border: none; border-radius: 8px; overflow: hidden; background: var(--line-2); }
+.goal progress::-webkit-progress-bar { background: var(--line-2); }
+.goal progress::-webkit-progress-value { background: var(--sky); }
+.goal progress::-moz-progress-bar { background: var(--sky); }
+.goal dl { margin: 15px 0 0; border-top: 1px solid var(--line-2); padding-top: 12px; }
+.goal dd { margin: 0; font-size: 18px; font-weight: 650; }
+.goal dl div { flex-direction: column-reverse; align-items: flex-start; gap: 2px; }
+.coverage-title { grid-column: 1/-1; font-size: 19px; letter-spacing: -.025em; }
+.coverage-title span, .coverage h2 b { color: var(--sky); margin-left: auto; }
+.coverage-title span { margin-left: 6px; }
+.coverage h2 svg { color: var(--sky); width: 18px; }
+.coverage.card h2 { margin-bottom: 5px; }
+.coverage { min-width: 0; }
+.coverage .bars { max-height: 205px; overflow: auto; margin-top: 14px; padding-right: 4px; }
+.coverage .bars li { grid-template-columns: minmax(82px, 32%) 1fr 34px; overflow-wrap: anywhere; }
+.coverage .missing { padding-top: 16px; color: var(--muted); font-size: 14px; }
+.coverage .missing b { float: right; color: var(--text); }
+@media (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; gap: 18px; }
+  .hero .goal, .coverage.card { padding: 16px; }
+  .availability { align-items: flex-start; flex-direction: column-reverse; }
+  .goal dt { font-size: 11px; }
+}
+
 .intro {
   margin-bottom: 30px;
   max-width: 760px;
@@ -295,20 +347,9 @@ main:focus {
   padding: 7px 0;
   font-size: 13px;
 }
-.bars .name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .bars b {
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-.bars .warn {
-  grid-column: 2 / -1;
-  color: #f0b668;
-  font-size: 11.5px;
-  margin-top: -4px;
 }
 .track {
   height: 8px;

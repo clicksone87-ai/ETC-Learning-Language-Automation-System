@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { templates, route } from "../src/writer.ts";
+import { searchTopics } from "../src/topics.ts";
+import { library, romanLanguage } from "../src/intent.ts";
+import { declaredCountry, extract } from "../src/contacts.ts";
+import { learningTopic } from "../src/reader.ts";
+import { learnerQueries } from "../src/searches.ts";
+import { romanTemplate } from "../src/locales.ts";
+
+test("SYNTHETIC short searches, voluntary contacts and native drafts for every registered language", async () => {
+  for (const [lang, , , subject] of library) {
+    assert.ok(learningTopic(subject),lang);
+    const searches = learnerQueries.filter(p=>p.lang===lang);
+    assert.ok(searches.some(q=>q.phrase.includes("gmail.com")));
+    assert.ok(searches.some(q=>q.phrase.includes("WhatsApp")));
+    const parts = templates[lang];
+    assert.ok(parts);
+    for (const topic of ["Meetings","Presentations","Interviews","Workplace communication","Team training"])
+      assert.ok(searchTopics(parts.focus[topic]).includes(topic));
+    for (const kind of ["Medium", "Follow-up"])
+      for (const need of ["Interviews","Lessons","Team training","Meetings","Presentations","Workplace communication"]) {
+        const draft = await route({
+          parts, lang, kind, need, previous: kind==="Follow-up", service: "professional",
+          wording: "professional English", cta: "Would you like to talk?", channel: "Email",
+        }, [], async()=>{}, undefined,"rules");
+        assert.ok(draft.body.includes(parts.hello) && draft.subject.length);
+        if (lang !== "en") assert.doesNotMatch(draft.body, /You mentioned|I wanted to|Hello,|offers professional English/);
+      }
+  }
+  assert.ok(romanLanguage("Mujhy English ka tutor chahye"));
+  const draft = await route({
+    parts: romanTemplate, lang: "ur", kind: "Short", need: "Interviews", previous: false,
+    service: "coaching", wording: "SYNTHETIC", cta: "SYNTHETIC", channel: "WhatsApp",
+  }, [], async()=>{}, undefined, "rules");
+  assert.match(draft.body, /Aap ne English/);
+  assert.equal(draft.subject, "");
+});
+
+test("SYNTHETIC evidence for country and international contact syntax", () => {
+  assert.equal(declaredCountry("I live in Pakistan, and need English help."), "Pakistan");
+  assert.equal(declaredCountry("Moro no Brasil. Quero aprender inglês."), "Brazil");
+  assert.equal(declaredCountry("Vivo en México y quiero clases"), "Mexico");
+  assert.equal(declaredCountry("I want an English teacher from Canada."), undefined);
+  assert.equal(declaredCountry("I live in Mexico City."), undefined);
+  assert.equal(declaredCountry("I live in Spain. I live in Peru."), undefined);
+  assert.equal(extract("میرا ای میل: test123@fixture.invalid۔")[0].ref, "test123@fixture.invalid");
+  assert.equal(extract("邮箱：test123@fixture.invalid。")[0].ref, "test123@fixture.invalid");
+  assert.ok(extract("https://wa.me/12025550123").some(c=>c.ref==="+12025550123"));
+  assert.deepEqual(extract("https://notwa.me/12025550123"), []);
+  assert.deepEqual(extract("https://wa.me/12025550123123456789"), []);
+});

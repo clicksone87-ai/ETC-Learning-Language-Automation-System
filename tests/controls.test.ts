@@ -34,7 +34,15 @@ test("SYNTHETIC keys alone do not enable metered routes, reserve full charge", a
     assert.equal(meter("google"), ["1","66"].includes(value) ? "scrapingbee" : undefined);
   }
   process.env.APIFY_BUDGET_USD = "99999";
-  const balance = (n: unknown) => async () => Response.json({data:{current:{monthlyUsageUsd:n}}});
+  const free = {id:"FREE",tier:"FREE",monthlyBasePriceUsd:0,monthlyUsageCreditsUsd:5};
+  const balance = (n: unknown, plan: unknown = free, limit: unknown = 5) =>
+    async (url: string | URL | Request) => Response.json({data:String(url).endsWith("/limits")
+      ? {current:{monthlyUsageUsd:n},limits:{maxMonthlyUsageUsd:limit}} : {plan}});
+  for (const plan of [null, {}, {...free,id:"PAID"}, {...free, tier:"PAID"},
+    {...free,monthlyBasePriceUsd:1}, {...free,monthlyUsageCreditsUsd:1}])
+    await assert.rejects(apifyBudget(balance(0,plan)),/Free plan not verified/);
+  for (const limit of [null,0,"5",6])
+    await assert.rejects(apifyBudget(balance(0,free,limit)),/Free plan not verified/);
   await apifyBudget(balance(4.4));
   for (const used of [4.41, 5, -1, null, ""]) await assert.rejects(apifyBudget(balance(used)));
 });

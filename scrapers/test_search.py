@@ -1,0 +1,33 @@
+"""Synthetic offline tests for the public search and group bridges."""
+import sys
+import types
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import MagicMock, patch
+
+import app
+
+
+class SearchTests(unittest.TestCase):
+    def test_late_groups_survive_cap(self):
+        stamp = datetime.now(timezone.utc).isoformat()
+        batches = [[{"group": i, "published": stamp} for _ in range(10)] for i in range(10)]
+        batches[0].insert(0, {"group": 0, "published": "invalid"})
+        rows = app.group_results(batches)[:50]
+        self.assertEqual([r["group"] for r in rows], list(range(10)) * 5)
+
+    def test_week_search_empty_and_failure_are_distinct(self):
+        class Failure(Exception):
+            pass
+        search = MagicMock()
+        with patch.dict(sys.modules, {"ddgs": types.SimpleNamespace(DDGS=lambda: search),
+                                      "ddgs.exceptions": types.SimpleNamespace(DDGSException=Failure)}):
+            search.text.return_value = [{"title": "SYNTHETIC", "published": "2025-01-01T00:00:00Z"}]
+            self.assertEqual(app.duckduckgo("SYNTHETIC", "en")[0]["published"], "2025-01-01T00:00:00Z")
+            self.assertNotIn("mojeek", search.text.call_args.kwargs["backend"])
+            self.assertEqual(search.text.call_args.kwargs["timelimit"], "w")
+            search.text.side_effect = Failure("No results found.")
+            self.assertEqual(app.duckduckgo("SYNTHETIC", "en"), [])
+            search.text.side_effect = Failure("Rate limited")
+            with self.assertRaises(Failure):
+                app.duckduckgo("SYNTHETIC", "en")

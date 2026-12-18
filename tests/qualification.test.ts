@@ -320,3 +320,138 @@ test("SYNTHETIC tutor listings stay separate from group requests", () => {
   ])
     assert.equal(classify({ text, synthetic: true }).qualified, true, text);
 });
+
+test("SYNTHETIC social requests for lessons or a practice partner across all 24 languages", () => {
+  const cases = [
+    ["en", "👋 Anyone here know a good English tutor for beginners?"],
+    ["es", "¿Alguien conoce a una buena profesora de inglés online?"],
+    ["pt", "Alguem conhece um bom professor de ingles online?"],
+    ["fr", "Vous connaissez un bon prof d’anglais à distance ?"],
+    ["de", "Hat jemand Tipps für einen Englischkurs am Abend?"],
+    ["it", "Qualcuno conosce un bravo insegnante di inglese?"],
+    ["nl", "Wie kan mij een cursus Engels aanraden?"],
+    ["pl", "Czy ktoś poleci mi kurs angielskiego online?"],
+    ["ar", "حد يعرف مدرس إنجليزي أونلاين للمبتدئين؟"],
+    ["hi", "क्या कोई मुझे इंग्लिश बोलना सिखा सकता है?"],
+    ["ur", "کیا کوئی مجھے انگریزی بولنا سکھا سکتا ہے؟"],
+    ["bn", "কেউ কি আমাকে ইংরেজি শেখাতে পারবেন?"],
+    ["ta", "யாராவது எனக்கு ஆங்கிலம் கற்றுத் தர முடியுமா?"],
+    ["te", "ఎవరైనా నాకు ఇంగ్లీష్ నేర్పగలరా?"],
+    ["tr", "Bana online İngilizce kursu önerir misiniz?"],
+    ["fa", "کسی استاد زبان انگلیسی خوب سراغ داره؟"],
+    ["ru", "Кто может порекомендовать курсы английского для начинающих?"],
+    ["uk", "Порадьте репетитора з англійської для початківця."],
+    ["zh", "有人可以教我說英語嗎？"],
+    ["ja", "オンラインの英会話スクールを探してます！"],
+    ["ko", "온라인 영어 회화 과외 선생님 구합니다."],
+    ["vi", "Ai biết lớp tiếng Anh cho người mới bắt đầu không?"],
+    ["th", "ใครแนะนำคอร์สภาษาอังกฤษออนไลน์ได้บ้างคะ"],
+    ["id", "Ada yang bisa rekomendasi kursus bahasa Inggris online?"],
+  ];
+  for (const [lang, text] of cases) {
+    const result = classify({ text, synthetic: true });
+    assert.equal(result.lang, lang, text);
+    assert.ok(result.qualified && result.matched, text);
+    assert.equal(result.service, null, text);
+  }
+});
+
+test("SYNTHETIC mixed scripts and transliteration preserve the learner's language", () => {
+  for (const [lang, text] of [
+    ["hi", "Mujhe spoken English ki classes chahiye."],
+    ["hi", "Koi mujhe English bolna sikha sakta hai?"],
+    ["hi", "Mujhe English speaking practice ke liye partner chahiye"],
+    ["ur", "Mujhy angrezi seekhni hai, koi ustad bata dein."],
+    ["ur", "Mujhay English ka tutor chahye job interview ke liye"],
+    ["ur", "Mujhe angrezi behtar karni hai, koi madad kar sakta hai?"],
+    ["hi", "मुझे English बोलना सीखना है, कोई मदद करेगा?"],
+    ["ur", "مجھے English کا ٹیچر چاہیے۔"],
+    ["ar", "ممكن حد يرشح لي مدرس English؟"],
+    ["bn", "আমার একজন English শিক্ষক দরকার।"],
+    ["zh", "請推薦一位英語老師，謝謝。"],
+    ["pt", "Busco um professor de ingles. #English"],
+    ["es", "Busco una profesora de ingles. #English"],
+    ["en", "I need a #English teacher for meetings."],
+  ]) {
+    const result = classify({ text, synthetic: true });
+    assert.equal(result.lang, lang, text);
+    assert.ok(result.qualified, text);
+  }
+});
+
+test("SYNTHETIC explicit help requests qualify without turning personal updates into requests", () => {
+  for (const text of [
+    "Could someone teach me English online?",
+    "Anyone up for practicing English with me?",
+    "I'm looking for someone to practice speaking English with.",
+    "Can anyone help me with my English?",
+    "Any suggestions for spoken English classes in my area?",
+    "Does anyone want to practise English with me every week?",
+    "I'm trying to learn English. Who can help me practice English conversation?",
+    "¿Alguien quiere practicar inglés conmigo por las tardes?",
+    "Procuro alguém para praticar inglês comigo.",
+    "Je cherche quelqu’un pour pratiquer mon anglais avec moi.",
+    "誰か私に英語を教えてくれませんか？",
+    "想找人陪我练英语口语。",
+    "هل من أحد يساعدني في ممارسة الإنجليزية؟",
+  ]) {
+    const result = classify({ text, synthetic: true });
+    assert.ok(result.qualified, text);
+    assert.ok(result.reasons.includes("Actively seeking help"), text);
+    assert.equal(result.service, null, text);
+  }
+  for (const text of [
+    "I want to learn English.", "Quiero aprender inglés.", "Mujhe English seekhni hai.",
+  ]) {
+    const result = classify({ text, synthetic: true });
+    assert.equal(result.demand, true, text);
+    assert.equal(result.qualified, false, text);
+  }
+});
+
+test("SYNTHETIC updates, offerings, other subjects and recruitment stay out of the queue", () => {
+  for (const text of [
+    "I'm learning English and starting my new job next week.",
+    "I need a bicycle for work. My English classes are on Friday.",
+    "I'm looking for work in an English speaking office.",
+    "I need an English speaking accountant for my business.",
+    "I need an English teacher's advice on my son's math teacher.",
+    "I need an online Spanish course in English.",
+    "Looking for a maths teacher who teaches in English.",
+    "Looking for English teachers to fill positions at our academy.",
+    "I need new students to teach English conversation.",
+    "Looking for a tutor? I teach spoken English.",
+    "Anyone want to learn English? DM for rates.",
+    "I'm offering business English lessons, anyone need a tutor?",
+    "I used to want to learn English, but I don't anymore.",
+    "I don't want to improve my English.",
+    "I don't need a teacher. I am studying English by myself.",
+    "Mujhe English bolna aata hai.",
+    "Mujhe English teacher ki job chahiye.",
+    "Mujhy English parhane ke liye students chahiye.",
+    "Kya aap English seekhna chahte hain? Aaj hi join karein!",
+    "Mujhe English classes nahi chahiye.",
+    "Mujhe maths ki tuition chahiye English medium mein.",
+    "मुझे इंग्लिश टीचर की नौकरी चाहिए।",
+    "مجھے انگلش ٹیچر کی نوکری چاہیے۔",
+    "Busco empleo como profesor de inglés.",
+    "Preciso de alunos para minhas aulas de inglês.",
+    "Necesito un traductor de inglés para una entrevista.",
+    "Je veux un cours de maths en anglais pour mon travail.",
+    "Ich suche einen Job als Englischlehrer.",
+    "هل تريد تعلم الإنجليزية؟ احجز الآن.",
+    "我想找一份英语老师的工作。",
+    "英語の先生として働きたいです。生徒を探してます。",
+    "Я ищу работу преподавателем английского.",
+    "Шукаю учнів для занять з англійської.",
+    "আমি ইংরেজি শেখাতে চাই।",
+    "எனக்கு ஆங்கில ஆசிரியர் வேலை வேண்டும்.",
+    "నాకు ఇంగ్లీష్ టీచర్ ఉద్యోగం కావాలి.",
+    "دنبال کار تدریس انگلیسی هستم.",
+  ]) {
+    const result = classify({ text, synthetic: true });
+    assert.equal(result.demand, false, text);
+    assert.equal(result.service, null, text);
+    assert.equal(result.score, 0, text);
+  }
+});

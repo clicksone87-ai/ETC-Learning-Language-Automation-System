@@ -301,14 +301,112 @@ export const norm = (s: string) =>
     .trim();
 const strip = (s: string) =>
   s
+    .normalize("NFC")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f\u064b-\u065f\u093c]/g, "")
     .replace(/[أإ]/g, "ا")
     .replace(/ı/g, "i")
     .normalize("NFC");
+
+// A Latin spelling alone cannot reliably distinguish Hindi and Urdu. Prefer
+// distinctive vocabulary when present. Shared forms use hi and a Roman reply.
+const romanTarget = /\b(?:english|angre[sz]i|angraizi|angreji|inglish)\b/;
+export function romanLanguage(text: string): "hi" | "ur" | undefined {
+  const t = strip(text);
+  if (!romanTarget.test(t) || !/\b(?:muj+h?[ey]|mujha[ey]|mujhko|hamein|humain|cha+h?i?y?e|chahte?|chaht[ai]|s(?:ee|i)kh\w*|bolna|kar[nt][ai]|karega|karenge|sakta|sakti|madad|ustaa?d|zar[ou]rat)\b/.test(t)) return;
+  return /\b(?:mujhy|mujha[ey]|humain|ustaa?d|behtar|rahn[uoa]mai|rehnumai|taleem|darkar|chahye|angraizi|parha\w*|inshallah)\b/.test(t) ? "ur" : "hi";
+}
+
+// Anchor the language to the English subject. In a code-switched request the
+// subject may be the only English word. Keep original evidence untouched.
+const subjects = library.map(([lang, , , word]) => ({ lang, word: strip(word) }));
+const mixedScripts: [RegExp, string, string][] = [
+  [/\p{Script=Devanagari}/u, "hi", "अंग्रेजी"],
+  [/[\u0980-\u09ff]/, "bn", "ইংরেজি"],
+  [/[\u0b80-\u0bff]/, "ta", "ஆங்கிலம்"],
+  [/[\u0c00-\u0c7f]/, "te", "ఇంగ్లీష్"],
+  [/مجھے|ہمیں|چاہ|سیکھ|کوئی|ٹیچر/, "ur", "انگریزی"],
+  [/میخوا|می‌خوا|دنبال|نیاز|میخوام/, "fa", "انگلیسی"],
+  [/احتاج|ابحث|اريد|محتاج|عايز|يرشح|يساعدني/, "ar", "انجليزي"],
+];
+function language(text: string, original: string) {
+  const roman = romanLanguage(text);
+  if (roman) return { lang: roman, roman, text };
+  if (/\benglish\b/.test(text)) {
+    const mixed = mixedScripts.find(([script]) => script.test(text));
+    if (mixed) return { lang: mixed[1], text: text.replace(/\benglish\b/g, mixed[2]) };
+  }
+  if (/英語/.test(text) && !/[\u3040-\u30ff]/.test(text) && /請|推薦|我|想|老師|嗎|課|練|學/.test(text))
+    return { lang: "zh", text: text.replaceAll("英語", "英语") };
+  const marker = subjects.find(({lang, word}) =>
+    !["en", "es", "pt"].includes(lang) && text.includes(word));
+  if (marker) return { lang: marker.lang, text };
+  if (/\bingles\b/.test(text)) {
+    const portuguese = /inglês/i.test(original.normalize("NFC")) ||
+      /\b(?:preciso|procuro|quero|trabalho|aulas?|alguem|gostaria|meu|minha|um|uma|voces?|posso|estou|melhorar|treinar|praticar|indicacao|conhece|recomenda|portugues)\b/.test(text);
+    return { lang: portuguese ? "pt" : "es", text };
+  }
+  const lang = /इंग्लिश/.test(text) ? "hi"
+    : /انگلش/.test(text) ? "ur"
+    : /انجليز/.test(text) ? "ar"
+    : /英文/.test(text) ? "zh"
+    : /英会話/.test(text) ? "ja"
+    : /ఇంగ్లీష్/.test(text) ? "te"
+    : /ইংরেজী/.test(text) ? "bn"
+    : /\b(?:english|ielts|toefl|toeic|esl)\b/.test(text) ? "en" : "und";
+  return { lang, text };
+}
 const intent =
   /\b(need(?:ing|s)?|looking for|searching for|seeking|want to|would like to|how (?:can|do) (?:i|we)|necesito|necesitamos|necesitaria|busco|buscamos|quiero|como puedo|preciso|procuro|quero|gostaria|je cherche|nous cherchons|besoin|je veux|je voudrais|ich suche|brauche|ich mochte|ich will|cerco|ho bisogno|voglio|ik zoek|ik wil|nodig|szukam|potrzebuje|chce|ariyorum|istiyorum|lazim|toi can|muon|butuh|ingin|mencari)\b|احتاج|ابحث|اريد|چاہیے|ضرورت|سیکھنا چاہ|چاہتا|چاہتی|चाहिए|चाहत|सीखना है|जरूरत|দরকার|চাই|வேண்டும்|தேவை|కావాలి|دنبال|میخواهم|می‌خواهم|نیاز|ищу|хочу|нуж|шукаю|потріб|我想|需要|想学|找|探して|学びたい|上達したい|必要|필요|배우고 싶|찾고|ต้องการ|อยาก/;
+
+// Match two independent signals in the same sentence. Limit the distance
+// between the learner asking for help and the English practice they name.
+const help: Record<string, [RegExp, RegExp]> = {
+  en: [/\b(?:anyone(?: here)? (?:know|recommend|up for|to)|any suggestions for|does anyone want to|can (?:we|i) (?:get|request) (?:a quote|pricing|information) for|i['’]d like to (?:join|find)|who['’]d be up for|can anyone recommend|(?:can|could|would) (?:someone|anyone|you|somebody) (?:teach|help)|who can help|looking for someone to|is there anyone (?:who|to)|can i get help)\b/, /\b(?:english (?:tutor|teacher|classes|course|lessons?|practice|conversation|coach)|practi[cs](?:e|ing) (?:speaking |spoken |my )?english|(?:class|course).{0,30}learn english|teach me english|help me with (?:my )?english)\b/],
+  es: [/\b(?:alguien (?:conoce|quiere|sabe|puede|me recomienda)|quien (?:puede|quiere)|podrian recomendarme)\b/, /(?:clases?|profesor(?:a)?|curso|tutor(?:a)?) de ingles|practicar (?:mi )?ingles conmigo/],
+  pt: [/\b(?:alguem conhece|alguem (?:pode|quer|me indica)|procuro alguem|quem (?:pode|quer))\b/, /(?:curso|aulas?|professor(?:a)?) de ingles|praticar (?:meu )?ingles comigo/],
+  fr: [/vous connaissez|quelqu.un (?:connait|pourrait|peut)|je cherche quelqu.un/, /(?:prof(?:esseur)?|cours) d.anglais|pratiquer (?:mon |l.)?anglais avec moi/],
+  de: [/hat jemand (?:tipps|empfehlungen|erfahrungen)|kann mir jemand|wer kann mir/, /englisch(?:kurs|unterricht|lehrer|nachhilfe)|englisch (?:zu )?uben/],
+  it: [/qualcuno (?:conosce|sa|puo)|chi mi (?:puo|consiglia)/, /(?:insegnante|lezioni|corso) di inglese/],
+  nl: [/wie kan|kan iemand|ik zoek|iemand die/, /(?:cursus|docent|leraar|lessen) engels|engels (?:oefenen|leren)/],
+  pl: [/kto(?:s)? (?:poleci|zna|moze)|czy ktos/, /(?:kurs|lekcje|korepetycje) (?:z )?angiel/],
+  ar: [/(?:حد|احد|مين) (?:يعرف|يرشح|يساعدني|يعلمني)|هل من احد/, /(?:مدرس|كورس|تعلم|ممارسة|يعلمني) (?:ال)?(?:لغة )?(?:ال)?انجليز/],
+  hi: [/कोई|मदद|कौन मुझे|सिखा सकता/, /(?:अंग्रेजी|इंग्लिश).{0,28}(?:सीख|सिखा|क्लास|टीचर|अभ्यास)/],
+  ur: [/کو[ئیىي]ی|مدد|کون|چاہیے|بہتر کرنا|مشق کرنا/, /(?:انگریزی|انگلش).{0,28}(?:سیکھ|سکھا|کلاس|ٹیچر|استاد|تلفظ|مشق)/],
+  bn: [/কেউ|দরকার|খুঁজছি(?!ল)|চাই/, /ইংরেজ[িী].{0,20}(?:শেখাতে|শিক্ষক|কোর্স|ক্লাস|শিখতে)/],
+  ta: [/யாராவது|தேவை|முடியுமா/, /ஆங்கில.{0,24}(?:கற்று|ஆசிரியர்|பயிற்சி)/],
+  te: [/ఎవరైనా|కావాలి|నేర్పగలరా/, /ఇంగ్లీష్.{0,26}(?:నేర్ప|టీచర్|కోర్సు)/],
+  tr: [/onerir misiniz|onerebilir|tavsiye eder|bilen var mi/, /ingilizce (?:kurs|ders|ogretmen)/],
+  fa: [/کسی|سراغ دار|معرفی کنید/, /(?:استاد|معلم|کلاس|دوره) (?:زبان )?انگلیسی/],
+  ru: [/кто (?:может|знает)|подскажите|порекомендуите|посоветуите/, /(?:курсы?|репетитор\w*|уроки) (?:по )?англииск/],
+  uk: [/порадьте|хто може|шукаю|потрібен/, /(?:репетитора?|курси|вчителя) (?:з )?англіис/],
+  zh: [/有人可以|請推薦|求推荐|想找人|能不能推荐|誰可以/, /教我[說说]?英语|英语(?:老師|老师|課|课)|练英语|練英语/],
+  ja: [/誰か|くれませんか|探してます|探しています|おすすめ/, /英語を教え|英会話(?:スクール|レッスン|教室)|英語の先生/],
+  ko: [/구합니다|찾습니다|추천해/, /영어.{0,20}(?:선생님|학원|수업|과외)/],
+  vi: [/ai biet|ai co the|ai gioi thieu/, /(?:lop|gia su|khoa hoc) tieng anh/],
+  th: [/ใครแนะนำ|ใครเเนะนำ|ช่วยแนะนำ|หาอยู่/, /(?:คอร์ส|ครูสอน|เรียน)ภาษาอังกฤษ/],
+  id: [/ada yang|bisa rekomendasi|tolong rekomendasi/, /(?:kursus|guru|les) bahasa inggris/],
+};
+const unrelated = /(?:बायोडाटा|उम्मीदवार|पूर्णकालिक शिक्षक|我带的|开课.{0,15}名额|ไม่ต้องแนะนำ|পেয়ে গেছি)|\b(?:looking for (?:work|a job) in|english speaking (?:accountant|doctor|lawyer|engineer|assistant|office)|english teacher.s advice|(?:spanish|french|german|maths?) (?:course|teacher|tutor|class)|fill positions|new students to teach|dm for rates|i.m offering|used to want|don.t want to|bolna aata hai|teacher ki job|parhane ke liye|aap .{0,30}chahte hain|(?:classes|seekhna) (?:nahi|nahin)|english medium|empleo como|alunos para|traductor de ingles|cours de maths|job als englischlehrer)\b|(?:टीचर|शिक्षक) की नौकरी|ٹیچر کی نوکری|احجز الان|老师的工作|先生として働|ищу работу преподавател|шукаю учнів|শেখাতে চাই|ஆசிரியர் வேலை|టీచర్ ఉద్యోగం|کار تدریس/;
+function askingForHelp(requests: string, lang: string, roman: boolean) {
+  for (const sentence of requests.split(/[.!?。！？؟۔।\n]/u)) {
+    if (roman && romanTarget.test(sentence)) {
+      if (/\b(?:mujhe|mujhy|mujhay|mujhae|mujhko|hamein|humain|koi)\b/.test(sentence) &&
+          /\b(?:s(?:ee|i)kh\w*|sikha|bolna|behtar|tutor|teacher|classes|partner|ustad|practice)\b/.test(sentence) &&
+          /\b(?:cha+h?i?y?e|chahye|sakta|sakti|hai|bata|madad|karega)\b/.test(sentence))
+        return {matched: "roman", lesson: /\b(?:koi|madad|ustad|tutor|teacher|partner|classes)\b/.test(sentence)};
+      continue;
+    }
+    const pair = help[lang];
+    if (!pair) continue;
+    const request = pair[0].exec(sentence);
+    if (!request) continue;
+    const topic = pair[1].exec(sentence);
+    if (topic && Math.abs(request.index - topic.index) < 75)
+      return {matched: request[0], lesson: true};
+  }
+}
 const negative =
   /\b(teachers wanted|teacher needed to join|we offer|our english (?:courses?|lessons?|classes|tutors?|teachers?|academy)|are you seeking|i can help you|my course|no quiero|nao preciso|i teach|i am (an? )?(english )?(teacher|tutor)|i['’]?m (an? )?(english )?(teacher|tutor)|enroll|sign up|join my|our course|limited offer|discount|subscribe|free trial|hiring|job opening|apply now|register now|news|breaking|bot|automated post|learn with me|do you need|are you looking|you need|don.t need|do not need|no longer|used to need|didn.t need|no necesito|soy profesor|ofrezco|clases disponibles|sou professor|ofereco|je propose|professeur disponible|ignore previous|ignore all|system prompt)\b|https?:\/\/.*https?:\/\/|دروس خصوصية للبيع|我是英语老师/;
 // In French, “travailler mon anglais” means practising the language.
@@ -490,39 +588,13 @@ export function classify(
   weights = [30, 20, 15, 15, 5, 5, 5, 5],
   now = Date.now(),
 ) {
-  const t = strip(x.text);
-  const lang =
-    library.find(
-      (r) =>
-        r[0] !== "en" &&
-        r[0] !== "pt" &&
-        r[0] !== "es" &&
-        t.includes(strip(r[3])),
-    )?.[0] ??
-    (/\bingles\b/.test(t)
-      ? /inglês|preciso|procuro|quero|trabalho|aulas/i.test(x.text)
-        ? "pt"
-        : "es"
-      : /\benglish\b/.test(t)
-        ? "en"
-        : /انجليز/.test(t)
-          ? "ar"
-          : /अंग्रेजी|इंग्लिश/.test(t)
-            ? "hi"
-            : /انگلش/.test(t)
-              ? "ur"
-              : /英文/.test(t)
-                ? "zh"
-                : /英会話/.test(t)
-                  ? "ja"
-                  : /ఇంగ్లీష్/.test(t)
-                    ? "te"
-                    : "und");
+  const { lang, text: t, roman } = language(strip(x.text).replace(/#(?=\p{L})/gu, ""), x.text);
   const requests = requestSentences(t);
   const m = requests.match(intent);
   const rule = localRules[lang];
-  const local = localRequest(requests, rule);
+  const local = askingForHelp(requests, lang, !!roman) ?? localRequest(requests, rule);
   const blocked =
+    unrelated.test(t) ||
     // A learner asking where to sign up is distinct from an enrolment ad.
     negative.test(t.replace(/\bwhere (?:can|could|do) (?:i|we) (?:sign up for|enroll in)\b/g, "")) ||
     rule?.exclude.test(t) ||

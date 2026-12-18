@@ -14,6 +14,11 @@ test("dashboard tabs, SYNTHETIC lead contact flow and accessibility", async ({ p
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /People asking to learn English/ })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Daily qualified lead target" })).toHaveAttribute("max", "250");
+  await expect(page.getByText("Leads by source")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /Detected post languages/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Countries represented/ })).toBeVisible();
+  await expect(page.locator(".updates")).toContainText("Live");
   for (const [width, height] of [
     [1440, 960],
     [820, 1120],
@@ -24,12 +29,14 @@ test("dashboard tabs, SYNTHETIC lead contact flow and accessibility", async ({ p
     await page.waitForTimeout(1000);
     await expect(page).toHaveScreenshot("overview-" + width + ".png", {
       fullPage: true,
-      mask: [page.locator(".status"), page.locator(".col small")],
+      mask: [page.locator(".status"), page.locator(".col small"), page.locator(".updates time")],
     });
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.setViewportSize({ width: 1440, height: 960 });
   await axe(page);
+  await page.locator(".updates button").click();
+  await expect(page.getByText("Dashboard updated")).toBeVisible();
   const status = page.getByRole("button", { name: "Source health and AI quotas" });
   await status.click();
   const usage = page.getByRole("dialog");

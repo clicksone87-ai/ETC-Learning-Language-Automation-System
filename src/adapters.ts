@@ -4,7 +4,7 @@ import { gunzipSync } from "node:zlib";
 import ipaddr from "ipaddr.js";
 import { XMLParser } from "fast-xml-parser";
 import { parse } from "csv-parse/sync";
-import { itemSchema, type Item } from "./intent.ts";
+import { canonical, sha, itemSchema, type Item } from "./intent.ts";
 import { actorBudget, reserveActor, reserveSearch, trialCalls } from "./usage.ts";
 import { check } from "./db.ts";
 
@@ -184,15 +184,28 @@ const actors: Record<string, string> = {
   apifyli: "harvestapi~linkedin-post-search",
   apifyx: "kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest",
 };
-// Stops every Apify run once this month's platform usage reaches the budget (free credit is $5).
+// Check the account again on every attempt. A plan change or a missing
+// field closes the route even when an old local opt-in is still present.
 export async function apifyBudget(get = fetch) {
-  const r = await get("https://api.apify.com/v2/users/me/limits", {
-    headers: { Authorization: "Bearer " + env.APIFY_TOKEN },
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!r.ok) throw Error("HTTP " + r.status);
-  const used = (await r.json()).data?.current?.monthlyUsageUsd;
-  const cap = Math.min(4.5, Number(env.APIFY_BUDGET_USD || 4.5));
+  const read = async (path: string) => {
+    const r = await get("https://api.apify.com/v2/users/me" + path, {
+      headers: { Authorization: "Bearer " + env.APIFY_TOKEN },
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!r.ok) throw Error("HTTP " + r.status);
+    return (await r.json()).data;
+  };
+  const plan = (await read(""))?.plan;
+  check(plan?.id === "FREE" && plan.tier === "FREE" && plan.monthlyBasePriceUsd === 0 &&
+    Number.isFinite(plan.monthlyUsageCreditsUsd) && plan.monthlyUsageCreditsUsd > 0,
+    "Free plan not verified");
+  const usage = await read("/limits");
+  const limit = usage?.limits?.maxMonthlyUsageUsd;
+  check(Number.isFinite(limit) && limit > 0 && limit <= plan.monthlyUsageCreditsUsd,
+    "Free plan not verified");
+  const used = usage?.current?.monthlyUsageUsd;
+  const cap = Math.min(4.5, limit, Number(env.APIFY_BUDGET_USD || 4.5));
   actorBudget(used, cap);
   return { used, cap };
 }
@@ -208,17 +221,64 @@ export const social = [
 ];
 // These APIs already return only the past week, so an undated result from them is still recent.
 const weekFiltered = ["google", "search", "duckduckgo", "serpapi", "searchapi", "tavily", "exa", "firecrawl", "you"];
+const socialHost = /(^|\.)(?:facebook\.com|fb\.com|instagram\.com|threads\.(?:net|com)|x\.com|twitter\.com|bsky\.app|reddit\.com|redd\.it|linkedin\.com|t\.me|telegram\.me|mastodon\.social|lemmy\.world|lemmy\.ml|news\.ycombinator\.com|stackexchange\.com|tiktok\.com)\.?$/i;
+const excludedHost = /(^|\.)(?:youtube\.com|youtu\.be)\.?$/i;
+export const webEngines = ["google", "search", "duckduckgo", "serpapi", "searchapi", "you", "jina", "firecrawl", "crawl4ai", "contextdev", "tavily", "exa"];
 export function fresh(source: string, x: Item, now = Date.now()) {
+  let isSocial = social.includes(source);
+  if (x.url && webEngines.includes(source)) {
+    try {
+      const host = new URL(x.url).hostname;
+      if (excludedHost.test(host)) return false;
+      if (socialHost.test(host)) isSocial = true;
+    } catch { return false; }
+  }
   if (x.published === undefined)
-    return weekFiltered.includes(source) || ["manual", "csv", "owned", "inbound"].includes(source);
+    return !isSocial && (weekFiltered.includes(source) || ["manual", "csv", "owned", "inbound"].includes(source));
   const t = Date.parse(x.published);
-  return Number.isFinite(t) && t <= now && now - t <= (social.includes(source) ? 86400000 : 7 * 86400000);
+  return Number.isFinite(t) && t <= now && now - t <= (isSocial ? 86400000 : 7 * 86400000);
+}
+// Drop malformed dates. An invalid supplied date must never become a
+// missing one eligible for a search engine's week-filter exception.
+function publication(value: unknown) {
+  if (value == null || value === "") return;
+  const s = String(value);
+  const day = s.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  if (day && (!Number.isFinite(Date.parse(day)) || !new Date(day).toISOString().startsWith(day))) return "invalid";
+  const t = /^\d{10,13}$/.test(s)
+    ? Number(s) * (s.length === 10 ? 1000 : 1)
+    : Date.parse(s);
+  return Number.isFinite(t) && t > 0 && t <= Date.now() ? new Date(t).toISOString() : "invalid";
+}
+
+// A pinned or reordered hit is not a cursor. Keep only bounded hashes
+// of previously observed identifiers, including an old single-ID checkpoint.
+function ranked(items: Item[], previous?: string) {
+  const key = (value: string) => sha(value).slice(0, 32);
+  const seen = new Set(!previous ? [] : previous.startsWith("v2:")
+    ? previous.slice(3).split(",").filter(h => /^[a-f0-9]{32}$/.test(h)).slice(0, 150)
+    : [key(previous)]);
+  const page = new Set<string>();
+  const unseen = items.filter(item => {
+    const id = item.externalId || canonical(item.url);
+    if (!id) return true;
+    const hash = key(id);
+    if (page.has(hash)) return false;
+    page.add(hash);
+    return !seen.has(hash);
+  });
+  const history = [...new Set([...page, ...seen])].slice(0, 150);
+  return { unseen, checkpoint: history.length ? "v2:" + history.join(",") : previous };
 }
 const list = (v: any): any[] => (Array.isArray(v) ? v : v ? [v] : []);
 function clean(v: any) {
   return String(v?.["#text"] ?? v ?? "")
     .replace(/<[^>]{1,500}>/g, " ")
     .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&#(x[0-9a-f]{1,6}|[0-9]{1,7});/gi, (_, code: string) => {
+      const n = code.toLowerCase().startsWith("x") ? parseInt(code.slice(1), 16) : Number(code);
+      return n >= 32 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : " ";
+    })
     .replace(/&quot;/g, '"')
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
@@ -302,47 +362,54 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           }
         // falls through to the SearXNG shape
         case "search":
+          if (!data.results?.length && data.unresponsive_engines?.length)
+            throw Error("Search engines unavailable");
           events = data.results.map((r: any) => ({
-            text: r.title + " " + (r.content ?? ""),
+            text: clean((r.title ?? "") + " " + (r.content ?? "")),
             url: r.url,
-            published: r.publishedDate || undefined,
+            published: publication(r.publishedDate ?? r.published_at),
           }));
           break;
         case "bluesky":
-          events = data.posts.map((p: any) => ({
-            text: p.record.text,
-            url:
-              "https://bsky.app/profile/" +
-              encodeURIComponent(p.author.did) +
-              "/post/" +
-              encodeURIComponent(p.uri.split("/").pop()),
-            externalId: p.uri,
-            published: p.record.createdAt,
-            author: p.author.displayName || p.author.handle,
-            authorUrl: p.author.handle
-              ? "https://bsky.app/profile/" + encodeURIComponent(p.author.handle)
-              : undefined,
-          }));
+          events = data.posts.filter((p: any) => p?.uri && typeof p.record?.text === "string").map((p: any) => {
+            const did = p.author?.did || p.uri.match(/^at:\/\/([^/]+)\//)?.[1];
+            return {
+              text: p.record.text,
+              url: did ? "https://bsky.app/profile/" + encodeURIComponent(did) +
+                "/post/" + encodeURIComponent(p.uri.split("/").pop()) : undefined,
+              externalId: p.uri,
+              published: publication(p.record.createdAt),
+              author: p.author?.displayName || p.author?.handle,
+              authorUrl: p.author?.handle
+                ? "https://bsky.app/profile/" + encodeURIComponent(p.author.handle)
+                : undefined,
+            };
+          });
           break;
         case "mastodon":
-          events = data.map((s: any) => ({
+          events = data.filter((s: any) => s && !s.reblog && !s.account?.bot &&
+            (!s.visibility || s.visibility === "public")).map((s: any) => ({
             text: clean(s.content),
-            url: s.url,
+            url: s.url || (s.uri?.startsWith("https://") ? s.uri : undefined),
             externalId: s.uri,
-            published: s.created_at,
+            published: publication(s.created_at),
             author: s.account?.display_name || s.account?.acct,
             authorUrl: s.account?.url,
           }));
           break;
         case "lemmy":
-          events = data.posts.map(({ post: p, creator: c }: any) => ({
-            text: p.name + " " + (p.body ?? ""),
-            url: p.ap_id,
-            externalId: p.ap_id,
-            published: p.published,
-            author: c?.display_name || c?.name,
-            authorUrl: c?.actor_id,
-          }));
+          events = [...list(data.posts), ...list(data.comments)].flatMap(({ post, comment, creator }: any) => {
+            const entry = comment ?? post;
+            if (!entry || entry.deleted || entry.removed || creator?.bot_account || creator?.deleted) return [];
+            return [{
+              text: comment ? comment.content : [entry.name, entry.body].filter(Boolean).join(" "),
+              url: entry.ap_id,
+              externalId: entry.ap_id,
+              published: publication(entry.published),
+              author: creator?.display_name || creator?.name,
+              authorUrl: creator?.actor_id,
+            }];
+          });
           break;
         case "tavily":
           events = data.results.map((r: any) => ({
@@ -574,10 +641,10 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
             break;
           case "lemmy":
             base = "https://lemmy.world/api/v3/search";
-            params = { q: q.phrase, type_: "Posts", sort: "New", limit: "25" };
+            params = { q: q.phrase, type_: "All", sort: "New", limit: "25" };
             break;
           case "bluesky":
-            params = { q: q.phrase, lang: q.lang, sort: "latest", limit: "25", since: dayAgo().toISOString() };
+            params = { q: q.phrase, sort: "latest", limit: "50", since: dayAgo().toISOString() };
             // Without an app password, search runs on the public AppView (no login, no paging).
             if (!env.BLUESKY_APP_PASSWORD || !env.BLUESKY_HANDLE) {
               base = "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts";
@@ -784,7 +851,11 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         next = data.result.length
           ? String(data.result.at(-1).update_id + 1)
           : q.checkpoint;
-      else {
+      else if (webEngines.includes(id) || ["fbsearch", "fbgroups", "bluesky", "mastodon", "lemmy", "reddit"].includes(id)) {
+        const page = ranked(items, q.checkpoint);
+        items = page.unseen;
+        next = page.checkpoint;
+      } else {
         const key = (e: Item) => e.externalId || e.url;
         next = items.length ? key(items[0]) : q.checkpoint;
         const index = q.checkpoint

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { canonical } from "./intent.ts";
-import { findPhoneNumbersInText } from "libphonenumber-js";
+import { findPhoneNumbersInText, getCountries } from "libphonenumber-js";
 export const emailAddress = z.email().max(254);
 export type Contact = {
   channel: "WhatsApp" | "Email" | "Social";
@@ -8,6 +8,32 @@ export type Contact = {
   country?: string;
 };
 const region = new Intl.DisplayNames(["en"], { type: "region" });
+
+const countryNames = new Map<string,string>();
+const countryLanguages = ["es", "pt", "fr", "de", "it", "ru", "uk", "ar", "id", "vi"].map(l => new Intl.DisplayNames([l], {type:"region"}));
+for (const code of getCountries()) {
+  const name = region.of(code);
+  if (name) {
+    countryNames.set(name.toLowerCase(), name);
+    for (const names of countryLanguages) {
+      const label = names.of(code);
+      if (label && label !== code) countryNames.set(label.toLowerCase(), name);
+    }
+  }
+}
+// A learner can speak any language anywhere. Only use first-person location
+// statements in original text. Never use search locale, group or profile.
+export function declaredCountry(text: string) {
+  const locations = new Set<string>();
+  for (const match of text.matchAll(/(?:^|[.!?,\s])(?:i (?:live|reside) in|i(?: am|['’]m) (?:currently )?(?:living|based) in|vivo (?:en|em)|moro (?:em|no|na)|j['’]habite (?:en|au|aux)|ich (?:lebe|wohne) in|vivo in|я живу в|я мешкаю в|أعيش في|اسكن في|saya tinggal di|tôi sống ở)\s+([\p{L}\p{M}’' -]{2,55})/giu)) {
+    const words = match[1].toLowerCase().trim().split(/\s+/);
+    for (let n = Math.min(6, words.length); n; n--) {
+      const location = countryNames.get(words.slice(0,n).join(" "));
+      if (location && (n === words.length || /^(?:and|but|for|now|y|e|et|und|и|و|dan|và)$/.test(words[n]))) { locations.add(location); break; }
+    }
+  }
+  if (locations.size === 1) return locations.values().next().value;
+}
 const socialHosts =
   /https?:\/\/(?:www\.)?(t\.me|telegram\.me|instagram\.com|ig\.me|m\.me|facebook\.com|fb\.com|x\.com|twitter\.com|bsky\.app|reddit\.com|linkedin\.com)\/[^\s"'<>)\]]{2,120}/gi;
 const instagram = /^https:\/\/(?:www\.)?instagram\.com\/([\w.]{1,30})\/?$/i;
@@ -40,7 +66,7 @@ export function safeProfile(ref: string) {
 // Only contacts the person wrote into their own public request (or the post's author profile) are used.
 export function extract(text: string, authorUrl?: string): Contact[] {
   const out = new Map<string, Contact>();
-  for (const m of text.matchAll(/(?:wa\.me\/|whatsapp\.com\/send\?phone=)\+?(\d{7,15})/gi))
+  for (const m of text.matchAll(/(?:^|[\s(<])(?:https?:\/\/)?(?:wa\.me\/|(?:api\.)?whatsapp\.com\/send\?phone=)\+?(\d{7,15})(?=$|[\s)>,.!?&])/gi))
     text += " +" + m[1];
   for (const p of findPhoneNumbersInText(text)) {
     const ref = p.number.number;
@@ -52,7 +78,7 @@ export function extract(text: string, authorUrl?: string): Contact[] {
   }
   // Validate the complete token. A valid suffix of a different address must
   // never become a permission grant for that suffix.
-  for (const token of text.split(/[\s,;:()<>\[\]"]+/u)) {
+  for (const token of text.split(/[\s,;:()<>\[\]"،؛，：。！？、۔]+/u)) {
     if (!token.includes("@")) continue;
     const ref = token.toLowerCase().replace(/[.!?]$/, "");
     if (emailAddress.safeParse(ref).success && !/@(example|test|domain|email)\./.test(ref))

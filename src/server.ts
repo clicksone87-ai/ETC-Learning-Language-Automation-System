@@ -15,12 +15,17 @@ import {
   Problem,
   check,
 } from "./db.ts";
+import { searchTopics } from "./topics.ts";
 import { sha, itemSchema } from "./intent.ts";
 import { action, dataset, id, providers, mailboxConfigured } from "./workflow.ts";
 import { ingest } from "./ingest.ts";
-import { health, missing } from "./adapters.ts";
+import { health, missing, meter } from "./adapters.ts";
 import { dmLink, gmailLink, platform, safeProfile, whatsappLink } from "./contacts.ts";
 const env = process.env;
+function dailyTarget() {
+  const value = Number(env.DAILY_QUALIFIED_TARGET);
+  return Number.isSafeInteger(value) && value > 0 ? value : 250;
+}
 const same = (a: unknown, b?: string) =>
   typeof a === "string" &&
   !!b &&
@@ -180,26 +185,41 @@ export function app() {
   api.get("/api/operations", async (_req, res) => {
     const [writers, sources] = await Promise.all([
       providers(pool),
-      rows(pool, `select s.id,s.name,s.kind,s.enabled,c.authorized,h.success,h.failed,f.retry_after
+      rows(pool, `select s.id,s.name,s.kind,s.enabled,c.authorized,h.success,h.failed,f.retry_after,r.failure,r.results,r.fetched,r.fresh,r.dated
         from sources s join source_configs f on f.source=s.id
         join source_credentials_metadata c on c.source=s.id
-        left join source_health h on h.source=s.id where s.enabled and s.kind<>'import'
+        left join source_health h on h.source=s.id
+        left join lateral (select failure,results,fetched,fresh,dated from discovery_runs
+          where source=s.id and not synthetic order by created desc,id desc limit 1) r on true
+        where s.enabled and s.kind<>'import'
         order by s.priority desc,s.name`),
     ]);
     res.json({
       writers: writers.filter((p) => !["rules", "local"].includes(p.id))
         .map(({id,configured,available,limits,rpm,rpd,tpm,tpd,errors,until_at}) =>
           ({id,configured,available,limits,rpm,rpd,tpm,tpd,errors,until_at})),
-      sources: sources.map((s) => ({name:s.name, status:health(s), success:s.success, retry:s.retry_after})),
+      sources: sources.map((s) => {
+        let status = health(s);
+        if (status === "Degraded" && /^(?:HTTP [0-9]{3}|Search engines unavailable|Source quota exhausted|Free plan not verified)$/.test(s.failure))
+          status += " · " + s.failure;
+        if (status === "Healthy" && s.results === 0) {
+          status = s.fetched && s.fresh === 0
+            ? s.dated ? "No fresh results" : "Missing dates"
+            : "No new results";
+        }
+        if (s.id === "google" && !meter(s.id) && !missing(s.id).length)
+          status += " · SearXNG fallback";
+        return { name: s.name, status, success: s.success, retry: s.retry_after };
+      }),
     });
   });
   const real = "o.qualified and not o.synthetic";
   api.get("/api/dash", async (req, res) => {
     const q = (s: string) => rows(pool, s);
-    const [totals, bySource, byCountry, byDay, beat] = await Promise.all([
+    const [totals, last24, byLanguage, byCountry, byDay, beat] = await Promise.all([
       one(
         pool,
-        `select count(*)::int leads,count(*) filter(where o.created>=current_date)::int today,
+        `select count(*)::int leads,count(*) filter(where o.created>=date_trunc('day',now(),'Asia/Karachi'))::int today,
           count(*) filter(where o.contacted_at is null)::int open,
           count(*) filter(where review.demand_confirmed_at is not null)::int confirmed,
           (select count(*)::int from opportunities x where x.contacted_at is not null and not x.synthetic) contacted,
@@ -208,29 +228,29 @@ export function app() {
           count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Social'))::int dm
          from leads o join opportunities review on review.id=o.id where ${real}`,
       ),
+      one(pool, `select count(*)::int qualified,
+          count(*) filter(where review.demand_confirmed_at is not null)::int confirmed,
+          count(*) filter(where o.contactable)::int contactable
+        from leads o join opportunities review on review.id=o.id
+        where ${real} and o.created between now()-interval '24 hours' and now()`),
+      q(`select o.language name,count(*)::int leads from leads o where ${real}
+          group by o.language order by leads desc,name`),
       q(
-        `select s.id,s.name,s.kind,s.enabled,count(o.id)::int leads,count(o.id) filter(where o.created>=current_date)::int today,
-          (select max(created) from discovery_runs r where r.source=s.id and not r.synthetic and r.failure is null) last_ok,
-          (select failure from discovery_runs r where r.source=s.id and not r.synthetic order by id desc limit 1) last_error
-         from sources s left join leads o on o.source=s.id and ${real}
-         group by s.id order by leads desc,s.priority desc`,
+        `select coalesce(o.country,'Unknown') country,count(*)::int leads from leads o where ${real} group by 1 order by (coalesce(o.country,'Unknown')='Unknown'),leads desc,country`,
       ),
       q(
-        `select coalesce(o.country,'Unknown') country,count(*)::int leads from leads o where ${real} group by 1 order by (coalesce(o.country,'Unknown')='Unknown'),leads desc limit 12`,
-      ),
-      q(
-        `select d::date::text as day,count(o.id)::int leads from generate_series(current_date-13,current_date,interval '1 day') d
-         left join leads o on ${real} and o.created::date=d::date group by d order by d`,
+        `select d::date::text as day,count(o.id)::int leads from generate_series((now() at time zone 'Asia/Karachi')::date-13,(now() at time zone 'Asia/Karachi')::date,interval '1 day') d
+         left join leads o on ${real} and (o.created at time zone 'Asia/Karachi')::date=d::date group by d order by d`,
       ),
       one(pool, "select seen>now()-interval '1 minute' healthy from heartbeats where name='worker'"),
     ]);
     res.json({
       totals,
       services: await q("select id,name from valid_services order by name"),
-      // Manual-import and switched-off sources (e.g. YouTube) only show once they hold leads; discovery sources show when their keys are present.
-      bySource: bySource
-        .map((s) => ({ ...s, ready: s.kind !== "import" && !missing(s.id).length }))
-        .filter((s) => s.leads || (s.kind !== "import" && s.enabled)),
+      asOf: new Date().toISOString(),
+      target: dailyTarget(),
+      last24,
+      byLanguage,
       byCountry,
       byDay,
       worker: !!beat?.healthy,
@@ -278,9 +298,13 @@ export function app() {
         count(*) over()::int total
        from leads o join opportunities review on review.id=o.id left join valid_services k on k.id=o.service
        where ($3::boolean or not o.synthetic) and ${p.tab === "contacted" ? "true" : "o.qualified"} and ${tabs[p.tab]}
-       and ($1='' or position(lower($1) in lower(o.body||' '||coalesce(o.country,'')||' '||o.source_name))>0)
+       and ($1='' or position(lower($1) in lower(concat_ws(' ',o.body,o.country,o.source_name,o.language,o.need,o.translation)))>0
+         or o.need=any($4::text[])
+         or (lower($1) in ('email','gmail','whatsapp','phone') and exists(
+           select 1 from channels h where h.opportunity=o.id and h.allowed and o.qualified
+           and h.channel=case when lower($1) in ('email','gmail') then 'Email' else 'WhatsApp' end)))
        order by ${p.tab === "contacted" ? "o.contacted_at desc," : ""}o.id desc limit 50 offset $2`,
-      [p.q, (p.page - 1) * 50, showFixtures],
+      [p.q.trim(), (p.page - 1) * 50, showFixtures, searchTopics(p.q)],
     );
     res.json(
       data.map((r) => ({
@@ -327,7 +351,7 @@ export function app() {
       sources,
       ai,
       deployments,
-      target: Number(env.DAILY_QUALIFIED_TARGET || 500),
+      target: dailyTarget(),
       order: env.AI_PROVIDER_PRIORITY || "gemini,groq,mistral,openrouter,local,rules",
       discovery: env.DISCOVERY_ENABLED === "true",
       training: env.TRAINING_ENABLED === "true",
