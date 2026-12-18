@@ -22,11 +22,13 @@ export async function learningFeed(request = fetch): Promise<Reference[]> {
   checkResponse(response);
   const xml = await response.text();
   if (xml.length > 1_500_000) throw Error("Large feed");
-  return feedItems(xml).flatMap(item => {
+  return feedItems(xml, { titleOnly:true }).flatMap(item => {
     try {
       const u = new URL(item.url);
       if (u.protocol !== "https:" || u.username || u.password || u.port || u.hostname !== "www.bbc.co.uk" || !u.pathname.startsWith("/learningenglish/")) return [];
-      return [{title:item.text.slice(0,140),url:u.origin + u.pathname}];
+      const title = item.text.trim().slice(0,140);
+      if (!title || /[<>@]/.test(title)) return [];
+      return [{title,url:u.origin + u.pathname}];
     } catch { return []; }
   }).slice(0,5);
 }
@@ -77,6 +79,12 @@ async function run() {
     if (error.code !== "ENOENT") throw error;
     return {};
   });
+  // Older snapshots combined the headline with the escaped article description.
+  if (data.bbc) {
+    for (const row of data.bbc.links) row.title = row.title.split(/<|&lt;/i, 1)[0].trim();
+    data.bbc.links = data.bbc.links.filter(row => row.title);
+  }
+  await save("catalogue.json",JSON.stringify(data));
   await save("index.html",render(data));
   for (;;) {
     for (const source of sources) {

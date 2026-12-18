@@ -115,6 +115,12 @@ test("SYNTHETIC sales, teaching jobs, negations and rhetorical requests still fa
   ]) assert.equal(request(text).demand, false, text);
 });
 
+test("SYNTHETIC course testimonials cannot count an old learning goal as a new request", () => {
+  const review = "⭐⭐⭐⭐⭐ I joined this course to improve my English for work. I used to say I need an English tutor for job interviews. I highly recommend this program.";
+  assert.equal(request(review).demand,false);
+  assert.equal(request("I completed the course and appreciate the lessons. I am now looking for an English tutor for interviews.").qualified,true);
+});
+
 test("SYNTHETIC invitations never replace the social publication date or extend freshness", () => {
   const text = "Estoy buscando un profesor de inglés. Escríbeme.";
   assert.equal(request(text, 7 * day).qualified, true);

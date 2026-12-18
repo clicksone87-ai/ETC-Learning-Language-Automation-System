@@ -642,7 +642,13 @@ export function classify(
   const direct = exchange ? "seeking: english" : native?.matched ?? directHelp[lang]?.exec(requests)?.[0];
   const local = direct ? { matched: direct, lesson: true } :
     askingForHelp(requests, lang, !!roman) ?? localRequest(requests, rule);
+  // A learner describing why they enrolled and recommending the course
+  // is not requesting a tutor. Preserve a separate, present-tense request.
+  const courseReview = /\b(?:i|we) (?:joined|took|completed|enrolled in|signed up for) (?:this|the|an?) (?:online |english )?(?:course|class|program|programme)\b/.test(t) &&
+    (/⭐{3,}/u.test(x.text) || /\b(?:highly recommend|would recommend|appreciate|i have gained|helped me|my experience|exceeded my expectations)\b/.test(t)) &&
+    !/(?:^|[.!?\n]|\bbut\b)\s*(?:i(?:['’]m| am) (?:still |now )?(?:looking for|seeking)|i (?:still |now )?need|can anyone recommend) (?:an? |another |new |private |online |spoken |english ){0,5}(?:teacher|tutor|conversation partner|speaking partner)\b/.test(requests);
   const blocked =
+    courseReview ||
     /https?:\/\/.*https?:\/\//i.test(x.text) ||
     selling.test(t) ||
     /\b(?:quiero (?:ser|convertirme en) (?:un |una )?profesor[a]? de ingles|quero (?:ser|me tornar) (?:um |uma )?professor[a]? de ingles|voglio (?:diventare|essere) (?:un |una )?insegnante (?:di inglese|d['’]inglese)|(?:want|hope) to become an english (?:teacher|tutor))\b/.test(t) ||
