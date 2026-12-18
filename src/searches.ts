@@ -116,6 +116,15 @@ export const learnerQueries = Object.entries(requests).flatMap(([lang, [goal, tu
   { lang: "ur", phrase: "English tutor chahiye" },
   { lang: "ur", phrase: "angrezi seekhni hai" },
   { lang: "en", phrase: "practice English with me" },
+  { lang: "en", phrase: "need to improve my English" },
+  { lang: "en", phrase: "seeking English speaking partner" },
+  { lang: "en", phrase: "anyone help me with English" },
+  { lang: "en", phrase: "recommend an English tutor" },
+  { lang: "en", phrase: "need an English tutor" },
+  { lang: "es", phrase: "alguien me ayuda con el inglés" },
+  { lang: "pt", phrase: "alguém para praticar inglês comigo" },
+  { lang: "it", phrase: "cerco qualcuno per parlare in inglese" },
+  { lang: "ar", phrase: "أبحث عن شريك لممارسة الإنجليزية" },
   { lang: "en", phrase: "English speaking partner WhatsApp" },
 ]);
 

@@ -20,7 +20,8 @@ export function ageLimit(source: string, url?: string) {
     try {
       const host = new URL(url).hostname;
       if (excludedHost.test(host)) return 0;
-      if (socialHost.test(host)) return SOCIAL_DAYS;
+      if (socialHost.test(host) || /^\/(?:@[^/]+|users\/[^/]+\/statuses)\/\d+\/?$/i.test(new URL(url).pathname))
+      return SOCIAL_DAYS;
     } catch { return 0; }
   }
   return social.includes(source) ? SOCIAL_DAYS : WEB_DAYS;

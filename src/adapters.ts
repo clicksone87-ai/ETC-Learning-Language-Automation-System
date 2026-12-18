@@ -276,7 +276,7 @@ function clean(v: any) {
     .replace(/\s+/g, " ")
     .trim();
 }
-export function feedItems(xml: string) {
+export function feedItems(xml: string, originalDatesOnly = false) {
   check(!/<!DOCTYPE|<!ENTITY/i.test(xml), "Unsafe XML");
   const root = new XMLParser({
     ignoreAttributes: false,
@@ -292,7 +292,7 @@ export function feedItems(xml: string) {
         clean(v.title) + " " + clean(v.description ?? v.content ?? v.summary),
       url: clean(list(v.link)[0]?.["@_href"] ?? list(v.link)[0]),
       externalId: clean(v.id ?? v.guid),
-      published: v.published ?? v.pubDate ?? v.updated,
+      published: v.published ?? v.pubDate ?? (originalDatesOnly ? undefined : v.updated),
     }));
 }
 export type Query = {
@@ -331,7 +331,16 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
     stats = { items: 0, ms: 0 };
   function normalize(data: any): Item[] {
     let events: any[];
-    if (feeds.includes(id)) events = feedItems(data);
+    if (feeds.includes(id)) {
+      const socialFeed = /^https:\/\/mastodon\.social\/tags\//i.test(env[id.toUpperCase() + "_URL"] ?? "");
+      events = feedItems(data, socialFeed);
+      if (socialFeed) {
+        // Keep only verifiable status permalinks. A federated server can use a
+        // completely different host from the feed, but its seven-day expiry must follow it.
+        events = events.filter(row => /^https:\/\/[^/]+\/(?:@[^/]+|users\/[^/]+\/statuses)\/[0-9]+\/?(?:[?#]|$)/i.test(row.url))
+          .map(row => ({...row, published:publication(row.published)}));
+      }
+    }
     // The scrapers container already returns items in this system's shape.
     else if ((scraped.includes(id) || id === "reddit") && Array.isArray(data?.items)) events = data.items;
     else
@@ -365,13 +374,18 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           }
         // falls through to the SearXNG shape
         case "search":
-          if (!data.results?.length && data.unresponsive_engines?.length)
+          if (!Array.isArray(data?.results)) throw Error("Invalid search response");
+          if (!data.results.length && data.unresponsive_engines?.length)
             throw Error("Search engines unavailable");
-          events = data.results.map((r: any) => ({
+          // A single missing, invalid or future-dated hit must not discard usable siblings.
+          // Legacy Google responses may carry a title without a link. Keep that contract.
+          events = data.results.filter((r: any) => (typeof r?.url === "string" && r.url) ||
+            (id === "google" && r?.url === undefined && typeof r?.title === "string")).map((r: any) => ({
             text: clean((r.title ?? "") + " " + (r.content ?? "")),
             url: r.url,
             published: webPublication(r),
           }));
+          if (data.results.length && !events.length) throw Error("Invalid search response");
           break;
         case "bluesky":
           events = data.posts.filter((p: any) => p?.uri && typeof p.record?.text === "string").map((p: any) => {
@@ -568,7 +582,9 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
       .map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v != null && v !== "")))
       .map((x: any) => itemSchema.safeParse({ ...x, text: x.text?.slice(0, 6000), published: x.published && String(x.published).slice(0, 50) }))
       .flatMap((x) => (x.success ? [x.data] : []));
-    if (events.length && !items.length) throw Error("Invalid source format");
+    if (events.length && !items.length && !(["search", "google"].includes(id) &&
+        Array.isArray(data?.results) && events.every(row => row.published === "invalid")))
+      throw Error("Invalid source format");
     return items;
   }
   return {
@@ -843,12 +859,24 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           : sidecar || (["search", "google"].includes(id) && url.hostname === "searxng")
               ? // Fixed internal containers skip the public-endpoint guard; browser scrapers can be slow.
                 await (async () => {
-                  const r = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(sidecar ? 170000 : 15000) });
-                  checkResponse(r);
-                  return r.text();
+                  const signal = AbortSignal.timeout(sidecar ? 170000 : 20000);
+                  try {
+                    const r = await fetch(url, { redirect: "error", signal });
+                    checkResponse(r);
+                    return await r.text();
+                  } catch (error) {
+                    if (signal.aborted) throw Error("Source timeout");
+                    if (error instanceof ProviderHttpError) throw error;
+                    throw Error("Local source unavailable");
+                  }
                 })()
               : await this.fetch(url, headers);
-      const data = feeds.includes(id) ? raw : JSON.parse(raw);
+      let data;
+      try {
+        data = feeds.includes(id) ? raw : JSON.parse(raw);
+      } catch {
+        throw Error("Invalid source JSON");
+      }
       let items = normalize(data);
       // ScrapingBee has no week filter on this endpoint. Require a date.
       if (id === "google" && meter(id) === "scrapingbee")

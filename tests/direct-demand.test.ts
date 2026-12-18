@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { classify } from "../src/intent.ts";
+
+const now = Date.UTC(2026, 11, 19);
+const day = 86_400_000;
+const request = (text: string, age = day) =>
+  classify({ text, synthetic: true, published: new Date(now - age).toISOString() }, false, 50, undefined, now, "bluesky");
+
+test("SYNTHETIC explicit learner questions and regional conversation requests", () => {
+  for (const [lang, text] of [
+    ["en", "Can someone help me improve my spoken English? Please contact me."],
+    ["en", "I need help with my spoken English."],
+    ["en", "Someone please help me improve my spoken English. Contact me."],
+    ["en", "Can anyone practise English with me? Contact me."],
+    ["en", "I've been trying to find an English speaking partner. DM me."],
+    ["en", "Looking for an English tutor. Contact me on WhatsApp."],
+    ["es", "Estoy buscando un profesor de inglés. Escríbeme."],
+    ["es", "Busco alguien con quien practicar inglés."],
+    ["es", "Necesito un tutor de IELTS. Contact me."],
+    ["pt", "Estou procurando um professor de inglês online."],
+    ["pt", "Preciso de alguém para conversar em inglês."],
+    ["pt", "Alguém quer praticar inglês? Me chama."],
+    ["it", "Sto cercando un insegnante di inglese."],
+    ["it", "Cerco qualcuno con cui parlare inglese."],
+    ["ar", "أبحث عن شخص لممارسة اللغة الإنجليزية"],
+    ["ar", "عايز حد يمارس معايا الانجليزي"],
+  ]) {
+    const result = request(text);
+    assert.equal(result.lang, lang, text);
+    assert.equal(result.qualified, true, text);
+    assert.equal(result.service, null, text);
+  }
+});
+
+test("SYNTHETIC paired exchange titles identify the language sought without promising a commercial service", () => {
+  for (const text of [
+    "Offering: Spanish (native) | Seeking: English",
+    "Seeking: English, Offering: Arabic",
+    "Offering: Italian. Seeking: English (B2). My work hours vary.",
+  ]) {
+    const result = request(text);
+    assert.equal(result.qualified, true, text);
+    assert.equal(result.service, null, text);
+  }
+  for (const text of [
+    "Offering: English (native) | Seeking: Portuguese",
+    "Offering: translation | Seeking: English",
+    "Offering: Spanish | Seeking: English speakers",
+    "Offering: English | Seeking: English",
+  ]) assert.equal(request(text).demand, false, text);
+});
+
+test("SYNTHETIC a reply invitation supports an explicit learning goal without creating a workplace fit", () => {
+  for (const [goal, invitation] of [
+    ["I want to learn English.", "Please contact me."],
+    ["Quiero estudiar inglés.", "Escríbeme."],
+    ["Quero falar inglês.", "Me chama."],
+    ["Voglio parlare inglese.", "Scrivetemi."],
+    ["أريد تعلم الإنجليزية.", "تواصل معي"],
+  ]) {
+    assert.equal(request(goal).qualified, false, goal);
+    const result = request(goal + " " + invitation);
+    assert.equal(result.qualified, true, goal);
+    assert.equal(result.service, null, goal);
+    assert.equal(request(invitation).demand, false, invitation);
+  }
+  assert.equal(request("I want to learn English. Please don't contact me.").qualified, false);
+});
+
+test("SYNTHETIC contact tokens and URLs cannot supply intent, a language or professional needs", () => {
+  for (const suffix of ["office@fixture.invalid", "teacher@fixture.invalid", "@interview", "https://fixture.invalid/teacher"]) {
+    const text = "I want to learn English. " + suffix;
+    const result = request(text);
+    assert.equal(result.qualified, false, text);
+    assert.equal(result.service, null, text);
+    assert.equal(result.score, request("I want to learn English.").score, text);
+  }
+  assert.equal(request("I need a tutor. Contact me at english@fixture.invalid").demand, false);
+  assert.equal(request("I need a tutor. https://fixture.invalid/english").demand, false);
+  assert.equal(request("Necesito practicar mi inglés para una entrevista. Contact me.").service, "coaching");
+  assert.equal(request("أحتاج مدرس إنجليزي للعمل. Contact me.").service, "professional");
+});
+
+test("SYNTHETIC sales, teaching jobs, negations and rhetorical requests still fail", () => {
+  for (const text of [
+    "Need an English teacher. Contact me to book your first lesson.",
+    "Looking for an English tutor? Contact me.",
+    "Looking for an English speaking partner?",
+    "I need an English teacher. Contact me for rates.",
+    "Looking for an English tutor. Contact me to start learning today!",
+    "I want to give English classes. Please contact me.",
+    "We need an English teacher for our academy.",
+    "If I need help with English I call a friend.",
+    "Why do I want an English tutor?",
+    "No estoy buscando un profesor de inglés. Escríbeme.",
+    "Quiero dar clases de inglés.",
+    "Quiero ser profesor de inglés.",
+    "Quero ser professor de inglês.",
+    "Voglio diventare insegnante di inglese.",
+    "I need help with my spoken English for work. Please do not contact me at person@fixture.invalid.",
+    "Busco profesor de inglés. No me escriban.",
+    "Procuro um professor de inglês. Não me ligue.",
+    "Cerco un insegnante di inglese. Non contattatemi.",
+    "Estoy buscando alumnos para mis clases de inglés.",
+    "Busco un profesor de inglés para nuestra escuela.",
+    "Procuro trabalho como professor de inglês.",
+    "Estou procurando um professor de inglês para nossa escola.",
+    "Não estou buscando um professor de inglês.",
+    "Sto cercando un insegnante di inglese per la nostra scuola.",
+    "Non sto cercando un insegnante di inglese.",
+    "ما بدي اتعلم انجليزي",
+    "تريد تعلم الانجليزية؟ راسلني",
+    "I need English lessons. https://fixture.invalid/one https://fixture.invalid/two",
+  ]) assert.equal(request(text).demand, false, text);
+});
+
+test("SYNTHETIC invitations never replace the social publication date or extend freshness", () => {
+  const text = "Estoy buscando un profesor de inglés. Escríbeme.";
+  assert.equal(request(text, 7 * day).qualified, true);
+  assert.equal(request(text, 7 * day + 1).qualified, false);
+  assert.equal(request(text, -1).qualified, false);
+  assert.equal(classify({ text, synthetic: true }, false, 50, undefined, now, "bluesky").qualified, false);
+});
