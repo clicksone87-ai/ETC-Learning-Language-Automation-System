@@ -15,7 +15,7 @@ type Writer = {
   errors: number;
   until_at: string | null;
 };
-type Source = { name: string; status: string; success: string | null; retry: string | null };
+type Source = { name: string; status: string; success: string | null; retry: string | null; nextPoll: string | null; detail?: string };
 defineProps<{ confirmed: number; current: number }>();
 const dialog = ref<HTMLDialogElement>();
 const snapshot = ref<{ writers: Writer[]; sources: Source[] }>();
@@ -77,8 +77,10 @@ defineExpose({ show });
         <h3>Source health</h3>
         <section v-for="s in snapshot.sources" :key="s.name">
           <div class="spread"><strong>{{ s.name }}</strong><span>{{ s.status }}</span></div>
+          <p v-if="s.detail">{{ s.detail }}</p>
           <p class="muted">{{ s.success ? "Last successful run · " + timestamp(s.success) : "No successful run recorded" }}</p>
           <p v-if="s.retry && Date.parse(s.retry) > Date.now()">Next retry after {{ timestamp(s.retry) }}</p>
+          <p v-else-if="s.nextPoll && Date.parse(s.nextPoll) > Date.now()">Next scheduled check eligible after {{ timestamp(s.nextPoll) }}</p>
         </section>
       </template>
     </div>

@@ -249,7 +249,7 @@ export async function execute(get = safeGet) {
           : "Job failed";
     const dead =
       job.attempts >= 3 ||
-      ["Disabled", "Source quota exhausted", "Free plan not verified", "HTTP 401", "HTTP 403", "HTTP 429"].includes(reason);
+      ["Disabled", "Source quota exhausted", "Free plan not verified", "HTTP 401", "HTTP 402", "HTTP 403", "HTTP 429"].includes(reason);
     await tx(async (d) => {
       await d.query(
         "update worker_jobs set state=$2,run_at=now()+make_interval(mins=>$3),error=$4 where id=$1",
