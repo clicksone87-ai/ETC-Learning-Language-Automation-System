@@ -1,6 +1,12 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 11:02 PKT · Codex coordinator
+## Latest · 18 December 2026 · 11:07 PKT · Codex coordinator
+
+Main at a9ef2df before this evaluation. etc-qualification supplied 60 independent SYNTHETIC cases across ten languages without the source, previous sets or predictions. Preserved the bytes in scripts/fixtures/intent-blind-synthetic.json, SHA-256 e61baa696307593ff21d54835c4b0e7bac21927a3cc02a735884f665a4359877. Node 24 scripts/intent-report.ts scored 12 true positives, 18 misses, three false alarms and 27 true negatives. Recall 40%, precision 80%. Classifier frozen before scoring. No tuning on this set. The other two sets are regression checks only. Both reporting scripts passed strict type checking.
+
+No specialists or test jobs active. Coordinator owns remaining reports and final Git checks. Quality remains partial. Obtain independent human labels before relying on automated qualification. Pilot remains on 010. No live changes, new spending or outbound communication initiated.
+
+## 18 December 2026 · 11:02 PKT · Codex coordinator
 
 Main after 45228d6. Integrated 016 and 017, full-recipient checks, retained social suppressions, complete email tokens and corrected cohort eligibility. Independent etc-privacy and etc-verification reviewers flagged path rewriting, address suffixes, an outdated test expectation and a missing demand check. Fixed all four. The first new suite was 58/59 because five legacy rows were compared to an expected three. The corrected suite passed 60/60 including the expanded cases on 010 through 017. Build, separate strict report checks, 3/3 Chromium journeys, three focused axe scans and npm and register audit passed. Five disposable services started. Recovery verified restart, all four dump hashes, a synthetic record and 17 restored migrations. Disposable volumes removed. Pilot unchanged.
 
