@@ -8,6 +8,7 @@ import {
   settings,
   check,
   audit,
+  type DB,
 } from "./db.ts";
 import { classify, itemSchema, norm, sha } from "./intent.ts";
 import { adapter, missing, safeGet, fresh } from "./adapters.ts";
@@ -17,15 +18,18 @@ import { train, generate, approvedEmail } from "./workflow.ts";
 import { gmailReady, saveDraft } from "./gmail.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+async function heartbeat(d: DB) {
+  await d.query(
+    "insert into heartbeats(name) values('worker') on conflict(name) do update set seen=now()",
+  );
+  if (gmailReady()) await d.query(
+    "insert into heartbeats(name) values('gmail-configured') on conflict(name) do update set seen=now()",
+  );
+  else await d.query("delete from heartbeats where name='gmail-configured'");
+}
 export async function schedule() {
   await tx(async (d) => {
-    await d.query(
-      "insert into heartbeats(name) values('worker') on conflict(name) do update set seen=now()",
-    );
-    if (gmailReady()) await d.query(
-      "insert into heartbeats(name) values('gmail-configured') on conflict(name) do update set seen=now()",
-    );
-    else await d.query("delete from heartbeats where name='gmail-configured'");
+    await heartbeat(d);
     const cfg = await settings(d);
     if (cfg.paused) return;
     await d.query(
@@ -268,6 +272,28 @@ export async function execute(get = safeGet) {
   }
   return true;
 }
+// A source request can outlast the one-minute health check. Publish on a
+// separate connection while the batch runs, but never mask a stuck job
+// beyond the four-minute lease or start a backlog of heartbeat writes.
+export async function runBatch(next: () => Promise<boolean> = execute) {
+  let deadline = 0;
+  let pending: Promise<void> | undefined;
+  const timer = setInterval(() => {
+    if (pending || Date.now() >= deadline) return;
+    pending = tx(heartbeat)
+      .catch(() => { console.error(JSON.stringify({ error: "Worker heartbeat failed" })); })
+      .finally(() => { pending = undefined; });
+  }, 15_000);
+  try {
+    for (let i = 0; i < 5; i++) {
+      deadline = Date.now() + 4 * 60_000;
+      if (!(await next())) break;
+    }
+  } finally {
+    clearInterval(timer);
+    await pending;
+  }
+}
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
@@ -277,7 +303,7 @@ if (
   while (true) {
     try {
       await schedule();
-      for (let i = 0; i < 5 && (await execute()); i++) {}
+      await runBatch();
     } catch {
       console.error(JSON.stringify({ error: "Worker cycle failed" }));
     }

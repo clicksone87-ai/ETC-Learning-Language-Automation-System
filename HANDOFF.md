@@ -1,6 +1,22 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 11:28 PKT · Codex coordinator
+## Latest · 18 December 2026 · 12:08 PKT · Codex coordinator
+
+Isolated browser tests passed 3/3 in 38.1 seconds with three clean focused scans. Isolated recovery restored a synthetic record and 17 migrations after verifying four dump hashes. Windows permissions on that backup directory and archive were restricted to the executing user and SYSTEM. The initial image build wrapper treated Docker progress on stderr as an error. A quiet build returned success and both application and scraper filesystem layers match the isolated images. Old images tagged before-017-20261218. Privately retained the previous provider settings as comments, selected rules, emptied both cloud confirmation lists and cleared only the verified invalid Gmail label. All real credentials unchanged. No active QA jobs.
+
+Starting the owner-approved local maintenance window on main. Coordinator handles the writer stop, local backup and verification, web-first migration on the existing PostgreSQL volume, record comparison and worker start. Use aggregate checks only. Do not restore over the live database.
+
+## 18 December 2026 · 12:06 PKT · Codex coordinator
+
+Node 24.24.0 npm ci and build passed. 63/63 isolated tests passed, including the new simulated busy worker, Gmail status and four-minute lease expiry check. Audit reported zero npm findings and preserved groups 31/20/25. The new Windows backup path restricts the new directory to the executing account and SYSTEM and verifies each dump table of contents. Browser and disposable recovery checks are in progress. Coordinator will keep previous image tags and prepare the build before pausing writes. Pilot still at 010. No outbound changes.
+
+## 18 December 2026 · 12:02 PKT · Codex coordinator
+
+The owner approved the local upgrade and deferred Gmail. Main at b2e0770. The existing 010 pilot is healthy and discovery is already enabled. Preserve the existing data volume, original credentials and source authorizations. Restrict cloud writing to offline rules and keep unconfirmed metered sources off. Coordinator owns all edits, isolated tests and the controlled maintenance window. Independent runtime and verification reviews found the worker heartbeat can expire during long source calls. The privacy review confirmed both free-service confirmation lists can be held empty. No specialist edits or test jobs active.
+
+Next correct the heartbeat, test the candidate, stop writers during a verified local backup, upgrade web first and compare stored records before starting the worker. Confirm a fresh heartbeat and permitted source activity. Never send externally.
+
+## 18 December 2026 · 11:28 PKT · Codex coordinator
 
 **Local candidate verified. Live rollout remains on hold.** The takeover started at 5482fa8. On main, the final application is d296911, the aggregate report is 544ab40 and the final synthetic evaluation is 82741c9. The following documentation commit includes this checkpoint. Check `git status --short --branch` and `git log -1 --oneline` on resumption. No push. No editing specialists or QA jobs are active. The ZIP is ignored. All nine specialist pairs match the supplied files.
 
