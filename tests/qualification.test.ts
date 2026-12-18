@@ -113,6 +113,88 @@ test("SYNTHETIC nearby requests for other services, negations and ads stay exclu
   }
 });
 
+test("SYNTHETIC requests for administration, gifts or transport do not seek teaching", () => {
+  for (const text of [
+    "I need to cancel my English lessons for work.",
+    "I need to reschedule my English classes for work.",
+    "I need a refund for an English course.",
+    "Where can I get a refund for my English course?",
+    "Can someone help me cancel my English classes?",
+    "अंग्रेजी की क्लास का सर्टिफिकेट कहां मिलेगा?",
+    "I need a birthday present for my English teacher.",
+    "I need the class notes from my English teacher.",
+    "I need a ride to my English class tomorrow morning.",
+    "I need my English course certificate translated for work.",
+    "I was looking for an English tutor, but I already found one.",
+    "I am looking for clients for my English classes.",
+    "I recommend an English teacher who helped me at work.",
+    "I need a manager who speaks English to work on our team.",
+    "Necesito cancelar mis clases de inglés.",
+    "Busco un regalo para mi profesor de inglés.",
+    "Preciso de um presente para a minha professora de inglês.",
+    "Je cherche un cadeau pour mon professeur d’anglais.",
+    "Ich suche ein Geschenk für meinen Englischlehrer.",
+    "Can someone recommend a bus to my English classes?",
+  ]) {
+    const result = classify({ text, synthetic: true });
+    assert.equal(result.demand, false, text);
+    assert.equal(result.qualified, false, text);
+    assert.equal(result.service, null, text);
+  }
+  for (const text of [
+    "I need to cancel my English lessons. I am looking for a new English tutor.",
+    "I need an English teacher for my manager who speaks Spanish.",
+    "I need an English tutor who speaks English and Spanish.",
+    "I need to present in English at work and want to improve my fluency.",
+    "Can someone help with English lessons for my team?",
+    "I need English coaching to handle customer refunds at work.",
+    "Necesito un profesor de inglés para preparar una presentación.",
+  ]) assert.equal(classify({ text, synthetic: true }).qualified, true, text);
+});
+
+test("SYNTHETIC course enquiries need a nearby teaching or practice goal", () => {
+  for (const [lang, text] of [
+    ["en", "Can anybody suggest an English coach for presentations?"],
+    ["en", "Where can I take business English lessons?"],
+    ["en", "Where can I sign up for English classes?"],
+    ["en", "Where can we enroll in a business English course?"],
+    ["en", "Can someone help me with English pronunciation for my job interview?"],
+    ["en", "Could somebody recommend a course in business English?"],
+    ["es", "¿Dónde puedo tomar un curso de inglés para mi trabajo?"],
+    ["pt", "Onde posso fazer aulas de inglês para negócios?"],
+    ["fr", "Vous pouvez me recommander un professeur d’anglais pour débutants ?"],
+    ["fr", "Où puis-je suivre des cours d'anglais en ligne ?"],
+    ["de", "Kann mir jemand einen Englischkurs für Anfänger empfehlen?"],
+    ["ar", "اين يمكنني التسجيل في دورة لغة انجليزية؟"],
+    ["ur", "انگریزی کا کورس کہاں سے کروں؟"],
+    ["hi", "अंग्रेजी की क्लास कहां मिलेगी?"],
+    ["ja", "英会話の教室を紹介してもらえますか？"],
+    ["zh", "哪里有商务英语培训班？"],
+  ]) {
+    const result = classify({ text, synthetic: true });
+    assert.equal(result.lang, lang, text);
+    assert.equal(result.qualified, true, text);
+  }
+  for (const text of [
+    "Where can I buy shoes for work? My brother takes English lessons.",
+    "Could someone suggest a hotel for our English-speaking team?",
+    "Could you suggest a hotel near my English classes?",
+    "Could you suggest a coding course in English?",
+    "Where can I take a physics course in English for work?",
+    "Where can I sign up for English classes? Sign up for my training today!",
+    "I’m looking for a driver who can speak English for work.",
+    "Où puis-je acheter un livre en anglais pour le travail ?",
+    "Kann mir jemand ein englisches Restaurant empfehlen?",
+    "¿Dónde puedo tomar un café después del trabajo? Hablo inglés.",
+    "Onde posso fazer uma tradução para inglês no trabalho?",
+    "اين يمكنني شراء رواية باللغة الانجليزية؟",
+    "انگریزی کی کتاب کہاں ملے گی؟",
+    "अंग्रेजी की किताब कहां मिलेगी?",
+    "英語の本を紹介してもらえますか？",
+    "哪里有英文电影？",
+  ]) assert.equal(classify({ text, synthetic: true }).demand, false, text);
+});
+
 test("SYNTHETIC recruitment, directory and example sentences are not buyer evidence", () => {
   for (const text of [
     "I need an English teacher. A tutor can help you speak with confidence.",

@@ -1,6 +1,16 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 11:15 PKT · Codex coordinator
+## Latest · 18 December 2026 · 11:23 PKT · Codex coordinator
+
+On main after 544ab40. Freezing the targeted correction in src/intent.ts and tests/qualification.test.ts. The two added groups initially failed. Independent verification found course subject, administrative and sign-up edge cases. One earlier Urdu request for a certificate briefly became a false positive. Fixed the sentence and teaching-goal checks. All 14 focused groups and 89 seeded phrases in 24 languages now pass. The privacy review found no new permission bypass or raw output. Keep small aggregate groups private.
+
+Host Node 24 build and strict reporting checks passed. Disposable Compose suite and audit in progress. etc-qualification owns only a fresh ignored blind evaluation file. Coordinator will score this commit without training on those examples, repeat browser and recovery checks, refresh pilot aggregates and finish reports. Local documentation edits still in progress. No live changes.
+
+## 18 December 2026 · 11:17 PKT · Codex coordinator
+
+Main at 544ab40. Additional independent synthetic probes showed cancellations, refunds, gifts for existing teachers, teacher marketing, rides to classes and unrelated hiring could qualify as learner requests. Direct queries asking where to take a course could be missed. This finding warrants a focused correction before the deadline. Coordinator owns src/intent.ts and tests/qualification.test.ts, reports and all test infrastructure. Preserve the original blind measurement without using its cases to tune. Verify multilingual request and rejection tests, replay, build, isolated tests, browser and recovery. No live changes. Documentation in progress.
+
+## 18 December 2026 · 11:15 PKT · Codex coordinator
 
 Main after eb22a9b. scripts/yield.ts now classifies each age-eligible row once and reports aggregate language and need counts, along with service matches by source. Strict type checks passed. Totals agreed for the 17 December 18:30, 18 December 10:50 and empty 1 December windows. No source body, recipient or identifier is printed. At 10:50 the rules labeled 236 of 297 age-eligible items English, 50 undetermined and 11 other. All eight revised matches were labeled English. Both dated service matches came from Facebook routes. No change to the classifier or running application. Coordinator finishing reports. No other jobs or editing specialists active.
 
