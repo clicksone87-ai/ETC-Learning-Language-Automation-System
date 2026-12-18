@@ -2,7 +2,7 @@
 
 The original IDs and acceptance wording are preserved. Each requirement has one status for the local candidate. A verified fixture proves only that fixture. Browser evidence applies to Chromium. See [execution evidence](testing-report.md), [actual yield](benchmark-report.md) and [handoff](../HANDOFF.md).
 
-**Current scope** · Version `ddc505e` on 019 retains the 31/33 evidence score and all 89 classifications. The owner replaced the earlier throughput target with 250 per rolling day. Historical records and the original 33 criteria are retained. See [current measurement](benchmark-report.md) and [access report](lead-operations.md).
+**Current scope** · Version `71d992c` on 020 retains the 31/33 evidence score and all 89 classifications. The owner replaced the earlier throughput target with 250 per rolling day. Historical records and the original 33 criteria are retained. See [current measurement](benchmark-report.md) and [access report](lead-operations.md).
 
 ## Scoring the original 33 criteria
 
@@ -53,15 +53,15 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R235|Telegram|Implemented but unverified|Synthetic dedicated chat, offset replay, missing date and media handling passed. No live bot or approved chat exercised.|
 |R236|Inbound website forms|Partially completed|Authenticated synthetic retries produced one opportunity and two events. No owner website bridge exercised.|
 |R237|Manual CSV / URL import|Completed and verified|RSS/Atom transport history, fixture checkpoint, CSV and URL evidence tests.|
-|R238|Multilingual discovery|Partially completed|All 40 have IELTS and TOEFL queries. The initial 019 queue had four stored language labels and no verified countries.|
-|R239|250 unique qualified/day experimental target|Partially completed|Owner revised operating target to 250. At 14:38 PKT, 13 eligible stored, ten replay matches, zero permitted. Sustained throughput unproven.|
+|R238|Multilingual discovery|Partially completed|All 40 have IELTS and TOEFL queries. The 020 schedule has 10,032 enabled keyword queries across 40 languages. Four stored language labels and no verified countries.|
+|R239|250 unique qualified/day experimental target|Partially completed|Owner revised operating target to 250. At 01:17 PKT on 19 December, four daily candidates, 13 current, zero permitted. Sustained throughput unproven.|
 |R240|Separate qualified from contactable|Completed and verified|Demand confirmation, service assignment and contact evidence are separate. Browser grant, revocation and false positives tested.|
 |R241|Email communication|Partially completed|Local review and simulated save passed. The worker opened Gmail Drafts read-only on 18 December. Zero email channels. Live save awaits a permitted, approved email.|
 |R242|WhatsApp communication|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|
 |R243|Phone/social workflows|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|
 |R244|Human review before outbound messaging|Completed and verified|Review approval required for mailbox save and channel links. Rechecked permission and suppression. No automatic sends.|
 |R245|No bulk personal-contact harvesting|Completed and verified|No bulk contact export or evasion feature added. Extraction and limited review paths inspected. External libraries remain a trust boundary.|
-|R246|No proxy/restriction-evasion design|Completed and verified|No evasion feature added. Synthetic denial, shared pause and concurrent fallback tests passed. External libraries remain a trust boundary.|
+|R246|No proxy/restriction-evasion design|Completed and verified|Source requests still go directly to approved hosts. Local-only catalogue replicas passed cache and failover checks. External libraries remain a trust boundary.|
 |R247|Free-first system|Completed and verified|Local offline templates in 40 languages, verified-service match and constrained variants.|
 |R248|No paid activation without approval|Partially completed|Opt-ins, shared ceilings and rollback-safe attempt reservations tested. External billing controls and balances unverified.|
 |R249|Gemini|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|

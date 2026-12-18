@@ -1,5 +1,15 @@
 # Benchmarks · 19 December 2026
 
+## Four feed activation · 19 December at 01:17 PKT
+
+The [current schedule](source-connectors.md) has 10,032 enabled keyword queries across 40 languages. A keyword count measures available terms, not executed searches or people reached. The first four live RSS jobs on 020 produced 68 dated status records. Of those, 58 passed the seven-day rule, 17 were duplicates and 41 were new. None qualified. The earlier 16-feed research sample overlapped some of these routes and is excluded from acquisition.
+
+In the 24 hours ending 01:17 PKT, `node scripts/yield.ts 2026-12-18T20:17:00Z` recorded 247 runs, nine failures, 449 accepted observations, 49 duplicates, 400 unique observations and 383 still fresh. Four current candidates were first seen in that window. Three matched the newer rules on replay. Stored decisions were preserved. Two records had contact hints, one email and one phone. Neither had a qualifying request. The dashboard showed zero confirmations and zero permitted contacts for the window. The 13 current records span multiple days. A 24-hour discovery cohort does not shorten the seven-day limit for social publications or the 14-day maximum for other web content.
+
+At 01:27 PKT a separate read-only check covered 741 stored records still within the applicable age limit, excluding removed, suppressed and uninterested records. Nine matched the final classifier. All nine were already in the current queue. Twelve had contact hints and none of the twelve matched a direct request. The difference from 13 stored candidates warrants human review. No earlier decision or publication date was rewritten.
+
+The sample includes interrupted collection and several versions. The target of 250 qualified candidates a day has not been reached. Reference links, undated social posts and synthetic tests are excluded.
+
 ## Interrupted collection · 19 December at 00:18 PKT
 
 The read-only run of `node scripts/yield.ts 2026-12-18T19:18:00Z` covers the preceding 24 hours. There were 208 recorded runs including seven failures. The 350 accepted observations included 26 duplicates, leaving 324 unique records. Of these, 307 were within current freshness limits and four were still qualified under stored decisions. The latest rules replayed three positives. Two unique records had contact hints and neither qualified. At 00:19 the live dashboard showed four of 250 in the daily cohort, zero reviewer confirmations, zero permitted contacts and 13 current candidates overall. Older runs lack fetched or fresh telemetry, so no whole-day totals for those fields are inferred.

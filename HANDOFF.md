@@ -1,6 +1,28 @@
 # ETC takeover
 
-## Latest · 19 December 2026 · 00:20 PKT · Codex coordinator
+## Latest · 19 December 2026 · 01:28 PKT · Codex coordinator
+
+**Installed 71d992c with migration 020.** The worker and web are healthy and the live resource library has 15 links. All five application and eight research services ran on the last check. Inspected the three comparison repos read-only. Verified Node 110/110 isolated, browser 3/3, Python 10/10, npm audit clean. Reviewed mobile and desktop, cleaned BBC titles and confirmed local cache hits and backup delivery. Updated Gmail, WhatsApp and DM empty states passed live Playwright. See [operations](docs/lead-operations.md), [measurement](docs/benchmark-report.md), [source decisions](docs/source-connectors.md) and [tests](docs/testing-report.md).
+
+The 01:17 PKT window had 400 unique observations and four machine-qualified candidates. At 01:28 PKT, zero confirmed and zero permitted. There were 13 current participants in the existing queue. Nine matched on a full fresh-record replay. All were previously present. Human review remains necessary. No live sends or mailbox changes. No paid services or external proxy routes. The four approved Mastodon feeds were active. Keep provider pauses, including SearXNG until 20 December at 01:08:30 PKT. Check GDELT and Common Crawl at their next due times. Next measure after 24 uninterrupted hours. Telegram needs a dedicated bot and an authorized chat. Reddit requires commercial authorization. No outstanding agent edits or push.
+
+## 19 December 2026 · 01:21 PKT · Codex coordinator
+
+Worker and web b514f27 deployed at 01:15 PKT on 020. The verified image contained nine matching source and SQL files. Four Mastodon tag feeds returned 68 dated status records, 58 fresh, 17 duplicates and 41 new, zero qualified. Dashboard and empty channel checks passed. 109/109 Node, 10/10 scraper, 3/3 browser passed. RSSHub IELTS route unavailable without a browser, direct English at Work check returned five reference links. Updated only the standalone catalogue and retested 109/109 in bee520d. Verify deployed library before closing handoff.
+
+## 19 December 2026 · 01:13 PKT · Codex coordinator
+
+020 in validation. Independent review led to strict federated link/date handling, feed contacts requiring review, explicit refusal and teacher career exclusions, malformed SearXNG isolation, loopback Host restrictions and stripped proxy headers. Legacy title-only Google fixture caught a compatibility regression in first full run (106 passed, one failed). Fixed and 25/25 focused tests passed. Private backup, 10 Python tests, inventory and audit passed. Configured Gmail opened read-only with zero Drafts. Local cache hit and backup replica HTTP 200 during primary stop verified. Final isolated suite and browser run underway. Search had three recorded failures and pauses until 01:08:30 on 20 December. Do not clear it.
+
+## 19 December 2026 · 01:07 PKT · Codex coordinator
+
+Found all three comparison projects in origin owner's GitHub account using authorized GitHub CLI, read code only. Confirmed current seven legacy social drafts with unconfirmed contact evidence and no current email or WhatsApp channels. Reviewed feed and connector suitability. Changes pending verification include direct-demand recognition, dashboard draft blockers, federated 7-day SQL and application cutoffs, SearXNG parsing, research catalogue and fixed local cache stack. HTTP 429 from GDELT at 00:57 PKT, no early retries. No new collection credentials, sending or quota increases.
+
+## 19 December 2026 · 00:56 PKT · Codex coordinator
+
+Owner requests broader public feed discovery, RSSHub, four reference sources, useful local proxy infrastructure, more matching and reviewed drafts, no Brave Search API and no external sends. Keep social seven days and web up to 14 days. Starting from clean 78090de on schema 019. No cost or access restriction workarounds. Discovery scouting feeds, qualification checking intent and runtime implementing separate reference lookups. Coordinator owns integration, contact review and validation.
+
+## 19 December 2026 · 00:20 PKT · Codex coordinator
 
 **Running ddc505e on migration 019.** Windows resumed overnight. The tested application and scraper image file hashes matched. Recreated only web, worker and scrapers with no active job. All five services running. Two existing source cooldowns and 1,400 opportunities preserved. First post-restart Bluesky job completed. Build, isolated Node 92/92, Python 10/10, browser 3/3, both pip checks, audit and live six-tab review passed. See [testing](docs/testing-report.md), [source options](docs/source-connectors.md) and [measurement](docs/benchmark-report.md).
 

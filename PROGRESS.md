@@ -2,6 +2,10 @@
 
 On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
 
+## Expanded source checks · 19 December 2026
+
+Application 71d992c runs on migration 020. The build, final 110/110 Node tests, 10/10 scraper tests, 3/3 isolated dashboard tests and npm audit passed. The resource library and dashboard were also checked live. Added four owner-authorized public tag feeds, an isolated [reference library](http://127.0.0.1:4318/), clearer UI feedback for Gmail and WhatsApp, direct request matching and checks against explicit refusals, ads and unverified feeder contacts. Reviewed the three related GitHub projects without modifying them. Source credentials and the 250 daily target were preserved. Publication ages are still seven days for social posts and up to 14 for other web content. The latest comparable 24-hour sample showed 400 unique observations, four current candidates and zero confirmed or permitted. See [actual results](docs/benchmark-report.md), [platform setup](docs/lead-operations.md) and [test evidence](docs/testing-report.md).
+
 ## Provider waits · 19 December 2026 at 00:19 PKT
 
 Local application ddc505e on unchanged migration 019. The worker now respects provider wait hints, preserves longer pauses, coordinates shared accounts and limits reader requests to one 20-second network budget per page. An explicit origin refusal ends enrichment. No proxy, new account or new collection permission. [Source choices and inputs](docs/source-connectors.md) and [test evidence](docs/testing-report.md) are current.
