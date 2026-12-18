@@ -12,6 +12,8 @@ The local application starts in Docker, stores records in PostgreSQL, supports r
 
 ## Pilot evidence
 
-For the day ending 17 December at 18:30 PKT, 1,087 accepted events produced 915 unique records. Ten retained their stored qualification under the age rules. Four of those ten survived revised intent checks. No human confirmation was recorded. See [the measurement](benchmark-report.md) before making volume commitments.
+In the 24 hours ending at 10:50 PKT on 18 December 2026, the pilot recorded 1,197 accepted events and 1,014 unique records. Of 297 within the age rules, eight passed the revised classifier. Four matched a current service, of which two had publication dates. Seven of the eight also appeared among the 11 eligible stored qualifications. None of those seven had both a current service match and qualifying permission. Human confirmations were not measured. A gap of almost 14 hours coincided with workstation sleep. See [the measurement](benchmark-report.md) before making volume commitments.
+
+On two independent synthetic samples, the final classifier found only 20 of 60 requests and raised two false alarms among 60 other posts. Keep a human reviewer involved and sample rejected posts to quantify missed requests.
 
 The live stack has not been upgraded. Gmail authentication failed. Metered sources require confirmed free access. See [project status](project-status.md).

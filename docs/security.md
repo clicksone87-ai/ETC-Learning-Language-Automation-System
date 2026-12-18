@@ -30,3 +30,9 @@ Very short identical posts may belong to different people. Automated identity me
 Independent privacy and verification reviewers identified profile-based permission, suppression variants, synthetic contamination, reader URL leakage and duplicate job risks. Migrations 011–013 and application checks address the reviewed paths. Edited approvals govern IMAP saves. Revocation or expiry blocks new use. Legacy scraper dependencies are isolated, but third-party code retains access to its required accounts.
 
 Local scanning compared non-placeholder credential values and common token patterns against branch, tag and remote-tracking history and project files. No matching credentials were found. A configuration label in the Gmail password field explained a match in the public template. The ZIP is ignored and absent from the index and commit history. A pre-existing private Codex capture tree contains the untracked ZIP. No internal refs were rewritten. The scan cannot detect all past secrets or off-machine copies.
+
+## Contact and cost review · 18 December 2026
+
+Independent reviewers found that a bare WhatsApp number could reach a suppressed destination. Other checks exposed equivalent social links, paths rewritten by browsers, and partial email matches. Migrations 015–017 and the application reject the covered aliases and malformed recipients. The upgrade rehearsal kept prior records and blocked invalid channels. The tests cover old fingerprints after retention, false positives and permission revocation. They cannot establish who owns a profile, identify every alias or retract an earlier external copy.
+
+Migration 014 and the provider ledger retain reserved attempts through draft rollback. Concurrency tests cover one remaining request, delayed account balances and shared search and reading limits. Vendor account caps, overage settings and third-party charges require independent confirmation. The running 010 pilot lacks these newer controls.

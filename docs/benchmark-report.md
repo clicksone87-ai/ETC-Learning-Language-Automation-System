@@ -1,33 +1,80 @@
-# Benchmarks · 17 December 2026
+# Benchmarks · 18 December 2026
 
-## Actual 24-hour cohort
+## What the pilot produced
 
-The window is 16 December 13:30 UTC inclusive through 17 December 13:30 UTC exclusive, or 18:30 to 18:30 Pakistan time. The existing pilot used changing rules during the interval. Read-only local replay at d4bd1db used the configured weights and a fixed cutoff. No raw records were exported or modified.
+In the 24 hours ending **18 December at 10:50 PKT**, the pilot recorded **1,014 unique observations**. Of 297 that met the age rules, **eight** passed the candidate classifier in a read-only replay. Four of the eight matched a current company service. Only two of those four had a publication date. The pilot lacks a separate positive demand decision, so the number of genuine, reviewer-confirmed leads is **unknown**. These results do not support 500 qualified requests per day.
 
-|Measure|Value|Interpretation|
+The interval starts on 17 December at 05:50 UTC inclusive and ends on 18 December at 05:50 UTC exclusive. The longest gap between source runs was **13 h 54 min 45 s**. The last run before the gap was at 20:48:01 PKT and the next was at 10:42:46 the following morning. Windows sleep and wake events fell inside the gap. The worker resumed without a container restart. This is a calendar window with interrupted coverage. No rate has been extrapolated from its active hours.
+
+|Measure|Count|Meaning|
 |---|---:|---|
-|Source runs|272|260 successes and 12 recorded failures across 23 sources with activity|
-|Fetched, dated and fresh before ingestion|Unknown|The live 010 database did not record these counters. No extrapolation from accepted rows.|
-|Accepted evidence|1,087|Includes repeat observations.|
-|Duplicate events|172|15.82% of accepted evidence.|
-|Unique records|915|699 have a publication timestamp.|
-|Age-eligible unique records at cutoff|248|Rechecks first evidence, including allowed undated records.|
-|Initially classified as qualified|17|1.86% of unique records. Earlier classifier decisions are not human confirmations.|
-|Retained stored qualifications|10|1.09% of unique records. Three have dates, seven rely on a search window.|
-|Historically marked contactable among ten|2|Both relied on the previous policy.|
-|Revised classifier on all 248|5|Four of the ten retained qualifications plus one other candidate.|
-|Revised retained with explicit permission and service|0|Legacy inferred permission needs new evidence.|
-|Reviewer-confirmed qualifications|0|No human validation set. Precision, recall and conversion remain unknown.|
+|Recorded source runs|375|337 successes and 38 failures across 23 routes. A successful response can be empty.|
+|Fetched, dated, fresh before ingestion|Unknown|The running schema at 010 lacks these counters.|
+|Accepted evidence|1,197|Includes repeat observations.|
+|Duplicate events|183|15.29% of accepted events.|
+|Unique observations|1,014|736 have a publication timestamp.|
+|Age-eligible unique observations|297|First evidence assessed at the cutoff. The limited [undated exceptions](source-connectors.md) still apply.|
+|Initial qualified decisions|22|Sum recorded by the pilot at ingestion.|
+|Records still carrying a qualified flag|15|A flag alone does not put a record on the current Leads list.|
+|Stored qualifications eligible for review|11|Open, age-eligible, qualified and classified as Demand. Four dated. Three had a channel allowed by the historical policy.|
+|Candidate replay across all 297|8|Four dated, four with a valid service and two with both. Replay covers age eligibility independent of current review stage.|
+|Replay among the 11 stored eligible records|7|Two Apify Facebook, one Facebook search, one Firecrawl, one Google and two Tavily.|
+|Retained replay with service and non-inferred permission|0|The report excludes the legacy inferred evidence string. Any future draft also requires a full current permission and suppression check.|
+|Reviewer-confirmed requests|Unknown|The report returns null unless migration 014 covered the full window. A service assignment or draft approval cannot substitute for this decision.|
 
-The ten came from Apify Facebook (2), DuckDuckGo (1), Firecrawl (2), Google (1), Tavily (3) and You.com (1). After the revised filter, two Apify Facebook, one Firecrawl and one Google record remained from this group. A review of restricted word categories suggested listings, recruitment, tutor marketing and example sentences in search results. The revised classifier was informed by these observations. They are not an independent evaluation set. Replays do not change the dashboard.
+### Where the matches came from
 
-No stable rate or 500-per-day result follows from this window. Run the report with Node 24 from the project root. It uses local read-only SQL and prints aggregate counts. Date checks use the supplied cutoff. Review, permission, configuration and deletion state reflect the time of reading. Historical results can change after retention or review.
+The fixed rules labeled 236 age-eligible records as English, 50 as undetermined and 11 as other languages. All eight replay matches carried an English label. The predicted needs were four requests for lessons, three for workplace communication and one for interview preparation. The two dated service matches covered workplace communication and an interview. A rule-derived language label may differ from the writer’s actual language. Worldwide targeting has yet to produce a verified multilingual sample in this window.
+
+|Route|All replay matches|With a service|Dated with a service|
+|---|---:|---:|---:|
+|Apify Facebook|2|1|1|
+|Facebook search|2|1|1|
+|Tavily|2|1|0|
+|Firecrawl|1|1|0|
+|Google|1|0|0|
+
+### Source health during this interval
+
+Facebook search recorded 2 failures in 10 runs and groups 1 in 3. Instagram recorded 3 in 27. Apify X failed 3 of 4 times and DuckDuckGo 4 of 6. The search fallback produced no accepted evidence across 61 runs, including three failures. Lemmy alone accounted for 100 of the 183 duplicate observations. The three social routes Bluesky, Mastodon and Lemmy recorded 675 accepted events combined and no retained replay matches. These counts reflect the original pilot, including older adapters. The separate Instagram detail check recovered three dates out of 24 candidates, all outside the social window.
+
+### Reproduction and comparison
+
+From the project root, use Node 24 with local Docker running. The first command reads pilot data in a read-only transaction and prints aggregates. The second runs only labeled synthetic examples. Neither changes dashboard decisions or contacts a provider.
 
 ```powershell
-node scripts/yield.ts 2026-12-17T13:30:00Z
+node scripts/yield.ts 2026-12-18T05:50:00Z
+node scripts/intent-report.ts
 ```
 
-## Source health
+The reporter at `544ab40` evaluates age at the stated cutoff. All four windows were reproduced with the final classifier at `d296911`. Weights, services, current stage, permissions, retention and deletions reflect the state at read time. The earlier reporter counted two flagged records that lacked the Demand classification. This correction changes the 17 December 18:30 count from ten to eight and the 18 December 10:50 count from 13 to 11. The following windows overlap and cannot be added.
+
+|End of 24 hours, PKT|Runs|Failures|Unique|Age-eligible|Stored eligible|Replay across all age-eligible|With a service|Dated with a service|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|17 Dec 18:30|272|12|915|248|8|5|3|2|
+|17 Dec 19:15|301|13|937|269|9|6|3|2|
+|17 Dec 20:00|329|14|950|280|13|10|4|2|
+|18 Dec 10:50|375|38|1,014|297|11|8|4|2|
+
+## Multilingual demand recognition
+
+**The current rules miss many ways of asking for help.** Two independent specialist sessions each wrote 60 SYNTHETIC posts with labels before seeing predictions, previous sets or code. Each used three learner requests and three other posts in each of English, Spanish, Portuguese, French, German, Arabic, Urdu, Hindi, Chinese and Japanese. The examples were kept separate from tuning. The second sample was first scored after the application was frozen at `d296911`.
+
+On this last sample, the classifier found **6 of 30 requests** and correctly rejected **30 of 30 other posts**. This gives 20% recall. Only six posts were flagged, so the absence of false positives provides weak evidence about precision. Across both evaluation sets at the final revision, the rules found 20 of 60 requests and misclassified two of 60 other posts. Combined precision was **90.9%** (20/22), recall **33.3%** (20/60). These are demand decisions before age, score, service or permission checks. The samples are small, balanced and machine-authored. They cannot estimate production precision, recall or conversion.
+
+|SYNTHETIC set|Languages|Rules at scoring|True positives|Misses|False positives|True negatives|
+|---|---:|---|---:|---:|---:|---:|
+|Initial 64, first score|16|7e25a23|10|22|3|29|
+|Initial 64, after tuning|16|d296911|32|0|0|32|
+|Audit 120, first score|20|e011660|17|43|13|47|
+|Audit 120, after tuning|20|d296911|48|12|0|60|
+|Blind 60, first score|10|a9ef2df|12|18|3|27|
+|Blind 60, final replay|10|d296911|14|16|2|28|
+|Independent 60, first score|10|d296911|6|24|0|30|
+
+The original blind score at `a9ef2df` was 80% precision and 40% recall. The later application correction came from separate synthetic checks on course inquiries and non-learning requests. The first two sets in the table informed earlier rule revisions. In the newest sample the rules missed every positive in English, German, Urdu, Chinese and Japanese. Small groups of three positives per language cannot establish a ranking. Obtain independent human judgments on permitted accepted and rejected records before estimating genuine yield. Reviewers should mark demand separately from service fit and contact permission.
+
+## Historical source health · 24 hours ending 17 December at 18:30 PKT
 
 |Routes|Recorded observations in this window|
 |---|---|
@@ -39,9 +86,9 @@ node scripts/yield.ts 2026-12-17T13:30:00Z
 |SearchApi, Stack Exchange|One and ten runs respectively, all with zero accepted evidence.|
 |Other recorded routes|Google, Tavily, Exa, Firecrawl, You.com, SerpApi, Jina, context.dev, Crawl4AI and Hacker News recorded successful results. Crawl4AI search is now disabled.|
 
-## Engineering measurements
+## Engineering measurements · 18 December
 
-The final SYNTHETIC 50-item ingestion sample took 713 ms in a transaction. Node reported 164,626,432 bytes resident. Three simulated 429 responses triggered queued fallback in 68 ms. These samples exclude network acquisition and human review.
+In the final local SYNTHETIC run, ingesting 50 items in one transaction took 401 ms. The list request took 32 ms. Node reported 164,777,984 bytes resident. Three simulated HTTP 429 responses led to queued fallback in 50 ms. These are single local measurements that exclude live acquisition and human review.
 
 ## Historical report · 15 December
 

@@ -1,6 +1,19 @@
 # ETC takeover
 
-## Latest · 18 December 2026 · 11:25 PKT · Codex coordinator
+## Latest · 18 December 2026 · 11:28 PKT · Codex coordinator
+
+**Local candidate verified. Live rollout remains on hold.** The takeover started at 5482fa8. On main, the final application is d296911, the aggregate report is 544ab40 and the final synthetic evaluation is 82741c9. The following documentation commit includes this checkpoint. Check `git status --short --branch` and `git log -1 --oneline` on resumption. No push. No editing specialists or QA jobs are active. The ZIP is ignored. All nine specialist pairs match the supplied files.
+
+- [Execution record](docs/testing-report.md) covers Node 24 build, 62/62 isolated tests, 3/3 Chromium journeys, three focused axe scans, six Instagram tests, two dependency checks, independent reviews and the final audit. All three repository groups are intact. The final isolated Docker restart and restore verified four hashes, one synthetic opportunity and 17 migrations. Test volumes removed.
+- [Original 33 gates and 89 requirements](docs/requirements-traceability.md) give 27/33 at handover and 31/33 for the local candidate when prior live generation evidence counts. Non-demand filtering and vendor billing guarantees remain partial. No new inference, paid activation, discovery enablement, external draft or sending during takeover.
+- [Measured yield](docs/benchmark-report.md) supersedes earlier estimates. For the day ending at 10:50 PKT on 18 December, 1,014 unique records, 297 age-eligible, 11 stored eligible and eight revised matches. Four matched services, two dated. None of the seven retained replay matches combined service fit with non-inferred permission. A host sleep gap interrupted collection. The 010 pilot cannot measure human confirmations. Disregard earlier references to zero human confirmations. Corrected stored eligibility was eight at 18:30 on 17 December and 11 at 10:50 on 18 December.
+- Final independent SYNTHETIC evaluations found 20 of 60 requests and two false positives among 60 other posts. Preserve both held-out sets. Low recall and incomplete human evidence prevent claims about genuine production volume. The 500-per-day target remains unproven.
+
+**Next work depends on external conditions.** At 11:28 PKT five live services were up, PostgreSQL, web and worker were healthy, the worker heartbeat was recent and migrations stopped at 010. The new safeguards take effect only after a separately approved maintenance window. Preserve the current stack. Before any authorized cutover, confirm vendor-side free limits and approved routes, take and verify a protected local backup and follow [deployment](docs/deployment.md). Verify heartbeat, permissions and uninterrupted measurement after the upgrade. Obtain independent human labels from eligible and rejected examples in multiple languages.
+
+Gmail has an empty assignment label in the password field. A securely provisioned valid credential is needed to repeat the read-only check. A real mailbox draft requires authorization. Reddit, direct X, Threads and Telegram live checks still need approved access. Several sources had intermittent failures. Keep advanced generative training separate. Never put credentials or source records into this file.
+
+## 18 December 2026 · 11:25 PKT · Codex coordinator
 
 Frozen application d296911 on main. Build and strict type checks passed. 62/62 isolated tests in 19,261 ms, three browser journeys in 38.9 s, three focused axe scans empty, all 31/20/25 repository entries and zero npm vulnerabilities reported. Final disposable restart and recovery in progress. No active editing specialists. Coordinator owns the remaining documentation and checks.
 

@@ -23,7 +23,9 @@ docker compose --env-file .env.local stop
 
 For host development only, add -f docker-compose.yml -f docker-compose.dev.yml before up. This exposes PostgreSQL at 127.0.0.1 port 55437 and watches TypeScript changes. Switch back to the standard Compose file before normal use. Vite builds the UI inside the image. The database service is private by default. Volumes survive a normal stop. Avoid removing volumes.
 
-Startup applies migrations 011–013 to an existing 010 installation. Recheck legacy channel evidence. Metered routes without explicit free-source confirmation remain unavailable. See [source controls](source-connectors.md). The mailbox indicator reflects worker configuration, not a successful login.
+For an existing 010 pilot, obtain approval for a maintenance window and take a protected local backup before starting the new images. Startup applies migrations 011–017. The candidate adds evidence-age checks and usage accounting, separates explicit demand confirmation from service assignment and rechecks legacy contacts. Older approved messages remain in history. Recheck channel evidence before any use. Review discovery and cloud settings before rollout. Metered routes without explicit free-source confirmation remain unavailable. See [source controls](source-connectors.md). The mailbox indicator reflects worker configuration. Authentication requires a separate check.
+
+The scheduler depends on a running workstation and Docker Desktop. Host sleep can interrupt collection even when container restart counters remain zero. After wake, check the worker heartbeat, successful run times and the largest gap reported by `node scripts/yield.ts`. The original 24-hour and seven-day age limits still apply.
 
 ## Recovery
 

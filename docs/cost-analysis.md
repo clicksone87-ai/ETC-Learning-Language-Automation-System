@@ -1,6 +1,6 @@
-# Current cost boundary · 17 December 2026
+# Current cost boundary · 18 December 2026
 
-Metered routes use the explicit [source controls](source-connectors.md) and [provider controls](ai-routing.md). Recorded prior Apify usage consumed account credit. New live inference, paid calls, offsite transfer and paid activation were avoided during takeover. A local attempt count cannot certify a vendor invoice or remaining balance. YouTube is excluded. Historical comparisons below preserve the earlier planning assumptions.
+Metered routes use the explicit [source controls](source-connectors.md) and [provider controls](ai-routing.md). Recorded prior Apify usage consumed account credit. New live inference, paid calls, offsite transfer and paid activation were avoided during takeover. A local attempt count cannot certify a vendor invoice or remaining balance. The 017 candidate also persists pending AI usage, combines shared reader and search budgets and guards the last available Apify reservation. The running 010 pilot has the earlier behavior. The pilot continued its own scheduled work and its billing could not be certified. YouTube is excluded. Historical comparisons below preserve the earlier planning assumptions.
 
 # Costs and search review · 15 December 2026
 

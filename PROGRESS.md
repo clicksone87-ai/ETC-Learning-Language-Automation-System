@@ -1,18 +1,21 @@
-# ETC delivery progress · 17 December 2026
+# ETC delivery progress · 18 December 2026
 
 On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
 
 ## Candidate on main
 
-- f7de1f7 installed nine validated pairs and shared handoff instructions. d4bd1db integrated the fixes and additive migrations 011–013. 7de7d87 added source health and four local provider quota counters per provider through the worker status button. The running pilot remains on 010.
-- [All 89 requirements](docs/requirements-traceability.md) are classified. The evidence-based estimate at takeover is 27/33 (81.8%). The local candidate meets 31/33 (93.9%) counting dated live provider evidence. Real-world non-demand rejection and billing safeguards remain partial.
-- Instagram detail checks recovered three dates from 24 candidates and none were fresh. The shared scraper and separate Facebook fallback both pass pip check. Legacy inferred contacts need evidence. Approved corrections control Gmail saving.
-- [Executed checks](docs/testing-report.md) include Node 24 install and build, 39/39 isolated checks, three browser journeys including the operations dialog, six scraper fixtures, audited repository groups 31/20/25, zero npm findings, model smoke and separate restart and restore. Independent reviews led to fixes for suppression aliases, stale drafts, inferred permission, duplicate jobs and cohort reporting.
-- [Measured cohort](docs/benchmark-report.md) has 915 unique records, ten stored qualifications at cutoff and zero reviewer confirmations. Five of 248 age-eligible records match the revised rules. There is no evidence of 500 qualified leads per day.
+- At `5482fa8`, evidence supported **27 of 33 criteria (81.8%)**. At `d296911`, **31 of 33 (93.9%)** meet the same scope, including dated generation evidence for three providers. Requiring new live generations gives 28 of 33. Non-demand rejection and vendor billing protection remain partial. The [full matrix](docs/requirements-traceability.md) classifies all 89 requirements.
+- `f7de1f7` installed nine validated specialist pairs. `d4bd1db` and `7de7d87` fixed date handling, isolated dependencies, added eligibility checks and exposed source health and quotas. Instagram recovered three dates from 24 public candidates, none within 24 hours. Six Python cases and two dependency checks passed.
+- `3a1ee0a`, `1d907de` and `a9ef2df` add durable usage reservations, explicit reviewer confirmation and stronger checks on complete recipients, suppressed aliases, eligible drafts and connector retries. `45228d6` added gap and service counts. All seven SQL changes since takeover are additive. The live pilot remains on 010.
+- [Verification](docs/testing-report.md) passed Node 24 installation and build, **62/62** isolated tests, **3/3** Chromium journeys, three focused accessibility scans, 31/20/25 repository checks, npm audit and separate Docker recovery through 017. Independent privacy and verification reviews led to corrections and repeat testing. The optional CPU classifier smoke passed. No custom generator was trained.
+- [Pilot results](docs/benchmark-report.md) for 24 hours ending 18 December at 10:50 PKT show 1,014 unique observations, 297 age-eligible, 11 stored eligible and eight revised matches. Four matched services, two of them dated. All eight were labeled English. `544ab40` makes this breakdown reproducible. Human confirmations are unavailable. A nearly 14-hour gap coincided with host sleep. The pilot provides no support for 500 qualified leads a day.
+- `d296911` separates course inquiries from purchases, administrative requests and unrelated subjects. All 89 seed phrases and 14 focused qualification groups passed. `eb22a9b` and `82741c9` preserve two independent SYNTHETIC evaluations. On the final application they found 20 of 60 requests with two false positives among 60 other posts. Combined recall was 33.3% and precision 90.9%. The newest set alone had 20% recall. Keep the first scores separate from regression results. Obtain independent human labels before making production claims.
 
 ## Blockers and remaining work
 
-Gmail rejected a placeholder configuration. Live IMAP saving remains unverified. Reddit session, X account and community IDs are unavailable. Some public routes are empty or degraded. Mistral and R2 remain unverified. Confirm free-only vendor scope, a valid owner-managed mailbox credential and change authorization before any live cutover. No login, paid activation, new discovery switch, offsite upload, remote draft or automatic sending was introduced. Advanced generative training remains separate.
+Gmail rejected a placeholder. Local review and simulated saves pass. A live draft requires a valid securely provisioned credential and authorization. Reddit, direct X and several accounts and feeds require approved access. Some routes remain empty or unreliable. Mistral and R2 remain unverified. The candidate requires confirmed free access for metered routes. The existing 010 pilot continued its own schedule. No spending, new discovery, offsite transfer or sending was enabled during takeover. External billing remains unverified.
+
+Keep the pilot unchanged pending an authorized maintenance window and protected local backup. After an approved upgrade, verify the heartbeat, check current permissions and collect a complete window of labeled data. Advanced generative work and model management screens remain separate. See [deployment](docs/deployment.md) and [handoff](HANDOFF.md).
 
 ## History from 15 December 2026
 ## DONE

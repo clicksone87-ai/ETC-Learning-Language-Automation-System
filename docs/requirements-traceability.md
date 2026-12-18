@@ -1,4 +1,4 @@
-# Requirement inventory · 17 December 2026
+# Requirement inventory · 18 December 2026
 
 The original IDs and acceptance wording are preserved. Each requirement has one status for the local candidate. A verified fixture proves only that fixture. Browser evidence applies to Chromium. See [execution evidence](testing-report.md), [actual yield](benchmark-report.md) and [handoff](../HANDOFF.md).
 
@@ -8,19 +8,20 @@ Each criterion earns one point when supported for its stated scope. No partial p
 
 **Takeover at 5482fa8** earned 27/33 (81.8%) on reconstructed evidence. Prior passing runs and source inspection supported most local gates. Six lacked sufficient proof or had a demonstrated defect. Gate 8 had an uncaught gzip decoding path, 10 admitted promotional results, 12 omitted reasons from the six tabs, 13 allowed inferred profiles, 14 allowed reopening or logging closed records, and 24 lacked sufficient usage safeguards. This supports the approximate 80% estimate within this rubric. No baseline suite was rerun on a separate checkout.
 
-**Candidate at 7de7d87** earns 31/33 (93.9%) on the same evidence rules. Gates 10 and 24 remain partial. Gates 15–17 include dated earlier generation results plus current client tests and account/model metadata. If fresh generation in this session is required, the verified count is 28/33 (84.8%). No generation credits were intentionally consumed. The live stack remains on migration 010.
+**Candidate at d296911** earns 31/33 (93.9%) on the same evidence rules. Gates 10 and 24 remain partial. Gates 15–17 include dated earlier generation results plus current client tests and account/model metadata. If fresh generation in this session is required, the verified count is 28/33 (84.8%). Gate 9 counts the project’s specified multilingual fixture checks. Generalization is weak on independent samples. Counting gate 9 as partial for that reason would reduce the score to 30/33 with dated provider evidence. See the [four evaluations](benchmark-report.md) at `82741c9`. No new live generation calls were made. The live stack remains on migration 010.
 
 |Gates|Candidate status|Evidence|
 |---|---|---|
-|1–5|Completed and verified|Isolated startup, migrations 001–013, restart, Chromium navigation and visual review.|
-|6–9|Completed and verified|Permitted source read, 76 register entries, contained failure and multilingual fixtures. Limited to testable routes.|
-|10|Partially completed|Negative fixtures pass. Live replay removed likely promotions and recruitment, with no independent labeled precision sample.|
+|1–5|Completed and verified|Isolated startup, migrations 001–017, restart, Chromium navigation and visual review.|
+|6–8|Completed and verified|Permitted source read, 76 register entries and contained source failures. Limited to testable routes.|
+|9|Completed and verified|All 89 seed phrases and 14 focused checks pass. Independent evaluation found 40 misses among 60 synthetic positives. See R265.|
+|10|Partially completed|Rejected 58 of 60 non-requests across two independent synthetic samples. Two false positives. No production precision estimate.|
 |11–14|Completed and verified|Concurrent dedup, reasons in the drawer, specific permission evidence, editing, approval, rejection and CRM history.|
 |15–17|Completed and verified|Three adapters, per-provider valid output fixtures, current read-only credential checks and earlier generation evidence.|
 |18–20|Completed and verified|Queued throttling, offline writing and excluded-runtime scan.|
 |21–23|Completed and verified|CPU classifier only. Synthetic pipeline, inference, evaluation and rollback.|
-|24|Partially completed|Fail-closed code controls are tested. Vendor overages, shared balances and account configuration cannot be verified from the local system.|
-|25–28|Completed and verified|Known-value and token pattern scans, isolated restore, executed suites and dated reporting.|
+|24|Partially completed|Opt-ins, last-slot contention, shared ceilings and durable reservations tested. Vendor overage, balance and billing controls unverified.|
+|25–28|Completed and verified|Known-value and token pattern scans of working files and normal Git history, isolated restore, executed suites and dated reporting. Scope in security.md.|
 |29–33|Completed and verified|Labeled synthetic inputs, no unsupported volume claim, security and license records, setup and start scripts on a disposable copy with isolated database, image, project and port names.|
 
 ## Requirement statuses
@@ -29,9 +30,9 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 
 |ID|Original requirement|Status|Evidence or remaining work|
 |---|---|---|---|
-|R217|Target people who explicitly need English|Partially completed|24-language fixtures and multilingual negatives pass. Real-world precision and recall remain unknown.|
+|R217|Target people who explicitly need English|Partially completed|Two independent synthetic samples identified 20 of 60 requests. No representative human-labeled production set.|
 |R218|Worldwide target market|Completed and verified|Global queries, no geographic restriction, workplace weights and a required service match for drafts.|
-|R219|All non-native / other-language speakers|Partially completed|24-language fixtures and multilingual negatives pass. Real-world precision and recall remain unknown.|
+|R219|All non-native / other-language speakers|Partially completed|Project examples span 24 languages. Newest independent sample missed all positives in five of ten languages. Worldwide coverage remains incomplete.|
 |R220|All verified Evolving the Conversation services|Completed and verified|Dated website review and company_knowledge seed, six entries including inactive events. No new website crawl.|
 |R221|Professional/corporate needs prioritized|Completed and verified|Global queries, no geographic restriction, workplace weights and a required service match for drafts.|
 |R222|General English only when actually offered|Completed and verified|Global queries, no geographic restriction, workplace weights and a required service match for drafts.|
@@ -42,30 +43,30 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R227|Bluesky|Completed and verified|Bluesky payload tests and successful pilot runs. Older records age out.|
 |R228|X / Twitter|Partially completed|Apify X has a success and HTTP 400 failures. Account and community routes lack credentials or IDs.|
 |R229|Instagram|Partially completed|24 public items, three verified timestamps, none fresh. Professional media comments use fixtures.|
-|R230|Threads|Implemented but unverified|Connector and permission checks exist. No current end-to-end authorized source sample.|
+|R230|Threads|Implemented but unverified|Synthetic token and response tests passed. No approved live Threads sample.|
 |R231|YouTube|Deferred|Excluded by owner decision. Source and queries disabled.|
-|R232|Forums|Implemented but unverified|Connector and permission checks exist. No current end-to-end authorized source sample.|
+|R232|Forums|Implemented but unverified|Synthetic forum feed checks passed. No current end-to-end authorized forum sample.|
 |R233|RSS|Completed and verified|RSS/Atom transport history, fixture checkpoint, CSV and URL evidence tests.|
-|R234|Tutor-request platforms|Implemented but unverified|Connector and permission checks exist. No current end-to-end authorized source sample.|
-|R235|Telegram|Implemented but unverified|Connector and permission checks exist. No current end-to-end authorized source sample.|
-|R236|Inbound website forms|Partially completed|Token-gated API exists. No owner website bridge exercised.|
+|R234|Tutor-request platforms|Implemented but unverified|Synthetic tutor Atom feed checks passed. Live access unverified.|
+|R235|Telegram|Implemented but unverified|Synthetic dedicated chat, offset replay, missing date and media handling passed. No live bot or approved chat exercised.|
+|R236|Inbound website forms|Partially completed|Authenticated synthetic retries produced one opportunity and two events. No owner website bridge exercised.|
 |R237|Manual CSV / URL import|Completed and verified|RSS/Atom transport history, fixture checkpoint, CSV and URL evidence tests.|
-|R238|Multilingual discovery|Partially completed|24-language fixtures and multilingual negatives pass. Real-world precision and recall remain unknown.|
-|R239|500 unique qualified/day experimental target|Partially completed|24-hour cohort measured. Zero confirmed. No support for 500 per day.|
-|R240|Separate qualified from contactable|Completed and verified|Independent demand, channel, review and service checks. Browser grant, decision and revocation tested.|
+|R238|Multilingual discovery|Partially completed|Worldwide queries exercised. All eight replay matches in the measured day carried an English label. Actual language unverified.|
+|R239|500 unique qualified/day experimental target|Partially completed|24 hours ending 18 Dec 10:50 PKT had 1,014 unique observations, 297 age-eligible and eight replay matches. Human count unavailable. Target unproven.|
+|R240|Separate qualified from contactable|Completed and verified|Demand confirmation, service assignment and contact evidence are separate. Browser grant, revocation and false positives tested.|
 |R241|Email communication|Blocked|Local email and IMAP double pass. Live authentication rejected the configured placeholder.|
 |R242|WhatsApp communication|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|
 |R243|Phone/social workflows|Partially completed|WhatsApp and social link builders, phone templates and CRM logging. No outbound or device delivery test.|
-|R244|Human review before outbound messaging|Completed and verified|Independent demand, channel, review and service checks. Browser grant, decision and revocation tested.|
+|R244|Human review before outbound messaging|Completed and verified|Review approval required for mailbox save and channel links. Rechecked permission and suppression. No automatic sends.|
 |R245|No bulk personal-contact harvesting|Completed and verified|No bulk contact export or evasion feature added. Extraction and limited review paths inspected. External libraries remain a trust boundary.|
 |R246|No proxy/restriction-evasion design|Completed and verified|No bulk contact export or evasion feature added. Extraction and limited review paths inspected. External libraries remain a trust boundary.|
 |R247|Free-first system|Completed and verified|Local offline templates in four languages, verified-service match and constrained variants.|
-|R248|No paid activation without approval|Partially completed|Opt-ins, account ceilings and reservations tested. External billing controls and remaining balances unverified.|
+|R248|No paid activation without approval|Partially completed|Opt-ins, shared ceilings and rollback-safe attempt reservations tested. External billing controls and balances unverified.|
 |R249|Gemini|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|
 |R250|Groq|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|
 |R251|OpenRouter free models|Completed and verified|Current client fixtures and credentialed metadata checks. Earlier valid generation recorded. No new inference calls.|
-|R252|Automatic provider rotation|Completed and verified|Timeout, 402, 429, invalid output, quota filtering and immediate offline routing tested.|
-|R253|Configurable provider quotas|Completed and verified|Timeout, 402, 429, invalid output, quota filtering and immediate offline routing tested.|
+|R252|Automatic provider rotation|Completed and verified|Simulated timeouts, 402, 429, rejected responses and quota exhaustion moved to another provider or local rules.|
+|R253|Configurable provider quotas|Completed and verified|Four rolling caps per provider, durable 2,000-token reservations, one remaining slot, cooldowns and full pool tested.|
 |R254|Never wait when cloud quota is exhausted|Completed and verified|Timeout, 402, 429, invalid output, quota filtering and immediate offline routing tested.|
 |R255|Offline deterministic writing|Completed and verified|Local offline templates in four languages, verified-service match and constrained variants.|
 |R256|Personalized email/messages|Completed and verified|Local offline templates in four languages, verified-service match and constrained variants.|
@@ -77,25 +78,25 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R262|Model evaluation|Completed and verified|Excluded runtime absent. Optional offline CPU tone classifier, evaluation, registry and rollback smoke tested.|
 |R263|Model rollback|Completed and verified|Excluded runtime absent. Optional offline CPU tone classifier, evaluation, registry and rollback smoke tested.|
 |R264|Optional separate training service|Completed and verified|Excluded runtime absent. Optional offline CPU tone classifier, evaluation, registry and rollback smoke tested.|
-|R265|Classification and scoring|Partially completed|24-language fixtures and multilingual negatives pass. Real-world precision and recall remain unknown.|
+|R265|Classification and scoring|Partially completed|Combined independent synthetic results across ten languages measured 90.9% precision and 33.3% recall. Production precision and recall unknown.|
 |R266|Deduplication|Completed and verified|Source IDs, digests, URLs, similar text, concurrent replay and retained original evidence tested.|
 |R267|Source evidence|Completed and verified|Source IDs, digests, URLs, similar text, concurrent replay and retained original evidence tested.|
 |R268|Company knowledge base|Completed and verified|Dated website review and company_knowledge seed, six entries including inactive events. No new website crawl.|
-|R269|Source health|Completed and verified|Heartbeat, source state, scheduler, failure logs and lease recovery. Single-worker scope.|
+|R269|Source health|Completed and verified|Heartbeat, failures, source status and coverage reporting verified. The pilot went nearly 14 hours without a run during host sleep.|
 |R270|Queues / scheduler|Completed and verified|Heartbeat, source state, scheduler, failure logs and lease recovery. Single-worker scope.|
 |R271|Logs|Completed and verified|Heartbeat, source state, scheduler, failure logs and lease recovery. Single-worker scope.|
-|R272|Analytics|Completed and verified|Six tabs, aggregate reporting, workflow actions and contacted history tested locally.|
+|R272|Analytics|Completed and verified|Current counts, confirmation status, coverage gaps, service matches and nullable legacy review counts checked.|
 |R273|CRM|Completed and verified|Six tabs, aggregate reporting, workflow actions and contacted history tested locally.|
-|R274|Draft-review system|Completed and verified|Independent demand, channel, review and service checks. Browser grant, decision and revocation tested.|
-|R275|AI quota dashboard|Completed and verified|Header status opens the read-only quota and source health view. Four provider limits, refresh, keyboard and phone width checked.|
+|R274|Draft-review system|Completed and verified|Approval edits, stale and suppressed recipients, duplicate jobs and IMAP retry tested locally. Live Gmail remains blocked.|
+|R275|AI quota dashboard|Completed and verified|Worker status opens read-only quotas, source health and confirmation totals. Refresh, keyboard and phone width checked.|
 |R276|Training-data UI|Deferred|Model operations remain API-only under the simplified dashboard decision.|
 |R277|Model-management UI|Deferred|Model operations remain API-only under the simplified dashboard decision.|
 |R278|Docker|Completed and verified|Windows Docker Desktop, isolated startup, persistence, backup, recovery and regression runs.|
 |R279|Local Windows / WSL2|Completed and verified|Windows Docker Desktop, isolated startup, persistence, backup, recovery and regression runs.|
 |R280|Secrets management|Partially completed|Scoped Compose environment and Git scans. Shared database role and third-party session access remain.|
-|R281|Persistence|Completed and verified|Windows Docker Desktop, isolated startup, persistence, backup, recovery and regression runs.|
-|R282|Backup/restore|Completed and verified|Windows Docker Desktop, isolated startup, persistence, backup, recovery and regression runs.|
-|R283|Tests / QA|Completed and verified|Windows Docker Desktop, isolated startup, persistence, backup, recovery and regression runs.|
+|R281|Persistence|Completed and verified|Disposable restart retained the synthetic opportunity. Upgrade fixture preserved prior evidence and approval history from 010.|
+|R282|Backup/restore|Completed and verified|Four hashes verified. Fresh isolated etc_test restored one synthetic opportunity and 17 migrations. No live or offsite restore.|
+|R283|Tests / QA|Completed and verified|62/62 isolated Node tests, 3/3 Chromium journeys and six scraper cases. See testing-report.md for scope.|
 |R284|Evaluate TypeScript/Node|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
 |R285|Evaluate Go|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
 |R286|Evaluate Rust|Completed and verified|Existing architecture decision record and comparison. No new stack selection.|
