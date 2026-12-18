@@ -118,7 +118,7 @@ onUnmounted(() => {
       {{ !dash.worker ? "Worker offline" : dash.discovery ? "Discovering" : "Discovery off" }}
     </button>
   </header>
-  <Operations ref="operations" />
+  <Operations ref="operations" :confirmed="dash?.totals.confirmed ?? 0" :current="dash?.totals.leads ?? 0" />
   <main id="main" tabindex="-1">
     <div v-if="error" role="alert" class="alert">
       {{ error }} <button class="ghost" @click="changed"><RefreshCw /> Retry</button>

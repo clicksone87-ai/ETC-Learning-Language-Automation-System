@@ -21,7 +21,7 @@ async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: s
     );
   for (const c of found) {
     if (
-      await one(d, "select 1 from suppression_list where fingerprint in (contact_hash($1),contact_hash(normalized_contact($1)))", [
+      await one(d, "select 1 where contact_suppressed($1)", [
         c.ref,
       ])
     )

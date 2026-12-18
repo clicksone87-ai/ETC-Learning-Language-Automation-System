@@ -16,6 +16,7 @@ type Writer = {
   until_at: string | null;
 };
 type Source = { name: string; status: string; success: string | null; retry: string | null };
+defineProps<{ confirmed: number; current: number }>();
 const dialog = ref<HTMLDialogElement>();
 const snapshot = ref<{ writers: Writer[]; sources: Source[] }>();
 const error = ref("");
@@ -53,6 +54,8 @@ defineExpose({ show });
       <p v-if="busy" role="status">Reading local usage…</p>
       <p v-else-if="error" role="alert">{{ error }}</p>
       <template v-else-if="snapshot">
+        <h3>Request review</h3>
+        <p class="muted">Reviewers confirmed {{ confirmed }} of {{ current }} current qualified requests. Contact permission is checked separately.</p>
         <h3>AI quotas</h3>
         <p class="muted">Usage and local limits for the last minute and 24 hours. Vendor balances may differ. Offline rules remain available.</p>
         <section v-for="w in snapshot.writers" :key="w.id">

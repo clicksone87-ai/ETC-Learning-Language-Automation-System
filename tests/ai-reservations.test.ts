@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { migrate, one, pool, rows, tx } from "../src/db.ts";
+import { ledgerTx, migrate, one, pool, rows, tx } from "../src/db.ts";
 import { ingest } from "../src/ingest.ts";
 import { generate, providers } from "../src/workflow.ts";
 
@@ -71,6 +71,13 @@ test("SYNTHETIC cloud reservations and cooldowns survive draft rollback", async 
     ), undefined);
   }
 
+  // The listener and queued actions can temporarily occupy every main connection.
+  const clients = await Promise.all(Array.from({length: 6}, () => pool.connect()));
+  try {
+    assert.ok(await ledgerTx(d => one(d, "select 1")));
+  } finally {
+    for (const client of clients) client.release();
+  }
   await rollback("mistral");
   assert.equal(dispatched.length, 1);
   const first = dispatched[0].id;
@@ -102,4 +109,21 @@ test("SYNTHETIC cloud reservations and cooldowns survive draft rollback", async 
   assert.equal(throttled.available, false);
   await rollback("rules");
   assert.equal(dispatched.length, 2);
+
+  // Two writers with separate transactions must not take the same last slot.
+  await pool.query("delete from quota_windows where provider='mistral'");
+  process.env.MISTRAL_RPD = "3";
+  const fixtures = [];
+  for (let n=0; n<2; n++) {
+    const { id: lead } = await tx(d => ingest(d, "manual", [{
+      synthetic: true, text: "SYNTHETIC. I need an English tutor for sales meetings. Email me at " +
+        randomUUID()+"@fixture.invalid",
+    }]));
+    const { id: channelId } = await one(pool,"select id from channels where opportunity=$1",[lead]);
+    await pool.query("update worker_jobs set state='done' where queue='writing' and payload->>'lead'=$1",[String(lead)]);
+    fixtures.push({ lead,channelId,kind:"Short" });
+  }
+  await Promise.all(fixtures.map(f => tx(d => generate(d,f))));
+  assert.equal(dispatched.length,3);
+  assert.equal((await state()).rpd,3);
 });

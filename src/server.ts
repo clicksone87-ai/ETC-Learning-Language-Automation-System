@@ -137,7 +137,7 @@ export function app() {
     const v = [q.search, q.filter, q.source, q.lang, (q.page - 1) * 15];
     const data = await rows(
       pool,
-      "select *,count(*) over()::int total from leads where ($1='' or position(lower($1) in lower(body||' '||need||' '||source_name))>0) and ($2='' or stage=$2 or ($2='Hot' and score>=75 and qualified) or ($2='Eligible' and contactable) or ($2='All qualified' and qualified)) and ($3='' or source=$3) and ($4='' or lang=$4) order by " +
+      "select l.*,(select demand_confirmed_at from opportunities where id=l.id) demand_confirmed_at,count(*) over()::int total from leads l where ($1='' or position(lower($1) in lower(body||' '||need||' '||source_name))>0) and ($2='' or stage=$2 or ($2='Hot' and score>=75 and qualified) or ($2='Eligible' and contactable) or ($2='All qualified' and qualified)) and ($3='' or source=$3) and ($4='' or lang=$4) order by " +
         (q.sort === "score" ? "score desc," : "") +
         "id desc limit 15 offset $5",
       v,
@@ -146,7 +146,7 @@ export function app() {
   });
   api.get("/api/leads/:id", async (req, res) => {
     const v = [id.parse(Number(req.params.id))];
-    const lead = await one(pool, "select * from leads where id=$1", v);
+    const lead = await one(pool, "select l.*,o.demand_confirmed_at from leads l join opportunities o on o.id=l.id where l.id=$1", v);
     check(lead, "Opportunity no longer available");
     res.json({
       ...lead,

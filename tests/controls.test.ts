@@ -128,6 +128,24 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     assert.equal(await confirmed(),null);
     await assert.rejects(act({action:"confirmDemand",id:id}));
   });
+  await t.test("a suppressed WhatsApp destination stays suppressed through formatting and retention", async () => {
+    const { id } = await tx(d=>ingest(d,"manual",[{
+      text:"SYNTHETIC. I need English tutoring for my work calls "+randomUUID(), synthetic:true,
+    }]));
+    const permission = {action:"permission",type:"WhatsApp",evidence:"SYNTHETIC grant",lead:id};
+    await act({...permission,contact:"1 (202) 555-0123"});
+    const phone = await one(pool,"select contact_ref from channels where opportunity=$1",[id]);
+    assert.equal(phone.contact_ref,"+12025550123");
+    await act({action:"remove",id});
+    for (const contact of ["+12025550123","12025550123","+1 (202) 555-0123","1.202.555.0123"]) {
+      await assert.rejects(act({...permission,lead:web.id,contact}), /suppressed/);
+    }
+    await assert.rejects(act({...permission,lead:web.id,contact:"mailto:12025550123"}));
+    // A bare-number fingerprint can remain after its legacy channel was purged.
+    await pool.query("insert into suppression_list values(contact_hash('12025550124')) on conflict do nothing");
+    await assert.rejects(act({...permission,lead:web.id,contact:"+12025550124"}), /suppressed/);
+    assert.equal((await one(pool,"select count(*)::int n from channels where opportunity=$1",[web.id])).n,0);
+  });
   for (const [index,ref] of ["https://www.instagram.com/fixture_a/","https://instagram.com/fixture_b"].entries()) {
     const item = {text:"SYNTHETIC. I need English classes for job interviews "+randomUUID(),synthetic:true,authorUrl:ref};
     const { id } = await tx(d=>ingest(d,"manual",[item]));

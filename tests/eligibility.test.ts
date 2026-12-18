@@ -120,6 +120,7 @@ test("SYNTHETIC eligibility from ingestion through review", async (t) => {
         await call("action", confirm);
         const confirmed = (await active())[0];
         assert.ok(confirmed.demand_confirmed_at);
+        assert.equal((await detail()).demand_confirmed_at, confirmed.demand_confirmed_at);
         assert.ok((await call("action", confirm)).unchanged);
         assert.equal((await active())[0].demand_confirmed_at, confirmed.demand_confirmed_at);
         assert.equal((await detail()).stage, "Approved");

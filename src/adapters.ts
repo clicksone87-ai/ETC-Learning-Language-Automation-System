@@ -474,7 +474,11 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         case "telegram":
           events = data.result
             .filter(
-              (p: any) => String(p.message?.chat?.id) === env.TELEGRAM_CHAT_ID,
+              // Media and service updates still advance the update offset.
+              (p: any) => String(p?.message?.chat?.id) === env.TELEGRAM_CHAT_ID &&
+                typeof p.message.text === "string" && p.message.text.trim().length >= 4 &&
+                Number.isSafeInteger(p.message.date) && p.message.date > 0 &&
+                p.message.date * 1000 <= Date.now(),
             )
             .map((p: any) => ({
               text: p.message.text,

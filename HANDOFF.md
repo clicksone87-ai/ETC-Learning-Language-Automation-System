@@ -1,6 +1,14 @@
 # ETC takeover
 
-## Latest · 17 December 2026 · 19:22 PKT · Codex coordinator
+## Latest · 18 December 2026 · 10:44 PKT · Codex coordinator
+
+On main after 3a1ee0a. This commit integrates 015 and the reviewed changes below. Node 24 build passed. The last isolated run passed 57/57 including one valid Telegram text after a media-only update and the synthetic 010 to 015 upgrade. Three Chromium journeys and focused axe checks passed. Audit found 31/20/25 entries and zero npm findings. The disposable recovery stack started with discovery off, kept a synthetic record after restart and restored it with all 15 migrations after four SHA-256 checks. Test volumes removed. Pilot still on the prior build, five services running at 10:43. No active specialists or test jobs. The reporter now returns null for reviewer labels without a full window of migration 014 coverage. Earlier references to zero human confirmations mean no demonstrated confirmations, with no reliable human count. Coordinator is refreshing the read-only aggregate and reconciling reports. Live upgrade, vendor free limits, valid Gmail credential and human evidence remain open.
+
+## 17 December 2026 · 20:07 PKT · Codex coordinator
+
+On main at 3a1ee0a with uncommitted fixes in src, web, tests, scripts and additive 015. Independent review caught a WhatsApp alias gap, ambiguous reviewer totals and AI reservation starvation under a full pool. Fixed and covered, including old hashes, two writers and an explicit demand decision. Telegram now advances past media and rejects missing timestamps. All 57 isolated checks passed, including the synthetic 010 to 015 upgrade. The three browser journeys and focused axe checks passed. The revised rules detected 48/60 requests and rejected 60/60 non-requests on the second synthetic set after tuning. Live stack unchanged. No specialists writing. Coordinator will verify the next Telegram text, distinguish unavailable review data from zero, rerun isolated recovery, audit and record release evidence.
+
+## 17 December 2026 · 19:22 PKT · Codex coordinator
 
 After e011660, 120 new pre-labeled synthetic examples from an independent context gave 17 TP, 43 FN, 13 FP and 47 TN before inspection. SHA256 2cd462f05e1069c9326b4c61bbbfec8b837709ab3b5cc808a8164948a2905ee9. etc-qualification owns a bounded revision of intent.ts and qualification tests. Keep the original measurement distinct from later regression scores. No claim of human review or live precision.
 
