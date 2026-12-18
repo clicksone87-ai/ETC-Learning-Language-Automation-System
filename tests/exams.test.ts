@@ -66,6 +66,8 @@ test("SYNTHETIC preparation requests use the learner's language across 24 locale
 
 test("SYNTHETIC exam advertisements, registration, fraud, results and jobs stay out", () => {
   const nonrequests = [
+    "ابحث عن شغل كمدرس انجليزي",
+    "Caut profesor de engleză pentru a lucra la școala noastră.",
     "I want a job as an IELTS teacher.",
     "We need an IELTS tutor to work in our institute.",
     "Busco trabajo de profesora de IELTS.",
@@ -107,6 +109,17 @@ test("SYNTHETIC exam advertisements, registration, fraud, results and jobs stay 
     "I need help with proxy testing for IELTS.",
     "I need to sell an IELTS prep guide.",
   ];
+  for (const [lang, text] of [
+    ["pt", "Estou buscando um professor para me preparar para a prova do IELTS."],
+    ["es", "¿Me pueden recomendar a alguien para preparar el IELTS?"],
+    ["ar", "ممكن حد يرشحلي مدرس تحضير ايلتس؟"],
+    ["it", "Qualcuno può consigliarmi un corso per il TOEFL?"],
+    ["sv", "Jag behöver en lärare som kan hjälpa mig med TOEFL."],
+  ]) {
+    const decision = classify({ text, synthetic: true });
+    assert.equal(decision.lang, lang, text);
+    assert.ok(decision.qualified, text);
+  }
   for (const text of ["I need an English tutor for work. I already passed IELTS.", "Busco clases de inglés. Ya aprobé el IELTS."]) {
     const result = classify({text,synthetic:true});
     assert.equal(result.qualified,true,text);
