@@ -47,7 +47,7 @@ function sourceGuidance(id: string, status: string, failure: string | null) {
     }
   }
   if (status === "Missing dates") return "Results without a required publication time were excluded.";
-  if (id === "search") return "Uses the local SearXNG service.";
+  if (id === "search") return "Local SearXNG skips results with opaque links that hide the destination.";
   if (id === "google" && meter(id) === "serper") return "Uses Serper with the past-week filter.";
 }
 const same = (a: unknown, b?: string) =>
@@ -221,8 +221,8 @@ export function app() {
     ]);
     res.json({
       writers: writers.filter((p) => !["rules", "local"].includes(p.id))
-        .map(({id,configured,available,limits,rpm,rpd,tpm,tpd,errors,until_at}) =>
-          ({id,configured,available,limits,rpm,rpd,tpm,tpd,errors,until_at})),
+        .map(({id,configured,available,managed,limits,rpm,rpd,tpm,tpd,errors,until_at}) =>
+          ({id,configured,available,managed,limits,rpm,rpd,tpm,tpd,errors,until_at})),
       sources: sources.map((s) => {
         let status = health(s);
         if (status === "Degraded" && /^(?:HTTP [0-9]{3}|Search engines unavailable|Source quota exhausted|Free plan not verified)$/.test(s.failure))
@@ -269,7 +269,7 @@ export function app() {
         `select d::date::text as day,count(o.id)::int leads from generate_series((now() at time zone 'Asia/Karachi')::date-13,(now() at time zone 'Asia/Karachi')::date,interval '1 day') d
          left join leads o on ${real} and (o.created at time zone 'Asia/Karachi')::date=d::date group by d order by d`,
       ),
-      one(pool, "select seen>now()-interval '1 minute' healthy from heartbeats where name='worker'"),
+      one(pool, "select seen>now()-interval '1 minute' healthy, (select value::boolean from settings where key='paused') paused from heartbeats where name='worker'"),
     ]);
     res.json({
       totals,
@@ -281,7 +281,7 @@ export function app() {
       byCountry,
       byDay,
       worker: !!beat?.healthy,
-      discovery: env.DISCOVERY_ENABLED === "true",
+      discovery: env.DISCOVERY_ENABLED === "true" && beat?.paused === false,
       gmail: await mailboxConfigured(pool),
     });
   });

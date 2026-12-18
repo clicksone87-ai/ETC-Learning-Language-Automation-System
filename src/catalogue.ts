@@ -51,16 +51,52 @@ export async function refresh(source:Source, previous:Entry|undefined, now:numbe
 
 const html = (s:string) => s.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const stamp = (n:number) => new Date(n).toISOString().slice(0,16).replace("T"," ")+" UTC";
+// Static, user-opened directories. Keep them outside the fetch queue and stored snapshots.
+const boardGroups = [
+  ["United Kingdom", [
+    ["FindTutors", "Student requests · English as a foreign language", "https://www.findtutors.co.uk/efl-students/"],
+    ["Gumtree", "English classifieds · Save a search alert", "https://www.gumtree.com/business-services/tuition-lessons/language-services/english-classes"],
+    ["Superprof", "Tutor profile · Receive lesson requests", "https://www.superprof.co.uk/tutor/"],
+  ]],
+  ["Spain & France", [
+    ["Tusclasesparticulares", "Spain · Students seeking English lessons", "https://www.tusclasesparticulares.com/alumnos/ingles.aspx"],
+    ["VosCours", "France · Students seeking English lessons", "https://www.voscours.fr/eleves/anglais"],
+  ]],
+  ["Saudi Arabia", [
+    ["Expat.com", "Language classifieds · Create an email alert", "https://www.expat.com/en/classifieds/middle-east/saudi-arabia/language-classes.html"],
+  ]],
+  ["Worldwide", [
+    ["Apprentus", "Tutor profile · Receive student enquiries", "https://www.apprentus.com/en/how-to-become-a-tutor-teacher"],
+  ]],
+] as const;
+
+const boards = `<nav aria-labelledby="boards">
+<h2 id="boards">Tutoring boards</h2>
+<p>Open a board to review requests or sign up for alerts. Check the post date and reply through the platform. ETC does not import these listings.</p>
+<div class="regions">${boardGroups.map(([region, links]) =>
+    `<div><h3>${html(region)}</h3><ul>${links.map(([name, purpose, url]) =>
+      `<li><a rel="noopener noreferrer" href="${html(url)}">${html(name)}<small>${html(purpose)}</small></a></li>`
+    ).join("")}</ul></div>`
+  ).join("")}</div></nav>`;
+
 export function render(data:Catalogue) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>ETC · English learning resources</title>
 <style>body{background:#070c18;color:#eef4ff;font:16px/1.5 system-ui;max-width:910px;margin:4rem auto;padding:0 1.2rem}
 header,small,p{color:#a6b9d2}header{letter-spacing:.13em;font-weight:700;font-size:13px}h1{letter-spacing:-.04em;line-height:1.15}
-section{margin:1rem 0;padding:1.25rem;background:#101a2e;border:1px solid #283955;border-radius:15px}
-h2{margin:0;font-size:1.22rem}a{color:#84d5ff;overflow-wrap:anywhere}a:hover{color:white}li{margin:.4rem 0}</style>
+section,nav{margin:1rem 0;padding:1.25rem;background:#101a2e;border:1px solid #283955;border-radius:15px}
+h2{margin:0;font-size:1.22rem}a{color:#84d5ff;overflow-wrap:anywhere}a:hover{color:white}li{margin:.4rem 0}
+nav p{margin:.4rem 0 1rem;font-size:.93rem}
+.regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem 2rem}
+h3{margin:0;padding-top:.7rem;border-top:1px solid #283955;font-size:.92rem}
+nav ul{list-style:none;padding:0;margin:.3rem 0 0}nav li{margin:0}
+nav a{display:block;padding:.35rem 0;text-decoration:none;font-weight:600}
+nav small{display:block;font-weight:400}nav a:hover{text-decoration:underline}
+a:focus-visible{outline:2px solid #84d5ff;outline-offset:3px}</style>
 <header>ETC &nbsp; / &nbsp; RESEARCH LIBRARY</header><h1>English learning resources</h1>
-<p>Exam announcements, reading material and research links. Only original requests enter learner review.</p>
+<p>Tutoring boards, exam announcements and reading material. Only original requests enter learner review.</p>
+${boards}
 ${sources.map(id => {
     const record = data[id];
     const items = record?.links.filter(r => /^https:\/\//.test(r.url)).map(r =>

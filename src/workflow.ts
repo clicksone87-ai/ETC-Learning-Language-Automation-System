@@ -5,7 +5,7 @@ import { sha, itemSchema, romanLanguage } from "./intent.ts";
 import { ingest } from "./ingest.ts";
 import { parseCSV, missing } from "./adapters.ts";
 import { one, rows, check, audit, enqueue, ledgerTx, type DB } from "./db.ts";
-import { cloud, limit, route, templates, type Context, type Usage } from "./writer.ts";
+import { cloud, limit, providerLimits, route, templates, type Context, type Usage } from "./writer.ts";
 import { fit, evaluate, predict } from "./model.ts";
 const env = process.env;
 export async function mailboxConfigured(d: DB) {
@@ -41,7 +41,7 @@ const fields = z.object({
 export async function providers(d: DB) {
   const state = await rows(
     d,
-    "select p.id,coalesce(sum(tokens),0)::int tpd,coalesce(sum(tokens) filter(where created>now()-interval '1 minute'),0)::int tpm,count(u.id)::int rpd,count(u.id) filter(where created>now()-interval '1 minute')::int rpm,count(u.id) filter(where status<>'ok')::int errors, w.until_at,w.remaining,w.reset_info,w.retry_after from ai_providers p left join ai_usage u on u.provider=p.id and created>now()-interval '24 hours' left join quota_windows w on p.id=w.provider group by p.id,w.provider",
+    "select p.id,coalesce(sum(tokens),0)::int tpd,coalesce(sum(tokens) filter(where created>now()-interval '1 minute'),0)::int tpm,count(u.id)::int rpd,count(u.id) filter(where created>now()-interval '1 minute')::int rpm,count(u.id) filter(where status not in ('ok','pending'))::int errors, w.until_at,w.remaining,w.reset_info,w.retry_after from ai_providers p left join ai_usage u on u.provider=p.id and created>now()-interval '24 hours' left join quota_windows w on p.id=w.provider group by p.id,w.provider",
   );
   return state.map((s) => {
     const p = cloud(s.id, s),
@@ -60,9 +60,44 @@ export async function providers(d: DB) {
           ? env.LOCAL_MODEL_ENABLED === "true"
           : p.validateConfiguration()),
       available: rules || (!local && p.health()),
-      limits: ["RPM", "RPD", "TPM", "TPD"].map((k) => limit(s.id, k)),
+      managed: providerLimits() && !local && !rules,
+      limits: providerLimits() && !local && !rules ? [] : ["RPM", "RPD", "TPM", "TPD"].map((k) => limit(s.id, k)),
     };
   });
+}
+export function usageLedger(d: DB) {
+  async function insertUsage(conn: DB, u: Usage): Promise<number> {
+    await conn.query(
+      "insert into ai_models values($1,$2) on conflict do nothing",
+      [u.name, u.model],
+    );
+    const usage = await one(
+      conn,
+      "insert into ai_usage(provider,model,status,tokens,ms) values($1,$2,$3,$4,$5) returning id",
+      [u.name, u.model, u.status, u.tokens, u.ms],
+    );
+    return usage.id;
+  }
+  const record = async (u: Usage, reservation?: number) => {
+    // Offline writes roll back with the draft. A remote call consumes quota
+    // independently, even if the worker crashes before writing the draft.
+    if (reservation === undefined) {
+      await insertUsage(d, u);
+      return;
+    }
+    await ledgerTx(async (conn) => {
+      const updated = await conn.query(
+        "update ai_usage set status=$2,tokens=$3,ms=$4 where id=$1 and status='pending'",
+        [reservation, u.status, u.tokens, u.ms],
+      );
+      check(updated.rowCount === 1, "Missing provider reservation");
+      await conn.query(
+        "insert into quota_windows values($1,$2,$3,$4,$5) on conflict(provider) do update set until_at=$2,remaining=$3,reset_info=$4,retry_after=$5",
+        [u.name, u.until, u.remaining, u.reset, u.retry],
+      );
+    });
+  };
+  return { record, reserve: (u: Usage) => ledgerTx(conn => insertUsage(conn, u)) };
 }
 export async function generate(d: DB, payload: any) {
   const { lead, channelId, kind } = payload;
@@ -94,40 +129,11 @@ export async function generate(d: DB, payload: any) {
           "select m.artifact from (select model from model_deployments order by id desc limit 1) a join model_registry m on m.id=a.model",
         )
       : null;
-  async function insertUsage(conn: DB, u: Usage): Promise<number> {
-    await conn.query(
-      "insert into ai_models values($1,$2) on conflict do nothing",
-      [u.name, u.model],
-    );
-    const usage = await one(
-      conn,
-      "insert into ai_usage(provider,model,status,tokens,ms) values($1,$2,$3,$4,$5) returning id",
-      [u.name, u.model, u.status, u.tokens, u.ms],
-    );
-    return usage.id;
-  }
+  const { record, reserve } = usageLedger(d);
   const draft = await route(
     ctx,
     list,
-    async (u, reservation) => {
-      // Offline writes roll back with the draft. A remote call consumes quota
-      // independently, even if the worker crashes before writing the draft.
-      if (reservation === undefined) {
-        await insertUsage(d, u);
-        return;
-      }
-      await ledgerTx(async (conn) => {
-        const updated = await conn.query(
-          "update ai_usage set status=$2,tokens=$3,ms=$4 where id=$1 and status='pending'",
-          [reservation, u.status, u.tokens, u.ms],
-        );
-        check(updated.rowCount === 1, "Missing provider reservation");
-        await conn.query(
-          "insert into quota_windows values($1,$2,$3,$4,$5) on conflict(provider) do update set until_at=$2,remaining=$3,reset_info=$4,retry_after=$5",
-          [u.name, u.until, u.remaining, u.reset, u.retry],
-        );
-      });
-    },
+    record,
     () =>
       model
         ? predict(model.artifact, {
@@ -138,7 +144,7 @@ export async function generate(d: DB, payload: any) {
           })
         : undefined,
     undefined,
-    (u) => ledgerTx((conn) => insertUsage(conn, u)),
+    reserve,
   );
   const row = await one(
     d,

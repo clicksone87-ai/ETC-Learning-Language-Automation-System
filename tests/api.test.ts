@@ -37,6 +37,10 @@ test("PostgreSQL migrations, origin-guarded API, CRM, quota jobs and restart rec
     assert.equal(r.status, status, action + " " + JSON.stringify(x));
     return x;
   };
+  process.env.AI_LIMIT_MODE = "provider";
+  const ops = await (await call("operations")).json();
+  assert.ok(ops.writers.length > 0 && ops.writers.every((w:any) => w.managed && !w.limits.length));
+  delete process.env.AI_LIMIT_MODE;
   // No login: cross-site and header-less writes must still be refused.
   assert.equal(
     (await fetch(base + "state", { headers: { origin: "http://evil.test" } }))
@@ -214,9 +218,12 @@ test("PostgreSQL migrations, origin-guarded API, CRM, quota jobs and restart rec
     "update discovery_queries set enabled=true,next_run=now(),checkpoint=null where source='rss' returning id",
   );
   await pool.query(
-    "update source_configs set last_poll=null,retry_after=null where source='rss'",
+    "update source_configs set last_poll=now()-interval '31 minutes',retry_after=null where source='rss'",
   );
+  // SYNTHETIC single feed formerly blocked for six hours by the generic phrase default.
+  await pool.query("update discovery_queries q set interval_min=360,next_run=f.last_poll+interval '6 hours' from source_configs f where q.source=f.source and q.id=$1", [q.id]);
   await schedule();
+  assert.equal((await one(pool,"select q.next_run=f.last_poll+interval '30 minutes' ok from discovery_queries q join source_configs f using(source) where q.id=$1",[q.id])).ok,true);
   // No-key sources (Mastodon, Lemmy, public Bluesky) are scheduled too and run first by priority.
   for (let i = 0; i < 12; i++)
     await execute(
