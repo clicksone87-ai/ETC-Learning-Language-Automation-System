@@ -2,6 +2,12 @@
 
 The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `7ed0620` runs through migration 021. Earlier snapshots below are historical. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
 
+## Local reporting verification · 19 December 2026
+
+Windows PowerShell read the live dashboard twice and ran a read-only aggregate query. The second report matched the dashboard at 19 open, six machine-qualified in 24 hours and zero permitted contacts. Windows Notification Center contained one tagged ETC notification. The latest file, history, status and error log were ignored by Git. Chat task creation was unavailable and Windows denied registration in Task Scheduler. Verified the user Startup shortcut, matching running PID, 30-minute interval, updated heartbeat and first scheduled time of 17:19:38 PKT. The first timed delivery and a fresh Windows sign-in remain unobserved.
+
+An isolated synthetic reporting process with a stub and separate mutex verified overdue scheduling and duplicate prevention. The first stop assertion failed to read a reliable exit status with redirected output. The process had exited with an empty error log. Repeating with a retained process handle, no redirection and a shorter polling delay verified exit code zero after the stop signal. No application changes, database writes, live collection changes or outbound messages. Application suites below were not repeated for this reporting-only change.
+
 ## Afternoon verification · 19 December 2026
 
 No new dependencies or migrations. Node 24 production build passed, followed by 131/131 Node tests in an isolated etc_test database, 10/10 scraper tests and 3/3 isolated Chromium tests with existing baselines. Audit preserved 31, 20 and 25 repositories in their groups and found zero npm vulnerabilities. All 14 sampled application files and the scraper source matched their Docker images. Updated the worker and web containers between jobs. Both internal service health endpoints returned 200. The live overview, five list endpoints, event stream and manual refresh passed in Chromium. Local drafts remained at 28. A read-only Gmail Drafts check returned zero at 16:05 PKT. There were no Gmail jobs or synthetic opportunities.

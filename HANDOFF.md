@@ -1,6 +1,14 @@
 # ETC takeover
 
-## Latest · 19 December 2026 · 16:07 PKT · Codex coordinator
+## Latest · 19 December 2026 · 16:56 PKT · Codex coordinator
+
+Half-hour reporting active via scripts/watch-leads.ps1 and scripts/lead-update.ps1. Windows denied Task Scheduler registration, so the verified per-user Startup shortcut launches the timer at sign-in. A live report reached Windows Notification Center. The process heartbeat and next delivery at 17:19:38 PKT were verified, and isolated synthetic scheduling checks passed. Next check .work/ETC-report-status.json and .work/ETC-leads.csv after that time. Report files are ignored. PROGRESS.md covers operation and docs/testing-report.md records limitations. Last dashboard check was 19 open, 6/250 rolling, zero confirmed and zero permitted contacts. Leave the existing workers and schedules running.
+
+## 19 December 2026 · 16:50 PKT · Codex coordinator
+
+Owner asked to leave source work and schedules running and report every 30 minutes. At 16:49 PKT 19 open candidates, one new Arabic exam-preparation candidate, 6/250 rolling and zero contactable. All thirteen containers active. No collection or contact changes. No chat automation creation capability in this session. Setting up an independent local Windows report with aggregate counts only.
+
+## 19 December 2026 · 16:07 PKT · Codex coordinator
 
 Application 7ed0620 deployed on 021. 131/131 Node, 10/10 Python, 3/3 Chromium, audit, image parity and live dashboard passed. Live OpenRouter correction restored 40 distinct planner languages. Tavily 20 fetched, 13 fresh, four duplicates, nine unique, zero qualified at 16:04 PKT. SearXNG Google challenge is still held. Publisher discontinued Apify X and its dispatch is blocked. Earlier 24-hour replay at 15:55 retained 5/250 with three service matches and zero contactable. Gmail read-only at 16:05 had zero drafts. The website export bridge was verified only with synthetic data. No live export, account change, sending or publication. See docs/learner-enquiries.md. Next verify a genuine owner-provided opt-in export if supplied. Do not infer permission from snippets or turn the target into a volume claim.
 

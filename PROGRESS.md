@@ -2,6 +2,12 @@
 
 On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
 
+## Half-hourly lead updates · 19 December 2026
+
+At 16:55 PKT, the live dashboard showed 19 open candidates, up one. In the last 24 hours six candidates met the automated checks against a target of 250. None had reviewer confirmation or a permitted contact channel. The 16:54 PKT report counted 22 discovery runs in 30 minutes with no recorded failures. All 13 containers were running. Collection and delivery settings are unchanged.
+
+The signed-in Windows account runs `scripts/watch-leads.ps1` from the Startup shortcut `ETC Lead Updates.lnk`. It calls `scripts/lead-update.ps1` every 30 minutes starting at 17:19:38 PKT. Reports use Windows notifications and local files `.work/ETC-leads.md` and `.work/ETC-leads.csv`. The timer writes `.work/ETC-report-status.json`. The computer must be awake and signed in, with Docker available for live totals. A missed interval produces a single update on return. To end only these reports, create the empty file `.work/end-lead-reports` and remove the shortcut from the current user's Startup folder. Neither action changes the worker.
+
 ## Afternoon yield review · 19 December 2026
 
 Release 7ed0620 is live on 021. All 40 planning languages are distinct, including after a delayed provider retry. The first Tavily basic search returned 20 records, nine new and zero qualified. The retired Apify X actor cannot consume new reservations. SearXNG remains subject to the Google challenge. Qualification recognizes more explicit requests in nine languages. The unchanged daily sample retained five candidates and no usable contact. The [first-party import](docs/learner-enquiries.md) needs a genuine form export to run. No public changes or external messages.
