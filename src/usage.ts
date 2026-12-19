@@ -1,5 +1,20 @@
 import { check, one, pool, tx, type DB } from "./db.ts";
 
+// Both the scheduler and the dashboard use this expression on source_configs f.
+// Only adjust the shipped 48-minute cadence. Leave custom schedules alone.
+// Keep at least 15 minutes between polls and never raise the monthly cap.
+export function nextPollSQL() {
+  const normal = "f.last_poll + make_interval(mins=>f.interval_min)";
+  if (process.env.TAVILY_PACE_FREE !== "true") return normal;
+  return `case when f.source='tavily' and f.interval_min=48 and f.monthly_cap=950 then
+    f.last_poll + make_interval(mins=>greatest(15,ceil(
+      extract(epoch from (date_trunc('month',now())+interval '1 month'-now())) /
+      60 / greatest(1,950-coalesce((select calls from api_usage
+        where provider='search:tavily' and month=date_trunc('month',now())::date),0))
+    )::int))
+    else ${normal} end`;
+}
+
 // Serialize readers and searches for one account before taking a fresh snapshot.
 // A call ceiling only bounds attempts. Free-only vendor controls are still required.
 const shared = new Set(["jina", "contextdev", "crawl4ai", "firecrawl"]);

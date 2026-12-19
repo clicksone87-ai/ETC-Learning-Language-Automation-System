@@ -15,6 +15,7 @@ import {
   Problem,
   check,
 } from "./db.ts";
+import { nextPollSQL } from "./usage.ts";
 import { searchTopics } from "./topics.ts";
 import { sha, itemSchema } from "./intent.ts";
 import { action, dataset, id, providers, mailboxConfigured } from "./workflow.ts";
@@ -28,6 +29,7 @@ function dailyTarget() {
 }
 // Only return fixed operator guidance. Vendor bodies and configuration values stay private.
 function sourceGuidance(id: string, status: string, failure: string | null) {
+  if (status === "Discontinued") return "The publisher retired this X search connector. ETC keeps its history and makes no new requests.";
   if (status === "Credentials missing") {
     if (id === "reddit") return "Connect a Reddit app approved for this use with its OAuth client ID and secret.";
     if (id === "threads") return "Connect a Threads user token with keyword search permission.";
@@ -43,6 +45,8 @@ function sourceGuidance(id: string, status: string, failure: string | null) {
       case "HTTP 429": return "The provider is limiting requests. The worker will wait before trying again.";
       case "Source quota exhausted": return "The local allowance has been used. A trial may have a lifetime limit.";
       case "Free plan not verified": return "The account check could not verify a free plan with a spending limit.";
+      case "Search engine access restricted": return "An upstream search engine issued a challenge or refusal. ETC will wait before retrying.";
+      case "Search engines timed out": return "The search engines timed out. Local search will retry with a different phrase.";
       case "Search engines unavailable": return "SearXNG is reachable, but upstream engines did not return usable results.";
     }
   }
@@ -211,7 +215,7 @@ export function app() {
       providers(pool),
       rows(pool, "select provider,outcome,attempted from search_plans where attempted>now()-interval '24 hours'"),
       rows(pool, `select s.id,s.name,s.kind,s.enabled,c.authorized,h.success,h.failed,f.retry_after,r.failure,r.results,r.fetched,r.fresh,r.dated,
-          f.last_poll + make_interval(mins=>f.interval_min) as next_poll
+          ${nextPollSQL()} as next_poll
         from sources s join source_configs f on f.source=s.id
         join source_credentials_metadata c on c.source=s.id
         left join source_health h on h.source=s.id
@@ -227,7 +231,7 @@ export function app() {
             plan: plans.find(p => p.provider === id)})),
       sources: sources.map((s) => {
         let status = health(s);
-        if (status === "Degraded" && /^(?:HTTP [0-9]{3}|Search engines unavailable|Source quota exhausted|Free plan not verified)$/.test(s.failure))
+        if (status === "Degraded" && /^(?:HTTP [0-9]{3}|Search engines unavailable|Search engines timed out|Search engine access restricted|Source quota exhausted|Free plan not verified)$/.test(s.failure))
           status += " · " + s.failure;
         if (status === "Healthy" && s.results === 0) {
           status = s.fetched && s.fresh === 0
@@ -236,7 +240,7 @@ export function app() {
         }
         if (s.id === "google" && !meter(s.id) && !missing(s.id).length)
           status += " · SearXNG fallback";
-        return { name: s.name, status, success: s.success, retry: s.retry_after,
+        return { name: s.name, status, success: s.success, retry: status === "Discontinued" ? null : s.retry_after,
           detail: sourceGuidance(s.id, status, s.failure),
           nextPoll: !missing(s.id).length && s.authorized ? s.next_poll : null };
       }),
