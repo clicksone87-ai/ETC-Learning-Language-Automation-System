@@ -11,7 +11,7 @@ test("SYNTHETIC Google result dates and social-site search", () => {
   assert.equal(googleDate("Dec 25, 2026", now), undefined); // future
   assert.equal(googleDate("yesterday-ish", now), undefined);
   assert.equal(googleDate(undefined, now), undefined);
-  assert.match(socialSites, /site:facebook\.com OR site:instagram\.com/);
+  assert.match(socialSites, /site:facebook\.com OR site:reddit\.com/);
 });
 
 test("SYNTHETIC opaque Google links resolve only through Google's own redirect header", async () => {
