@@ -469,11 +469,11 @@ const localRules: Record<string, LocalRule | undefined> = {
     objectFollows: true,
     lesson: /^\s+(?:me |us |with |to find )?(?:an? |some |any |my |our )?(?:(?:good|affordable|private|online|evening|local|beginner|business|professional|spoken) ){0,3}(?:english (?:language |conversation |speaking )?(?:tutors?|teachers?|lessons?|classes|courses?|training|coach(?:es|ing)?|instructors?|workshops?)|(?:lessons?|classes|courses?|training|coaching) (?:in|for) (?:business |spoken |professional )?english)\b/,
     practice: /^\s+(?:(?:to )?(?:practi[cs]e|improve|learn|speak) (?:my |our )?(?:spoken |speaking |business )?english|(?:with )?(?:my |our )?english (?:pronunciation|fluency|grammar|conversation|speaking|writing))\b/,
-    exclude: /\balready found (?:an? |my |our )?english (?:teacher|tutor)\b/,
+    exclude: /\balready found (?:an? |my |our )?english (?:teacher|tutor)\b|\b(?:lesson plans?|as an? (?:english|esl) teacher|no (?:paid )?(?:tutors?|teachers?) please)\b/,
   },
   es: {
     request: /\b(?:alguien (?:se apunta|(?:me|nos) (?:ayuda|puede ayudar|recomienda))|quien (?:me|nos) puede ayudar|quiero|queremos|quisiera|estoy buscando|me gustaria|donde (?:puedo|podemos) (?:tomar|hacer|encontrar|aprender|estudiar)|(?:me|nos) (?:pueden recomendar|recomiendan))\b/,
-    lesson: /\b(?:profe|profesora?|clases?|cursos?|tutora?|escuela) de ingles\b/,
+    lesson: /\b(?:profe|profesora?|clases?|cursos?|tutora?|escuela|academia|instituto) de ingles\b/,
     practice: /\b(?:practicar|mejorar|aprender|estudiar|hablar) (?:mi |nuestro |el )?ingles\b/,
     exclude: /\b(?:doy clases|dar clases|ensenar ingles|soy (?:un |una )?profesora?|(?:busco|buscando) (?:alumnos|estudiantes)|para (?:nuestra|mi) (?:escuela|academia)|(?:empleo|trabajo|puesto) (?:como|de) (?:profesora?|tutora?)|no (?:queremos|quisiera|estoy buscando|me gustaria)|como se (?:dice|traduce)|traducir al ingles|traduccion (?:de|al) ingles)\b/,
   },
@@ -552,7 +552,7 @@ const localRules: Record<string, LocalRule | undefined> = {
   },
   vi: {
     request: /\b(?:(?:minh|toi) (?:can|muon|đang tim)|co (?:ban|ai) nao|co ai)\b/,
-    lesson: /\b(?:khoa(?: hoc)?|lop|gia su) tieng anh\b/,
+    lesson: /\b(?:khoa(?: hoc)?|lop|gia su|trung tam) tieng anh\b/,
     practice: /\b(?:hoc|luyen(?: noi| nghe)?) tieng anh\b/,
     exclude: /\b(?:khong (?:can|muon)|tuyen (?:sinh|giao vien)|nhan hoc vien|day tieng anh|muon ban lai|[dđ]ang ky ngay)\b/,
   },
@@ -563,7 +563,7 @@ const localRules: Record<string, LocalRule | undefined> = {
     exclude: /\b(?:nie (?:chce|chcemy|szukamy|potrzebuje|potrzebujemy)|udzielam korepetycji|zatrudnimy|pracy jako (?:lektor|nauczyciel|korepetytor)\w*|tłumaczenia)\b/,
   },
   id: {
-    request: /\b(?:butuh|perlu|(?:lagi |sedang )?cari|mencari)\b/,
+    request: /\b(?:butuh|perlu|(?:lagi |sedang )?cari|mencari|(?:ada )?rekomendasi|ada (?:yang|yg) (?:tau|tahu))\b/,
     lesson: /\b(?:kursus|pelatihan|les|guru) bahasa inggris\b/,
     practice: /\blatihan (?:bicara|ngobrol|percakapan) (?:pakai )?bahasa inggris\b/,
     exclude: /\b(?:buka les|daftar sekarang|murid baru|(?:tidak|bukan) (?:lagi )?(?:cari|butuh)|lowongan|penerjemah)\b/,
@@ -578,14 +578,16 @@ const localRules: Record<string, LocalRule | undefined> = {
 function localRequest(text: string, rule?: LocalRule) {
   if (!rule) return;
   const requests = new RegExp(rule.request.source, "g");
-  for (const sentence of text.split(/[.!?。！？؟۔।\n]/)) {
+  for (const sentence of text.split(/(?<=[.!?。！？؟۔।\n])/)) {
     for (const match of sentence.matchAll(requests)) {
       const window = sentence.slice(
         rule.objectFollows ? match.index + match[0].length : Math.max(0, match.index - 50),
         match.index + match[0].length + 50,
       );
+      // SYNTHETIC "¿Dónde puedo aprender inglés?" asks others, so it is an active search.
       const lesson = rule.lesson?.test(window) ?? false;
-      if (lesson || rule.practice?.test(window)) return { matched: match[0], lesson };
+      if (lesson || rule.practice?.test(window))
+        return { matched: match[0], lesson: lesson || /[?？؟¿]/.test(sentence) };
     }
   }
 }
@@ -734,6 +736,36 @@ function practiceRequest(text: string, lang: string) {
   }
 }
 
+// SYNTHETIC "Where can I learn English online?", "Any good IELTS coaching in
+// Lahore?" and "Preparing for PTE. Can anyone help me?" ask others where to
+// learn. The question and a goal naming English or an English exam must share
+// a sentence, or the goal must open the previous one. Titles, listicles, FAQ
+// answers and teachers asking about their students stay excluded.
+const englishGoal = /\b(?:english|ielts|toefl|toeic|pte|oet|celpip|duolingo english test)\b/;
+const learningObject = /\b(?:learn\w*|improv\w*|practi[cs]\w*|speak\w*|talk\w*|prepar\w* for|preparation|study\w*|fluen\w*|pronunciation|grammar|tutors?|teachers?|coach\w*|class(?:es)?|courses?|lessons?|tuition|institutes?|academ\w+|cent(?:re|er)s?|apps?|books?|help (?:\w+ ){0,2}(?:with|in|for) (?:\w+ ){0,2}(?:english|ielts|toefl|toeic|pte|oet))\b/;
+const learnerAsk = /(?:^|[\s,])(?:(?:where|how) (?:can|could|do|should) (?:i|we|my \w+)|which (?:\w+ ){0,2}(?:apps?|books?|courses?|websites?|institutes?|academy|tutors?|teachers?|class(?:es)?|coaching|cent(?:re|er)s?)|what(?:['’]s| is) the best (?:way|app|book|course|place|site|website|institute)|(?:does |do )?any(?:one|body)(?: here)? (?:know|recommend|suggest|tried)|(?:can|could) (?:any(?:one|body)|someone|somebody|you) (?:recommend|suggest|help(?: me| my \w+)?)\b|any (?:good |recommendations? |suggestions? )?(?:\w+ )?(?:tutors?|teachers?|class(?:es)?|courses?|coaching|institutes?|academ\w+|cent(?:re|er)s?)|any (?:recommendations|suggestions)|(?:class(?:es)?|courses?|tutors?|coaching|teachers?) near me)/;
+const notLearnerQuestion = /\b(?:you|your|our|we offer|teaching|jobs?|hiring|students|pupils|lesson plans?|worksheets?|curriculum|translat\w*|results?|certificates?|my (?:\w+ )?(?:class(?:es)?|lessons?|course|tutor|teacher)|not (?:\w+ ){0,2}(?:english|ielts))\b|[|#»]|\benglish[- ]speaking (?!(?:partner|practice|class(?:es)?|courses?|tutors?|teachers?|skills?|club)\b)/;
+const answer = /\b(?:you (?:can|could|should|will|may|need|might)|our|we (?:offer|provide|teach))\b/;
+// SYNTHETIC "English tutor required for my 10 year old." names the learner.
+const forLearner = /(?:^|[.!?\n]\s*)(?:an? )?(?:(?:good|private|home|online|experienced|qualified|female|male|native) )*(?:spoken |business )?(?:english|ielts|toefl|toeic|pte|oet)(?: language| speaking)? (?:tutor|teacher|coach|trainer|tuition|classes|coaching)s? (?:needed|required)\b(?=[^.!?\n]{0,40}\bfor (?:me|myself|my|our (?:son|daughter|kids?|child|children)))/;
+// SYNTHETIC "I'm practising my English, please correct my mistakes." asks for help.
+const correction = /\b(?:correct|check|fix) my (?:\w+ )?(?:english|grammar|mistakes)\b|\bfeedback on my (?:\w+ )?english\b/;
+function learnerQuestion(text: string, lang: string) {
+  if (lang !== "en" || /\b\d+ (?:best|top|free|ways|tips|easy|simple)\b|\btop \d+\b|\bno (?:paid )?(?:tutors?|teachers?|lessons?)\b|\bpeer only\b|\blanguage exchange\b/.test(text)) return;
+  const sentences = text.split(/(?<=[.!?\n])/);
+  const goal = (s = "", asker = "") => englishGoal.test(s) && learningObject.test(s) && !notLearnerQuestion.test(s.replace(asker, " "));
+  for (const [i, sentence] of sentences.entries()) {
+    const question = learnerAsk.exec(sentence);
+    // Impersonal "which"/"what is the best" forms are typical page titles; require the writer.
+    const personal = !/^[\s,]*(?:which|what)/.test(question?.[0] ?? "") || /\b(?:i|me|my|i['’]m)\b/.test(sentence + " " + (sentences[i - 1] ?? ""));
+    if (question && personal && sentence.length < 220 && !answer.test(sentences[i + 1] ?? "") &&
+        (goal(sentence, question[0]) || (goal(sentences[i - 1]) && (learningObject.test(sentence) || /\bhelp(?: me| us)?\s*\?/.test(sentence)))))
+      return { matched: question[0].trim(), lesson: true };
+    const other = forLearner.exec(sentence) ?? (englishGoal.test(text) ? correction.exec(sentence) : null);
+    if (other) return { matched: other[0].trim(), lesson: true };
+  }
+}
+
 // A clear request to reply can make a stated learning goal active. This
 // recognizes words in a request, never grants permission for any channel.
 const invitesReply = /(?:^|[.!?,;،؛؟。\n])\s*(?:please |por favor |you can )?(?:(?:contact|email|message|dm) me\b(?! (?:for|if|about|to)\b)|send me a (?:message|dm)\b|(?:escribeme|contactame|me chama|me chame|entre em contato comigo|scrivetemi|contattatemi)\b|(?:تواصل(?:وا)? معي|راسلني|راسلوني|كلمني)(?:\s|$))/;
@@ -783,7 +815,9 @@ export function classify(
   // Check joint-practice language even if a broader help expression matched.
   const practiceAsk = !exam ? practiceRequest(requests, lang) : undefined;
   const rehearsal = !exam && !exchange ? rehearsalRequest(requests, lang) : undefined;
-  const local = explicit ?? practiceAsk ?? rehearsal;
+  // Uses the full text so an exam named in the goal sentence still counts.
+  const asked = !exchange ? learnerQuestion(requestSentences(t), lang) : undefined;
+  const local = explicit ?? practiceAsk ?? rehearsal ?? asked;
   // A learner describing why they enrolled and recommending the course
   // is not requesting a tutor. Preserve a separate, present-tense request.
   const courseReview = /\b(?:i|we) (?:joined|took|completed|enrolled in|signed up for) (?:this|the|an?) (?:online |english )?(?:course|class|program|programme)\b/.test(t) &&
