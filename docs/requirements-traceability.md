@@ -2,7 +2,7 @@
 
 The original IDs and acceptance wording are preserved. Each requirement has one status for the local candidate. A verified fixture proves only that fixture. Browser evidence applies to Chromium. See [execution evidence](testing-report.md), [actual yield](benchmark-report.md) and [handoff](../HANDOFF.md).
 
-**Current scope** · Version `ee83a7f` on 021 retains the 31/33 evidence score and all 89 classifications. The owner replaced the earlier throughput target with 250 per rolling day. Historical records and the original 33 criteria are retained. See [current measurement](benchmark-report.md) and [access report](lead-operations.md).
+**Current scope** · Version `7ed0620` on 021 retains the 31/33 evidence score and all 89 classifications. The owner replaced the earlier throughput target with 250 per rolling day. Historical records and the original 33 criteria are retained. See [current measurement](benchmark-report.md) and [access report](lead-operations.md).
 
 ## Scoring the original 33 criteria
 
@@ -40,10 +40,10 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R222|General English only when actually offered|Completed and verified|Global queries, no geographic restriction, workplace weights and a required service match for drafts.|
 |R223|Inspect company website|Completed and verified|Dated website review and company_knowledge seed, six entries including inactive events. No new website crawl.|
 |R224|Facebook highest-priority discovery source|Partially completed|Page adapter has priority 10. Authorized search and rotating groups have successful and failed live runs.|
-|R225|Google/other search engines|Partially completed|SearXNG returned real weekly results. DDGS had fallback results while direct DuckDuckGo issued a challenge.|
+|R225|Google/other search engines|Partially completed|SearXNG previously returned results and subsequently encountered an engine CAPTCHA. Tavily returned 20 hits on the verified basic route.|
 |R226|Reddit|Blocked|Session or authorized OAuth access unavailable for a live check.|
 |R227|Bluesky|Completed and verified|Bluesky payload tests and successful pilot runs. Older records age out.|
-|R228|X / Twitter|Partially completed|Apify X recovered from HTTP 400. Two dated items failed freshness. Direct account and community routes lack credentials or IDs.|
+|R228|X / Twitter|Partially completed|The publisher retired the Apify X keyword actor. Dispatch is blocked. Direct account and community routes lack credentials or IDs.|
 |R229|Instagram|Partially completed|24 public items, three verified timestamps, none fresh. Professional media comments use fixtures.|
 |R230|Threads|Implemented but unverified|Synthetic token and response tests passed. No approved live Threads sample.|
 |R231|YouTube|Deferred|Excluded by owner decision. Source and queries disabled.|
@@ -51,9 +51,9 @@ Completed and verified **62** · Implemented but unverified **4** · Partially c
 |R233|RSS|Completed and verified|RSS/Atom transport history, fixture checkpoint, CSV and URL evidence tests.|
 |R234|Tutor-request platforms|Implemented but unverified|Synthetic tutor Atom feed checks passed. Live access unverified.|
 |R235|Telegram|Implemented but unverified|Synthetic dedicated chat, offset replay, missing date and media handling passed. No live bot or approved chat exercised.|
-|R236|Inbound website forms|Partially completed|Authenticated synthetic retries produced one opportunity and two events. No owner website bridge exercised.|
+|R236|Inbound website forms|Partially completed|Authenticated retry and opt-in export fixtures passed. The real website and first-party export remain unconnected.|
 |R237|Manual CSV / URL import|Completed and verified|RSS/Atom transport history, fixture checkpoint, CSV and URL evidence tests.|
-|R238|Multilingual discovery|Partially completed|All 40 have IELTS and TOEFL queries. The 020 schedule has 10,032 enabled keyword queries across 40 languages. Four stored language labels and no verified countries.|
+|R238|Multilingual discovery|Partially completed|All 40 have IELTS and TOEFL queries. 40 distinct planner languages verified after midnight retry correction. Five stored language labels and no verified countries.|
 |R239|250 unique qualified/day experimental target|Partially completed|Owner revised operating target to 250. At 01:17 PKT on 19 December, four daily candidates, 13 current, zero permitted. Sustained throughput unproven.|
 |R240|Separate qualified from contactable|Completed and verified|Demand confirmation, service assignment and contact evidence are separate. Browser grant, revocation and false positives tested.|
 |R241|Email communication|Partially completed|Local review and simulated save passed. The worker opened Gmail Drafts read-only on 18 December. Zero email channels. Live save awaits a permitted, approved email.|

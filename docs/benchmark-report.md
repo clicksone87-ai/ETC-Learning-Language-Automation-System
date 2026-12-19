@@ -1,5 +1,13 @@
 # Benchmarks · 19 December 2026
 
+## Afternoon cohort · 19 December at 15:55 PKT
+
+`node scripts/yield.ts 2026-12-19T10:55:00Z` covered 686 attempts including 18 failures. Of 2,502 fetched records, 1,166 were accepted and 257 were duplicates. There were 909 unique observations, 897 fresh at the cutoff. Of these, 660 had no clear request, 231 met exclusion rules, and six expressed demand. Five passed the current threshold, three for exams and two for workplace needs. Three had a service match. None of the five had an explicit publication timestamp. Their age evidence relied on existing week-filtered web searches. No one was reviewer-confirmed or eligible for contact. Eleven observations contained email or phone hints, with no qualifying request among them.
+
+On a read-only replay of the same records the earlier and current code both found six demand signals and the same five candidates. The improvement on targeted question fixtures does not prove better real-world recall. The earlier comparison sample remained at 29 of 60 positives detected and zero of 60 negative examples incorrectly accepted. See the [volume calculation and direct request alternative](learner-enquiries.md).
+
+The first production Tavily request on the new build at 16:04:56 returned 20 hits. Thirteen passed freshness, four were duplicates and nine were new, with zero qualified. It falls outside the comparison window.
+
 ## Overnight sample · 19 December at 04:17 PKT
 
 The read-only 24-hour report from `node scripts/yield.ts 2026-12-18T23:17:00Z` included 373 runs, 11 failures and 362 completed runs from 26 routes. ETC accepted 649 observations. After 95 duplicates, 554 were unique and 535 remained fresh. Five stored candidates still qualified in the dashboard cohort, 2% of the daily goal of 250. Reapplying the current rules to this sample retained four with service matches. The difference is one historical Tavily result without an explicit publication date. It triggers the current exclusion for promotion, unrelated need or unsafe content, with no service match. Two of the five stored candidates and two of the four replay matches had explicit dates. The earlier decisions remain unchanged. Four observations contained contact hints, one email and three phone numbers. None was a qualifying request.

@@ -2,6 +2,14 @@
 
 The local application is running through migration 021. [Open the dashboard](http://localhost:4317/#overview). The owner lowered the experimental daily target to **250**. This is a target for unique current candidates first seen in a rolling 24 hours. The calendar card uses Pakistan time. Confirmation requires a reviewer. Permission requires evidence for the specific channel. An old draft, a profile, a shared language or a phone code cannot establish a person's current interest.
 
+## Afternoon check · 19 December at 16:05 PKT
+
+[Observed yield](benchmark-report.md) remains well below the goal. All three planning providers succeeded. An OpenRouter retry across midnight originally duplicated Groq's 13 languages. The updated scheduler keeps the language sets fixed and rotates only the phrases. Live verification showed 40 distinct languages. Of 198 web attempts during the earlier observation window, only 121 language and phrase pairs were distinct. For comparable query choices the scheduler now favors phrases used less often across web engines in the last 24 hours. Simultaneous queries can still overlap.
+
+The [Apify X actor](https://apify.com/kaitoeasyapi/twitter-x-data-tweet-scraper-pay-per-result-cheapest) was retired by its publisher. ETC reports Discontinued and preserves the evidence history. Apify Facebook and LinkedIn remain independently available. The internal SearXNG health endpoint returned 200 but logs showed a Google CAPTCHA. The existing wait remains in force until approximately 09:34 PKT on 20 December. A working local endpoint does not guarantee upstream results.
+
+The [first-party form export workflow](learner-enquiries.md) is ready for a trusted export. The Gmail account used for draft storage differs from the company's public contact address. Mail forwarding or form delivery to that account has not been verified. This release did not read private incoming messages, publish a form or send messages. The direct Reddit and Telegram connectors remain deferred.
+
 ## Overnight operation · 19 December at 04:17 PKT
 
 The [measured sample](benchmark-report.md) covered 26 connectors with a completed request in the previous 24 hours. Twelve source statuses were healthy, eleven had no new items and three had no fresh items. Eight lacked credentials. Reddit and Telegram remain deferred by request. Facebook Page and Instagram Graph need separate Meta credentials. Facebook search, configured Facebook Groups and Instagram hashtags are distinct routes with completed checks. Threads, X login, X communities and Website enquiries also lack complete credentials. No new accounts were created. Cloudflare R2 is optional private offsite backup. No offsite transfer was started.

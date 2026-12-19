@@ -1,6 +1,14 @@
 # Local upgrade verification · 19 December 2026
 
-The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `ee83a7f` runs through migration 021. Earlier snapshots below are historical. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `7ed0620` runs through migration 021. Earlier snapshots below are historical. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+
+## Afternoon verification · 19 December 2026
+
+No new dependencies or migrations. Node 24 production build passed, followed by 131/131 Node tests in an isolated etc_test database, 10/10 scraper tests and 3/3 isolated Chromium tests with existing baselines. Audit preserved 31, 20 and 25 repositories in their groups and found zero npm vulnerabilities. All 14 sampled application files and the scraper source matched their Docker images. Updated the worker and web containers between jobs. Both internal service health endpoints returned 200. The live overview, five list endpoints, event stream and manual refresh passed in Chromium. Local drafts remained at 28. A read-only Gmail Drafts check returned zero at 16:05 PKT. There were no Gmail jobs or synthetic opportunities.
+
+The initial 126-test run passed. Independent review identified a risk of peer-only requests qualifying through urgency or producing a contact grant. A later 129-test run caught a regression for recurring practice. Recurring requests retain their prior qualification behavior, with no automatic contact permission or service match from the new peer patterns. One-off partner requests go to review. The final suite includes urgent cases, Portuguese overlap, conflicting form consent in both orders, deduplication and a rolled-back opt-in import into the local writing queue. The live site integration and a real save remain unverified.
+
+Provider verification covered the new Tavily account check, day boundary and delayed AI ballots, shared web query history, an X connector retirement guard, SearXNG challenges versus transient errors and no new payment activation. See [the acquisition evidence](benchmark-report.md) and [remaining external dependencies](lead-operations.md).
 
 ## Release 021 · 19 December 2026
 

@@ -1,6 +1,26 @@
 # ETC takeover
 
-## Latest · 19 December 2026 · 04:22 PKT · Codex coordinator
+## Latest · 19 December 2026 · 16:07 PKT · Codex coordinator
+
+Application 7ed0620 deployed on 021. 131/131 Node, 10/10 Python, 3/3 Chromium, audit, image parity and live dashboard passed. Live OpenRouter correction restored 40 distinct planner languages. Tavily 20 fetched, 13 fresh, four duplicates, nine unique, zero qualified at 16:04 PKT. SearXNG Google challenge is still held. Publisher discontinued Apify X and its dispatch is blocked. Earlier 24-hour replay at 15:55 retained 5/250 with three service matches and zero contactable. Gmail read-only at 16:05 had zero drafts. The website export bridge was verified only with synthetic data. No live export, account change, sending or publication. See docs/learner-enquiries.md. Next verify a genuine owner-provided opt-in export if supplied. Do not infer permission from snippets or turn the target into a volume claim.
+
+## 19 December 2026 · 16:04 PKT · Codex coordinator
+
+Code 7ed0620 passed build, 131/131 isolated tests, 10/10 scraper and npm audit. Final changes distinguish recurring practice from one-off invitations. Neither of the new peer paths grants contacts. The local importer refuses conflicting consent and reply destinations in either order. Staged scan verified nine agent pairs and 89 classifications. Enabled TAVILY_PACE_FREE for the owner's existing opted-in account. Checking deployed runtime and live outcomes.
+
+## 19 December 2026 · 16:00 PKT · Codex coordinator
+
+First isolated pass 126/126. Review found urgent peer-only requests could reach threshold or create an implicit grant. Updated intent.ts and ingest.ts and added urgent English and Portuguese tests. Added scripts/enquiries.ts and docs/website-enquiries-template.csv for first-party exports via the existing local import flow. No real export or public site connection available. At 15:55 PKT replay on 909 unique observations found five qualified, three with service match and no qualifying contact details. No uplift demonstrated. Second full run pending.
+
+## 19 December 2026 · 15:53 PKT · Codex coordinator
+
+Afternoon diagnostics identified Google CAPTCHA in the local SearXNG logs and the Apify X publisher's discontinued actor. Preserve the SearXNG deadline. No further actor launches for that X route. Fixed UTC rollover in query-plan.ts, diversified web phrase selection, added Tavily basic depth and optional usage-checked pacing. Tavily showed 30 of 1,000 credits used and no pay-as-you-go usage. Specialist added question recognition in nine languages. Isolated verification pending.
+
+## 19 December 2026 · 15:46 PKT · Codex coordinator
+
+Owner asks how to reach 250 qualified leads per day and to address low yield. Starting from clean 59d8bdd on 021. Read-only check found language preferences overlapped after a provider retried across UTC midnight. SearXNG and Apify X were cooling down. Assigned discovery, qualification and runtime reviews. Preserve contact rules, free-only controls, 7/14 day windows, no external sending, Reddit and Telegram deferred.
+
+## 19 December 2026 · 04:22 PKT · Codex coordinator
 
 Release ee83a7f is live on 021 at localhost:4317, library on 127.0.0.1:4318. Five primary and eight resource services running. Windows helper PID 16600 requests AC-only idle sleep prevention until noon 19 December 2026 PKT. Do not relaunch it while active. Reddit and Telegram are deferred. Do not send messages, rotate IPs to defeat blocks, or enable paid providers. Existing approved discovery stays on. Two valid planning responses cover 27 languages, OpenRouter reported HTTP 429 twice and will retry. Dashboard shows the outcome and pending waits. Build, 117 Node tests, 10 scraper tests, three browser cases, four backup checksums and live dashboard and library checks passed. As of 04:17 PKT the rolling count is 5/250 machine-qualified, zero confirmed, zero permitted, 14 current candidates. Gmail verified empty read-only at 04:12. A live Gmail save still needs an eligible address and approval. Read PROGRESS.md and docs/lead-operations.md for all source gaps. A read-only replay traced the fifth candidate to an undated historical Tavily record excluded by the current rules. Preserve the original decision history. Only four passed the latest criteria, two with explicit dates. Recheck real yield after uninterrupted collection. No pending schema or deployment step.
 

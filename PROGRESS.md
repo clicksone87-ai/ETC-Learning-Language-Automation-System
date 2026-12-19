@@ -2,6 +2,12 @@
 
 On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
 
+## Afternoon yield review · 19 December 2026
+
+Release 7ed0620 is live on 021. All 40 planning languages are distinct, including after a delayed provider retry. The first Tavily basic search returned 20 records, nine new and zero qualified. The retired Apify X actor cannot consume new reservations. SearXNG remains subject to the Google challenge. Qualification recognizes more explicit requests in nine languages. The unchanged daily sample retained five candidates and no usable contact. The [first-party import](docs/learner-enquiries.md) needs a genuine form export to run. No public changes or external messages.
+
+Build, 131 application tests, 10 scraper tests, three Chromium tests, audit, image parity and live dashboard checks passed. See [test evidence](docs/testing-report.md) and [volume and quality](docs/benchmark-report.md). The original evidence score remains 31/33. No live recall or throughput improvement is claimed.
+
 ## Overnight discovery · 19 December 2026
 
 Application ee83a7f is live on 021. Provider-managed AI mode is enabled locally for confirmed free accounts. Gemini and Groq ranked phrases for 27 languages combined. OpenRouter returned HTTP 429 twice. Local multilingual search rotation continues across 40 languages. Corrected the six-hour singleton delay, SearXNG wrapper parsing, provider wait handling and dashboard reporting. The library contains seven regional tutoring-board links. The Windows helper requested idle sleep prevention only while on AC through noon PKT on 19 December. Docker services run independently. No message was sent.
