@@ -34,3 +34,10 @@ test("SYNTHETIC opaque Google links resolve only through Google's own redirect h
   assert.equal(data.results[1].url, "http:///url?opi=1&q=CAESopaque2"); // a wrapper is never a destination
   assert.equal(data.results[2].url, "https://fixture.invalid/direct");
 });
+
+test("SYNTHETIC tutor marketplace pages are sellers, not learners", async () => {
+  const { classify } = await import("../src/intent.ts");
+  const text = "SYNTHETIC Looking to learn TOEIC in Malaysia? I need an English tutor for TOEIC.";
+  assert.equal(classify({ text, url: "https://superprof.com.my/lessons/toeic/malaysia", synthetic: true }).demand, false);
+  assert.equal(classify({ text, url: "https://www.preply.com/en/tutor/1", synthetic: true }).demand, false);
+});

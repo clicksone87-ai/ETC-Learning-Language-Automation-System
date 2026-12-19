@@ -786,6 +786,11 @@ export function refusesContact(value: string) {
   return /\b(?:(?:do not|don['’]?t|never) (?:contact|message|email|call|text|dm) (?:me|us)|no (?:dms?|private messages?|calls?|emails?)|no me (?:contacten|escriban|llamen|contactes|escribas)|nao (?:me )?(?:contate|contacte|mande|ligue|envie)|non (?:contattatemi|scrivetemi|contattarmi|scrivermi)|ne me contactez pas|nicht kontaktieren)\b|لا (?:تتواصلوا معي|تراسلني|تراسلوني|تتصل بي)/u.test(text);
 }
 
+// Tutor marketplaces list teachers selling lessons, not learners asking (owner: direct customers only).
+const sellerHost = /(^|\.)(?:superprof\.[a-z.]+|preply\.com|italki\.com|amazingtalker\.com|cambly\.com|verbling\.com|wyzant\.com|apprentus\.[a-z.]+|lingoda\.com|tutorhunt\.com|engoo\.[a-z.]+)$/i;
+export function sellerPage(url?: string) {
+  try { return !!url && sellerHost.test(new URL(url).hostname); } catch { return false; }
+}
 export function classify(
   x: Item,
   trusted = false,
@@ -824,7 +829,7 @@ export function classify(
     (/⭐{3,}/u.test(x.text) || /\b(?:highly recommend|would recommend|appreciate|i have gained|helped me|my experience|exceeded my expectations)\b/.test(t)) &&
     !/(?:^|[.!?\n]|\bbut\b)\s*(?:i(?:['’]m| am) (?:still |now )?(?:looking for|seeking)|i (?:still |now )?need|can anyone recommend) (?:an? |another |new |private |online |spoken |english ){0,5}(?:teacher|tutor|conversation partner|speaking partner)\b/.test(requests);
   const blocked =
-    courseReview ||
+    courseReview || sellerPage(x.url) ||
     /https?:\/\/.*https?:\/\//i.test(x.text) ||
     selling.test(t) ||
     /\b(?:quiero (?:ser|convertirme en) (?:un |una )?profesor[a]? de ingles|quero (?:ser|me tornar) (?:um |uma )?professor[a]? de ingles|voglio (?:diventare|essere) (?:un |una )?insegnante (?:di inglese|d['’]inglese)|(?:want|hope) to become an english (?:teacher|tutor))\b/.test(t) ||
