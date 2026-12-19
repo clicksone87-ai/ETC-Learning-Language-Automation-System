@@ -22,7 +22,6 @@ import { ingest } from "./ingest.ts";
 import { enrich } from "./reader.ts";
 import { train, generate, approvedEmail } from "./workflow.ts";
 import { gmailReady, saveDraft } from "./gmail.ts";
-import { companiesJob, scheduleCompanies } from "./companies.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 const examPhrases = learnerQueries.filter(q => mentionsEnglishExam(q.phrase)).map(q => q.phrase);
@@ -104,7 +103,6 @@ export async function schedule() {
       "sweep:" + Math.floor(Date.now() / 3600000),
     );
     if (process.env.DISCOVERY_ENABLED !== "true") return;
-    await scheduleCompanies(d);
     const due = await dueQueries(d);
     for (const q of due) {
       if (missing(q.source).length) continue;
@@ -254,12 +252,6 @@ export async function execute(get = safeGet) {
         );
         if (removed.rowCount)
           await audit(d, "Retention sweep", removed.rowCount, "worker");
-      } else if (job.queue === "companies") {
-        check(process.env.DISCOVERY_ENABLED === "true" && await one(d,
-          "select 1 from sources s join source_credentials_metadata c on c.source=s.id where s.id='companies' and s.enabled and c.authorized for share of s"),
-          "Disabled");
-        await companiesJob(d);
-        await d.query("update source_configs set failures=0 where source='companies'");
       } else if (job.queue === "training") await train(d, job.payload.run);
       else if (job.queue === "writing") {
         await d.query("select pg_advisory_xact_lock(6124)");
