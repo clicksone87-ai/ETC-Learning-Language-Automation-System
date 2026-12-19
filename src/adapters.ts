@@ -10,7 +10,7 @@ import { XMLParser } from "fast-xml-parser";
 import { parse } from "csv-parse/sync";
 import { canonical, sha, itemSchema, type Item } from "./intent.ts";
 import { actorBudget, reserveActor, reserveSearch, trialCalls } from "./usage.ts";
-import { check } from "./db.ts";
+import { check, pool, rows } from "./db.ts";
 
 const env = process.env;
 const feeds = ["rss", "forum", "tutor", "community"];
@@ -39,6 +39,8 @@ const required: Record<string, string[]> = {
   apifyfb: ["APIFY_TOKEN"],
   apifyli: ["APIFY_TOKEN"],
   apifyx: ["APIFY_TOKEN"],
+  apifyxs: ["APIFY_TOKEN"],
+  apifyig: ["APIFY_TOKEN"],
   threads: ["THREADS_TOKEN"],
   telegram: ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"],
   inbound: ["INBOUND_TOKEN"],
@@ -49,7 +51,7 @@ const anyOf: Record<string, string[][]> = {
   reddit: [["SCRAPERS_URL", "REDDIT_SESSION"], ["REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET"]],
 };
 const scraped = ["duckduckgo", "fbsearch", "fbgroups", "x", "xcommunity", "ighashtags"];
-const metered = new Set(["tavily", "exa", "serpapi", "searchapi", "you", "jina", "firecrawl", "crawl4ai", "contextdev", "apifyfb", "apifyli", "apifyx"]);
+const metered = new Set(["tavily", "exa", "serpapi", "searchapi", "you", "jina", "firecrawl", "crawl4ai", "contextdev", "apifyfb", "apifyli", "apifyx", "apifyxs", "apifyig"]);
 export function confirmedFree(service: string) {
   return !!env.CONFIRMED_FREE_SOURCES?.split(",").map((name) => name.trim()).includes(service);
 }
@@ -209,8 +211,83 @@ const actors: Record<string, string> = {
   apifyfb: "scraper_one~facebook-posts-search",
   apifyli: "harvestapi~linkedin-post-search",
   apifyx: "kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest",
+  // Keyword search on X's Latest tab, $0.28/1k results + $0.0002 start on FREE.
+  // Free plans get 1,000 results a month from it (source_configs caps 48 runs of 20).
+  apifyxs: "getanyapi~twitter-search-scraper",
+  // Top public reels for a hashtag or keyword, $0.38/1k; reels older than the
+  // date filter are skipped server-side and never charged.
+  apifyig: "socialscrapers~instagram-hashtag-scraper",
 };
 export const actorSources = Object.keys(actors);
+// FREE-tier list prices for 20 items, from each actor's Store pricing (19 Dec 2026).
+// `cost` is the expected charge used to rank yield; `limit` is passed to Apify
+// as maxTotalChargeUsd and is the most a run can spend.
+const actorCost: Record<string, { cost: number; limit: number }> = {
+  apifyfb: { cost: 0.095, limit: 0.10 },
+  apifyli: { cost: 0.04, limit: 0.05 },
+  apifyx: { cost: 0.003, limit: 0.10 },
+  apifyxs: { cost: 0.006, limit: 0.01 },
+  apifyig: { cost: 0.01, limit: 0.02 },
+};
+// Spend the cap evenly over Apify's usage cycle. With f the elapsed fraction
+// (plus one day of lead so a run can start on day one), a run may start only if
+// reported usage, its own maximum charge and the headroom kept for better-yielding
+// actors fit inside cap × f. By the cycle's last day the whole cap is available.
+export function apifyPace(used: number, charge: number, cap: number, start: number, end: number,
+  now = Date.now(), headroom = 0) {
+  const f = Math.min(1, Math.max(0, (now - start + DAY_MS) / (end - start)));
+  return used + charge + headroom <= cap * f + 1e-9;
+}
+// Apify reports its own cycle. Fall back to the UTC calendar month if absent or implausible.
+export function usageCycle(cycle: any, now = Date.now()) {
+  const start = Date.parse(cycle?.startAt), end = Date.parse(cycle?.endAt);
+  if (start <= now && now < end && end - start >= 27 * DAY_MS && end - start <= 32 * DAY_MS) return { start, end };
+  const d = new Date(now);
+  return { start: Date.UTC(d.getUTCFullYear(), d.getUTCMonth()), end: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1) };
+}
+// A run leaves room for one run of every configured actor that produced more
+// qualified results per dollar over 30 days. Unmeasured actors rank first.
+export function actorHeadroom(id: string, measured: { source: string; qualified: number; runs: number }[]) {
+  const value = (s: string) => {
+    const m = measured.find(r => r.source === s);
+    return m?.runs ? m.qualified / (m.runs * actorCost[s].cost) : Infinity;
+  };
+  const own = value(id);
+  return Math.max(0, ...actorSources.filter(s => s !== id && !missing(s).length && value(s) > own)
+    .map(s => actorCost[s].limit));
+}
+async function pacedActor(id: string) {
+  const { used, cap, cycle } = await apifyBudget();
+  const measured = await rows(pool, `select source, coalesce(sum(qualified),0)::int qualified, count(*)::int runs
+    from discovery_runs where source=any($1) and not synthetic and failure is null
+      and created>now()-interval '30 days' group by source`, [actorSources]);
+  const { start, end } = usageCycle(cycle);
+  check(apifyPace(used, actorCost[id].limit, cap, start, end, Date.now(), actorHeadroom(id, measured)),
+    "Source paced");
+  return { used, cap };
+}
+export function actorInput(id: string, q: Query, now = Date.now()) {
+  const since = new Date(now - SOCIAL_DAYS * DAY_MS);
+  switch (id) {
+    case "apifyfb": return { query: q.phrase, resultsCount: 20, searchType: "latest" };
+    case "apifyli": return { searchQueries: [q.phrase], maxPosts: 20, postedLimit: "week", sortBy: "date" };
+    // Bare words are ANDed; the phrase stays in its own language, so no lang: filter.
+    case "apifyxs": return { query: q.phrase + " -filter:retweets since:" + since.toISOString().slice(0, 10),
+      queryType: "Latest", maxItems: 20 };
+    // Details give the post's exact time; without them the row stays undated.
+    case "apifyig": return { hashtags: [q.phrase], resultsLimit: 20, maxItems: 20, includeDetails: true,
+      onlyPostsNewerThan: since.toISOString() };
+    default: return xActorInput(q);
+  }
+}
+// X IDs are snowflakes: the creation time in ms is (id >> 22) + 1288834974657.
+// A supplied time that disagrees by more than ten minutes is not verifiable.
+function tweetTime(id: string, value: unknown) {
+  const stated = publication(value);
+  if (!stated || stated === "invalid") return stated;
+  const minted = Number((BigInt(id) >> 22n) + 1288834974657n);
+  return Math.abs(Date.parse(stated) - minted) <= 600_000 ? stated : undefined;
+}
 // Check the account again on every attempt. A plan change or a missing
 // field closes the route even when an old local opt-in is still present.
 export async function apifyBudget(get = fetch) {
@@ -234,7 +311,7 @@ export async function apifyBudget(get = fetch) {
   const used = usage?.current?.monthlyUsageUsd;
   const cap = Math.min(4.5, limit, Number(env.APIFY_BUDGET_USD || 4.5));
   actorBudget(used, cap);
-  return { used, cap };
+  return { used, cap, cycle: usage?.monthlyUsageCycle };
 }
 // One search engine per hour in turn, all sharing SerpApi's 250 free searches a month.
 // Only engines that filter to the past week server-side (Bing and Yahoo results carry no date).
@@ -578,7 +655,8 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
             text: p.postText,
             url: p.url,
             externalId: p.postId,
-            published: p.timestamp ? new Date(p.timestamp).toISOString() : undefined,
+            // Unix milliseconds. An unreadable or future value must not fail the whole run.
+            published: publication(p.timestamp),
             author: p.author?.name,
             authorUrl: p.author?.profileUrl,
           }));
@@ -588,10 +666,41 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
             text: p.content,
             url: p.linkedinUrl,
             externalId: p.id,
-            published: p.postedAt?.date,
+            published: publication(p.postedAt?.date ?? p.postedAt?.timestamp),
             author: p.author?.name,
             authorUrl: p.author?.linkedinUrl,
           }));
+          break;
+        case "apifyxs":
+          // A numeric JSON id above 2^53 is already corrupted, so only string ids identify a post.
+          events = list(data).filter((t: any) => typeof t?.id === "string" && /^[1-9][0-9]{0,24}$/.test(t.id)).map((t: any) => {
+            const handle = typeof t.authorUsername === "string" && /^\w{1,15}$/.test(t.authorUsername)
+              ? t.authorUsername : undefined;
+            return {
+              text: t.text,
+              url: "https://x.com/" + (handle ?? "i/web") + "/status/" + t.id,
+              externalId: t.id,
+              published: tweetTime(t.id, t.createdUtc),
+              author: t.authorName || handle,
+              authorUrl: handle ? "https://x.com/" + handle : undefined,
+            };
+          });
+          break;
+        case "apifyig":
+          events = list(data).filter((p: any) => typeof p?.shortCode === "string" &&
+            /^[\w-]{5,40}$/.test(p.shortCode)).map((p: any) => {
+            const handle = typeof p.ownerUsername === "string" && /^[\w.]{1,30}$/.test(p.ownerUsername)
+              ? p.ownerUsername : undefined;
+            return {
+              text: p.caption,
+              url: "https://www.instagram.com/p/" + p.shortCode + "/",
+              externalId: typeof p.id === "string" && /^\d{1,30}$/.test(p.id) ? p.id : p.shortCode,
+              // Without details the actor estimates the upload time. Keep those rows undated.
+              published: p.hasDetails === true ? publication(p.timestamp) : undefined,
+              author: p.ownerFullName || handle,
+              authorUrl: handle ? "https://www.instagram.com/" + handle + "/" : undefined,
+            };
+          });
           break;
         case "apifyx":
           events = list(data).map((t: any) => ({
@@ -672,6 +781,8 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
       check(this.validateConfiguration(), "Source configuration missing");
       const service = meter(id);
       if (id === "tavily" && env.TAVILY_PACE_FREE === "true") await tavilyAllowance();
+      // Verify the plan and pace before a skipped run can consume a monthly run slot.
+      const budget = actors[id] ? await pacedActor(id) : undefined;
       if (service) check(await reserveSearch(id, service), "Source quota exhausted");
       let base = "",
         body: any,
@@ -885,20 +996,14 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "apifyfb":
           case "apifyli":
           case "apifyx":
-            {
-              const { used, cap } = await apifyBudget();
-              await reserveActor(used, cap);
-            }
+          case "apifyxs":
+          case "apifyig":
+            await reserveActor(budget!.used, budget!.cap, Math.ceil(actorCost[id].limit * 100));
             base = "https://api.apify.com/v2/acts/" + actors[id] + "/run-sync-get-dataset-items";
-            // A run can never spend more than 10 cents, even if the actor misbehaves.
-            base += "?timeout=100&maxTotalChargeUsd=0.10";
+            // A run can never spend more than its limit (at most 10 cents), even if the actor misbehaves.
+            base += "?timeout=100&maxTotalChargeUsd=" + actorCost[id].limit;
             token(env.APIFY_TOKEN!);
-            body =
-              id === "apifyfb"
-                ? { query: q.phrase, resultsCount: 20, searchType: "latest" }
-                : id === "apifyli"
-                  ? { searchQueries: [q.phrase], maxPosts: 20, postedLimit: "week", sortBy: "date" }
-                  : xActorInput(q);
+            body = actorInput(id, q);
             break;
           case "telegram":
             check(/^[\d]+:[\w-]+$/.test(env.TELEGRAM_BOT_TOKEN!));
@@ -954,7 +1059,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         next = data.result.length
           ? String(data.result.at(-1).update_id + 1)
           : q.checkpoint;
-      else if (webEngines.includes(id) || ["fbsearch", "fbgroups", "bluesky", "mastodon", "lemmy", "reddit"].includes(id)) {
+      else if (webEngines.includes(id) || ["fbsearch", "fbgroups", "bluesky", "mastodon", "lemmy", "reddit", "apifyxs", "apifyig"].includes(id)) {
         const page = ranked(items, q.checkpoint);
         items = page.unseen;
         next = page.checkpoint;

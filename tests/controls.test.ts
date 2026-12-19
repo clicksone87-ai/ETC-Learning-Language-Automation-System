@@ -272,7 +272,7 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
       await execute();
       assert.equal(calls.mock.callCount(),1);
       assert.equal((await one(pool,"select error from worker_jobs where id=$1",[attempt.id])).error,"HTTP 429");
-      assert.equal((await one(pool, "select count(*)::int n from source_configs where source like 'apify%' and retry_after>now()+interval '47 hours'")).n,3);
+      assert.equal((await one(pool, "select count(*)::int n from source_configs where source like 'apify%' and retry_after>now()+interval '47 hours'")).n,5);
       assert.equal((await one(pool,"select count(*)::int n from api_usage where provider='apify:cents'")).n,0);
     } finally {
       delete process.env.APIFY_TOKEN;
@@ -285,6 +285,10 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     assert.equal(attempts.filter(x => x.status === "fulfilled").length,1);
     await assert.rejects(reserveActor(0,4.5), /quota exhausted/);
     assert.equal((await one(pool, "select calls from api_usage where provider='apify:cents'")).calls,450);
+    await pool.query("delete from api_usage where provider='apify:cents'");
+    await reserveActor(0,4.5,1);
+    assert.equal((await one(pool, "select calls from api_usage where provider='apify:cents'")).calls,1);
+    await pool.query("delete from api_usage where provider='apify:cents'");
   });
   const job = await enqueue(pool,"discovery",{query:query.id},randomUUID(),10000,"searchapi");
   let requests = 0;
