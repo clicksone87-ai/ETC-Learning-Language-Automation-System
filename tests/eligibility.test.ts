@@ -40,7 +40,7 @@ test("SYNTHETIC eligibility from ingestion through review", async (t) => {
         evidence_fresh('forum',$1,now()-interval '168 hours',now(),now()) as exact,
         evidence_fresh('rss',$1,now()-interval '168 hours 1 ms',now(),now()) as stale,
         evidence_fresh('search',$1,null,now(),now()) as undated`,[url]);
-      assert.deepEqual(result,{exact:true,stale:false,undated:false});
+      assert.deepEqual(result,{exact:true,stale:false,undated:true}); // past-week search
     }
     const checks = await rows(pool, `
       with clock as (select '2026-12-17 12:00+05'::timestamptz as instant),

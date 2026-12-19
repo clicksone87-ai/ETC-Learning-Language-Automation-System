@@ -13,3 +13,24 @@ test("SYNTHETIC Google result dates and social-site search", () => {
   assert.equal(googleDate(undefined, now), undefined);
   assert.match(socialSites, /site:facebook\.com OR site:instagram\.com/);
 });
+
+test("SYNTHETIC opaque Google links resolve only through Google's own redirect header", async () => {
+  const { resolveGoogleLinks } = await import("../src/adapters.ts");
+  const data = { results: [
+    { title: "a", url: "http:///url?opi=1&q=CAESopaque1" },
+    { title: "b", url: "http:///url?opi=1&q=CAESopaque2" },
+    { title: "c", url: "https://fixture.invalid/direct" },
+  ] };
+  const asked: string[] = [];
+  const get = (async (u: string) => {
+    asked.push(u);
+    const location = u.includes("opaque1") ? "https://www.facebook.com/groups/1/posts/2/" : "https://google.com/url?q=x";
+    return new Response(null, { status: 302, headers: { location } });
+  }) as unknown as typeof fetch;
+  await resolveGoogleLinks(data, get);
+  assert.ok(asked.every(u => u.startsWith("https://www.google.com/url?")));
+  assert.equal(asked.length, 2);
+  assert.equal(data.results[0].url, "https://www.facebook.com/groups/1/posts/2/");
+  assert.equal(data.results[1].url, "http:///url?opi=1&q=CAESopaque2"); // a wrapper is never a destination
+  assert.equal(data.results[2].url, "https://fixture.invalid/direct");
+});

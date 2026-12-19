@@ -50,7 +50,7 @@ test("SYNTHETIC upgrade from 010 preserves evidence, drafts and explicit decisio
       evidence_fresh('exa','https://www.threads.net/post',now()-interval '168h 1s',now(),now()) stale,
       evidence_fresh('tavily','https://example.org/post',now()-interval '14 days',now(),now()) web,
       evidence_fresh('search','https://youtu.be/fixture',now(),now(),now()) excluded`);
-    assert.deepEqual(freshness,{ undated:false, exact:true, stale:false, web:true, excluded:false });
+    assert.deepEqual(freshness,{ undated:true, exact:true, stale:false, web:true, excluded:false });
     const lead = await one(d,`select l.qualified,l.contactable,l.stage,l.body,o.demand_confirmed_at
         from leads l join opportunities o on o.id=l.id where l.id=1`);
     assert.deepEqual(lead, {

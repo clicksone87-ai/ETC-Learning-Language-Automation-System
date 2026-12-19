@@ -30,8 +30,9 @@ export function ageLimit(source: string, url?: string) {
 export function fresh(source: string, x: Item, now = Date.now()) {
   const days = ageLimit(source, x.url);
   if (!days) return false;
+  // A past-week search stands in for a missing date, social posts included (owner decision 19 Dec 2026).
   if (x.published === undefined)
-    return days === WEB_DAYS && (weekFiltered.includes(source) || ["manual", "csv", "owned", "inbound"].includes(source));
+    return weekFiltered.includes(source) || (days === WEB_DAYS && ["manual", "csv", "owned", "inbound"].includes(source));
   const t = Date.parse(x.published);
   return Number.isFinite(t) && t <= now && now - t <= days * DAY_MS;
 }

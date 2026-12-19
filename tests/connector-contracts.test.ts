@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { test } from "node:test";
 import { ProviderHttpError } from "../src/http.ts";
-import { adapter, fresh } from "../src/adapters.ts";
+import { adapter, fresh, socialQuery } from "../src/adapters.ts";
 import { extract } from "../src/contacts.ts";
 import { migrate, one, pool } from "../src/db.ts";
 import { app } from "../src/server.ts";
@@ -18,7 +18,7 @@ test("SYNTHETIC web results retain the original social source's age limit", () =
   for (const id of ["search", "duckduckgo", "google", "exa", "jina", "csv", "manual", "rss"]) {
     for (const host of ["m.facebook.com", "REDDIT.COM", "www.threads.net", "bsky.app", "x.com", "mastodon.social"]) {
       const post = { text, synthetic: true, url: "https://" + host + "/post/123" };
-      assert.equal(fresh(id, post, now), false);
+      assert.equal(fresh(id, post, now), ["search", "duckduckgo", "google"].includes(id)); // past-week searches
       assert.equal(fresh(id, { ...post, published: hoursAgo(168) }, now), true);
       assert.equal(fresh(id, { ...post, published: hoursAgo(168.01) }, now), false);
     }
@@ -53,7 +53,7 @@ test("SYNTHETIC ranked web results survive a familiar first URL, deduplicate and
     { title: text, url: "https://example.org/future", publishedDate: hoursAgo(-3) },
   ];
   const source = adapter("search", async (url) => {
-    assert.equal(url.searchParams.get("q"), query.phrase);
+    assert.equal(url.searchParams.get("q"), socialQuery(query.phrase)); // social posts, like the event-leads system
     assert.equal(url.searchParams.get("time_range"), "week");
     return JSON.stringify({ results });
   });

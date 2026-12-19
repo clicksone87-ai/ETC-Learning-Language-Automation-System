@@ -19,7 +19,7 @@ test("SYNTHETIC federated status links retain the seven-day cutoff via web and f
   for (const path of ["/@sample/123", "/users/example/statuses/456?ref=sample"]) {
     const item = { synthetic:true, text:"SYNTHETIC lesson",url:"https://open.fixture.invalid" + path };
     for (const source of ["rss","tutor","community","forum","search"]) {
-      assert.equal(fresh(source,item,now),false);
+      assert.equal(fresh(source,item,now),source === "search"); // past-week search stands in for a date
       assert.equal(fresh(source,{...item,published:new Date(now-7*86400000).toISOString()},now),true);
       assert.equal(fresh(source,{...item,published:new Date(now-7*86400000-1).toISOString()},now),false);
     }
