@@ -871,6 +871,12 @@ export function classify(
   const regularPractice = peerPractice &&
     /\b(?:every (?:day|week|weekend|morning|evening)|daily|weekly|regularly|on (?:weekdays|weekends)|cada (?:dia|semana)|por las (?:mananas|tardes|noches)|todos los dias|todas as semanas|todos os dias|chaque (?:jour|semaine)|tous les jours|jeden tag|jede woche)\b|كل (?:يوم|اسبوع)|हर (?:दिन|हफ्ते)|毎日|毎週|每天|每周/u.test(requests);
   const peerOnly = peerPractice && !regularPractice;
+  // Owner decision 20 Dec 2026: in the English and IELTS groups the owner joined, a member asking
+  // for a speaking partner, feedback or exam help is a prospective customer. Academy ads are not.
+  const groupLearner = source === "fbgroups" && !selling.test(t) &&
+    /\b(?:speaking|practice|practise|conversation|study) partner|\bband (?:score )?\d|\bielts\b|\bpte\b|\btoefl\b|\boet\b|\bwriting task|\bspoken english\b|\bmy english\b|\benglish speaking\b/.test(t) &&
+    /\?|\b(?:need|looking for|wanna|want|suggest|recommend|help|anyone|how (?:can|do|to)|please)\b/.test(t) &&
+    !/\b(?:follow (?:us|me|for)|admissions? (?:are )?open|enrol+ now|join (?:our|now)|(?:message|massage|inbox) (?:me|us)|share,? like|limited seats|daily english lessons)\b|https?:\/\//.test(t + " " + x.text.toLowerCase());
   // "Work on my spoken English" does not establish a workplace need.
   const workContext = practiceAsk ? requests.replace(/\bwork on (?:my |our )?(?:spoken |conversational )?english\b/g, "") : requests;
   // These terms refine the goal of a language lesson. They never supply
@@ -878,7 +884,7 @@ export function classify(
   const lesson = !!local?.lesson || ask.test(requests);
   const presentationGoal = lesson &&
     /\b(?:prasentation(?:en)?|sunum(?:lar|um|larim|umuz|larimiz)?)\b|عرض تقديمي|प्रेजेंटेशन|प्रस्तुति|پریزنٹیشن|演讲|プレゼン/u.test(workContext);
-  const active = !peerOnly && (regularPractice || !!exam || lesson || invitesReply.test(requests)),
+  const active = groupLearner || !peerOnly && (regularPractice || !!exam || lesson || invitesReply.test(requests)),
     professional = !peerPractice && (!!rehearsal?.need || presentationGoal || (lesson && /ビジネス英語|\bstaff\b/.test(workContext)) || work.test(workContext) || (!!native &&
       /serviciu|interviu|prace|pohovor|δουλεια|συνεντευξη|munka|allasinterju|jobb|arbejd|tyo|работа|интервю|posao|delo|sluzbo|feina|darb/.test(requests)) || /assessment|diagnostic|workshop/.test(requests));
   const learn =
@@ -922,8 +928,8 @@ export function classify(
   const invalid = !limit || (age !== null && (!Number.isFinite(age) || age < 0));
   const missingDate = !!source && age === null && !fresh(source, x, now);
   const stale = age !== null && age > limit;
-  const request = !!exam || !!local || (!!m && signal);
-  const demand = request && lang !== "und" && !blocked && !invalid && !missingDate && !stale;
+  const request = !!exam || !!local || (!!m && signal) || groupLearner;
+  const demand = request && (lang !== "und" || groupLearner) && !blocked && !invalid && !missingDate && !stale;
   // A team meeting describes the setting. The learner may still be one
   // person, whereas "training for our team" identifies the group itself.
   const team = /team|company|employees|staff|corporat|equipo|empresa|equipe/.test(
@@ -997,11 +1003,12 @@ export function classify(
   if (demand && peerOnly) reasons.push("Peer practice only — review required");
   else if (demand && !service) reasons.push("No verified workplace fit yet");
   return {
-    lang,
+    // Short group posts are often too short to detect; the owner's groups are English-learning groups.
+    lang: lang === "und" && groupLearner ? "en" : lang,
     need,
     service,
     score,
-    qualified: demand && !peerOnly && score >= threshold,
+    qualified: demand && (!peerOnly || groupLearner) && score >= threshold,
     peerOnly,
     peerPractice,
     demand,

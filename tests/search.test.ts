@@ -41,3 +41,20 @@ test("SYNTHETIC tutor marketplace pages are sellers, not learners", async () => 
   assert.equal(classify({ text, url: "https://superprof.com.my/lessons/toeic/malaysia", synthetic: true }).demand, false);
   assert.equal(classify({ text, url: "https://www.preply.com/en/tutor/1", synthetic: true }).demand, false);
 });
+
+test("SYNTHETIC learners in the owner's Facebook groups are leads, academy posts are not", async () => {
+  const { classify } = await import("../src/intent.ts");
+  const now = Date.parse("2026-12-20T00:00:00Z");
+  const post = (text: string) => classify({ text, synthetic: true, url: "https://www.facebook.com/groups/1/posts/2",
+    published: "2026-12-19T20:00:00Z" }, false, 50, undefined, now, "fbgroups");
+  for (const text of ["SYNTHETIC Need serious speaking partner.", "SYNTHETIC Wanna a dedicated english speaking partner! i am beginner.",
+    "SYNTHETIC Looking for a serious speaking partner. Current level band 6",
+    "SYNTHETIC please suggest some free and good websites for writing task 1 and task 2 feedback!"])
+    assert.equal(post(text).qualified, true, text);
+  for (const text of ["SYNTHETIC Learn it today, use it today. Follow for daily English lessons https://x.invalid",
+    "SYNTHETIC GREAT NEWS! ADMISSIONS ARE OPEN! IELTS band 7 guaranteed, limited seats",
+    "SYNTHETIC Band 8 feels even better! Massage me to know which tool is best for IELTS preparation."])
+    assert.equal(post(text).demand, false, text);
+  // Outside the owner's groups the stricter rules still apply.
+  assert.equal(classify({ text: "SYNTHETIC Need serious speaking partner.", synthetic: true }, false, 50, undefined, now, "bluesky").qualified, false);
+});
