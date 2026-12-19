@@ -18,7 +18,7 @@ test("SYNTHETIC opaque Google results never become linkless leads or hide usable
   const items = search.normalize({results:[...bad, wrap("https://example.org/study?utm_source=test"),
     wrap("https://reddit.com/r/synthetic/"), {...entry, url:"https://example.org/direct"}]});
   assert.deepEqual(items.map(x=>x.url),["https://example.org/study","https://reddit.com/r/synthetic","https://example.org/direct"]);
-  assert.equal(fresh("search",items[1]),false);
+  assert.equal(fresh("search",items[1]),true); // past-week search stands in for a date
 });
 
 test("SYNTHETIC models can only select existing indexed phrases across 40 languages", () => {

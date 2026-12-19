@@ -347,8 +347,12 @@ export function googleDate(s: unknown, now = Date.now()) {
   const t = /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(s.trim()) ? Date.parse(s) : NaN;
   return Number.isFinite(t) && t <= now ? new Date(t).toISOString() : undefined;
 }
-// Like the owner's event-leads system: search the platforms where people post their requests.
+// Like the owner's event-leads system: search the platforms where people post their requests,
+// and leave out pages selling lessons. The classifier still rejects tutors and academies.
+// Tried 19 Dec: Tavily and Exa restricted to these domains return mostly tutors' and academies' posts.
 export const socialSites = "(site:facebook.com OR site:instagram.com OR site:reddit.com OR site:x.com OR site:linkedin.com)";
+const notSellers = '-"we offer" -"enroll now" -"join our" -"our courses" -"admissions open"';
+export const socialQuery = (phrase: string) => phrase + " " + socialSites + " " + notSellers;
 
 // Google results can also arrive via aggregators without an engine label.
 // Some SearXNG versions return relative links or the malformed http:///url.
@@ -373,6 +377,22 @@ function searchLink(link: unknown, alternate?: unknown) {
   };
   const targets = [...wrapper.searchParams.getAll("q"), ...wrapper.searchParams.getAll("url")];
   return (targets.length === 1 && direct(targets[0])) || direct(alternate);
+}
+
+// SearXNG's Google results carry opaque redirect tokens. Google answers its own /url
+// endpoint with a plain 302 to the post: read only that Location header, never follow it.
+export async function resolveGoogleLinks(data: any, get: typeof fetch = fetch) {
+  if (!Array.isArray(data?.results)) return;
+  const opaque = data.results.filter((r: any) => typeof r?.url === "string" && googleWrapper(r.url) && !searchLink(r.url, r.link));
+  await Promise.all(opaque.slice(0, 20).map(async (r: any) => {
+    try {
+      const res = await get("https://www.google.com/url?" + googleWrapper(r.url)!.searchParams,
+        { redirect: "manual", signal: AbortSignal.timeout(8000) });
+      await res.body?.cancel();
+      const to = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+      if (to && /^https:\/\/[^/]/i.test(to) && !googleWrapper(to) && canonical(to)) r.url = to;
+    } catch {}
+  }));
 }
 
 // A pinned or reordered hit is not a cursor. Keep only bounded hashes
@@ -813,7 +833,8 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         if (meter(id) === "serper") {
           base = "https://google.serper.dev/search";
           headers["X-API-KEY"] = env.SERPER_API_KEY!;
-          body = { q: q.phrase + " " + socialSites, tbs: "qdr:w", num: 20 };
+          // Serper's free plan rejects site: operators with HTTP 400.
+          body = { q: q.phrase, tbs: "qdr:w", num: 20 };
         } else {
           base = "https://app.scrapingbee.com/api/v1/store/google";
           params = { api_key: env.SCRAPINGBEE_API_KEY!, search: q.phrase, nb_results: "20" };
@@ -892,7 +913,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "google":
           case "search":
             base = env.SEARX_URL!;
-            params = { q: q.phrase, language: q.lang, format: "json", time_range: "week" };
+            params = { q: id === "search" ? socialQuery(q.phrase) : q.phrase, language: q.lang, format: "json", time_range: "week" };
             if (id === "google") params.engines = "google";
             break;
           case "reddit":
@@ -946,14 +967,14 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "serpapi": {
             const engine = serpEngines[Math.floor(Date.now() / 3600000) % serpEngines.length];
             base = "https://serpapi.com/search.json";
-            params = { engine, api_key: env.SERPAPI_API_KEY!, [engine === "yahoo" ? "p" : "q"]: q.phrase + " " + socialSites };
+            params = { engine, api_key: env.SERPAPI_API_KEY!, [engine === "yahoo" ? "p" : "q"]: socialQuery(q.phrase) };
             if (engine === "google") params.tbs = "qdr:w";
             if (engine === "duckduckgo") params.df = "w";
             break;
           }
           case "searchapi":
             base = "https://www.searchapi.io/api/v1/search";
-            params = { engine: "google", q: q.phrase + " " + socialSites, time_period: "last_week", api_key: env.SEARCHAPI_API_KEY! };
+            params = { engine: "google", q: socialQuery(q.phrase), time_period: "last_week", api_key: env.SEARCHAPI_API_KEY! };
             break;
           case "you":
             base = "https://ydc-index.io/v1/search";
@@ -970,7 +991,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "firecrawl":
             base = "https://api.firecrawl.dev/v2/search";
             token(env.FIRECRAWL_API_KEY!);
-            body = { query: q.phrase, limit: 10, tbs: "qdr:w" };
+            body = { query: socialQuery(q.phrase), limit: 10, tbs: "qdr:w" };
             break;
           case "crawl4ai":
             base = "https://api.crawl4ai.com/tools/search";
@@ -1062,6 +1083,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
       } catch {
         throw Error("Invalid source JSON");
       }
+      if (["search", "google"].includes(id) && url.hostname === "searxng") await resolveGoogleLinks(data);
       let items = normalize(data);
       // ScrapingBee has no week filter on this endpoint. Require a date.
       if (id === "google" && meter(id) === "scrapingbee")

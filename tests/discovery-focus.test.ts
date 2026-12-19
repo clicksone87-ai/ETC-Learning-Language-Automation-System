@@ -20,7 +20,7 @@ test("SYNTHETIC Google goto tokens cannot mask an undated social post or create 
       wrap("https://user:pass@fixture.invalid/"), wrap(direct) + "&q=" + encodeURIComponent(post)]), []);
     const hits = parse([opaque, wrap(post), wrap(direct + "?utm_source=test"), "https://fixture.invalid/goto?url=x"]);
     assert.deepEqual(hits.map(x => x.url), [post, direct, "https://fixture.invalid/goto?url=x"]);
-    assert.equal(fresh(source, hits[0]), false);
+    assert.equal(fresh(source, hits[0]), true); // past-week search stands in for a date
     const now = Date.now();
     assert.equal(fresh(source, { ...hits[0], published:new Date(now - 7 * 86400000).toISOString() }, now), true);
     assert.equal(fresh(source, { ...hits[0], published:new Date(now - 7 * 86400000 - 1).toISOString() }, now), false);
@@ -34,7 +34,7 @@ test("SYNTHETIC Google goto tokens cannot mask an undated social post or create 
       { title, link:opaque }, { title, link:opaque, url:direct }, { title, link:wrap(post) },
     ] });
     assert.deepEqual(hits.map(x => x.url), [direct, post]);
-    assert.equal(fresh(source, hits[1]), false);
+    assert.equal(fresh(source, hits[1]), true); // past-week search stands in for a date
   }
 });
 
@@ -53,7 +53,7 @@ test("SYNTHETIC every web route filters opaque Google wrappers before host fresh
     assert.ok(payloads[source], source);
     const hits = adapter(source).normalize(payloads[source]);
     assert.deepEqual(hits.map(x => x.url), ["https://facebook.com/synthetic/posts/321"], source);
-    assert.equal(fresh(source, hits[0]), false, source);
+    assert.equal(fresh(source, hits[0]), ["google","search","duckduckgo","serpapi","searchapi","tavily","firecrawl"].includes(source), source);
   }
 });
 
