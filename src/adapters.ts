@@ -336,8 +336,19 @@ function publication(value: unknown) {
 function webPublication(r: any) {
   return publication(r.published_at ?? r.publishedDate ?? r.published_date ?? r.datePublished ??
     r.metadata?.published_at ?? r.metadata?.publishedDate ?? r.metadata?.datePublished ??
-    r.metadata?.["article:published_time"]);
+    r.metadata?.["article:published_time"]) ?? googleDate(r.date);
 }
+// Google shows the post date on results as "3 days ago" or "Dec 15, 2026".
+const unitMs: Record<string, number> = { minute: 60_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000 };
+export function googleDate(s: unknown, now = Date.now()) {
+  if (typeof s !== "string") return;
+  const m = s.trim().match(/^(\d{1,3}|an?) (minute|hour|day|week)s? ago$/i);
+  if (m) return new Date(now - (/^\d/.test(m[1]) ? Number(m[1]) : 1) * unitMs[m[2].toLowerCase()]).toISOString();
+  const t = /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(s.trim()) ? Date.parse(s) : NaN;
+  return Number.isFinite(t) && t <= now ? new Date(t).toISOString() : undefined;
+}
+// Like the owner's event-leads system: search the platforms where people post their requests.
+export const socialSites = "(site:facebook.com OR site:instagram.com OR site:reddit.com OR site:x.com OR site:linkedin.com)";
 
 // Google results can also arrive via aggregators without an engine label.
 // Some SearXNG versions return relative links or the malformed http:///url.
@@ -802,7 +813,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         if (meter(id) === "serper") {
           base = "https://google.serper.dev/search";
           headers["X-API-KEY"] = env.SERPER_API_KEY!;
-          body = { q: q.phrase, tbs: "qdr:w", num: 20 };
+          body = { q: q.phrase + " " + socialSites, tbs: "qdr:w", num: 20 };
         } else {
           base = "https://app.scrapingbee.com/api/v1/store/google";
           params = { api_key: env.SCRAPINGBEE_API_KEY!, search: q.phrase, nb_results: "20" };
@@ -935,14 +946,14 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "serpapi": {
             const engine = serpEngines[Math.floor(Date.now() / 3600000) % serpEngines.length];
             base = "https://serpapi.com/search.json";
-            params = { engine, api_key: env.SERPAPI_API_KEY!, [engine === "yahoo" ? "p" : "q"]: q.phrase };
+            params = { engine, api_key: env.SERPAPI_API_KEY!, [engine === "yahoo" ? "p" : "q"]: q.phrase + " " + socialSites };
             if (engine === "google") params.tbs = "qdr:w";
             if (engine === "duckduckgo") params.df = "w";
             break;
           }
           case "searchapi":
             base = "https://www.searchapi.io/api/v1/search";
-            params = { engine: "google", q: q.phrase, time_period: "last_week", api_key: env.SEARCHAPI_API_KEY! };
+            params = { engine: "google", q: q.phrase + " " + socialSites, time_period: "last_week", api_key: env.SEARCHAPI_API_KEY! };
             break;
           case "you":
             base = "https://ydc-index.io/v1/search";

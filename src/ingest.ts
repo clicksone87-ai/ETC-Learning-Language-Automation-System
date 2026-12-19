@@ -2,14 +2,14 @@ import { check, one, settings, enqueue, type DB } from "./db.ts";
 import { canonical, classify, norm, refusesContact, sha, type Item } from "./intent.ts";
 import { extract, declaredCountry } from "./contacts.ts";
 import { fresh } from "./adapters.ts";
-import { engines } from "./reader.ts";
 // Profiles and search snippets are references for review, not permission.
 async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: string, length?: number) {
   const original = x.text.slice(0, length);
   if (refusesContact(original)) return;
   const found = extract(original, x.authorUrl);
   // Aggregated feed summaries can contain someone else's signature, contact or repost.
-  const reviewOnly = engines.includes(source) || ["forum", "community", "tutor", "rss"].includes(source);
+  // Search results are the person's own post (owner decision 19 Dec 2026): use what they posted.
+  const reviewOnly = ["forum", "community", "tutor", "rss"].includes(source);
   const posted = new Set(reviewOnly ? [] : extract(original).map((c) => c.ref));
   if (x.author)
     await d.query("update opportunities set author=$2 where id=$1", [
