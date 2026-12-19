@@ -47,7 +47,7 @@ export const brands: Record<string, { path: string; hex: string }> = {
 };
 export type Channel = {
   id: number;
-  channel: "WhatsApp" | "Email" | "Social";
+  channel: "WhatsApp" | "Email" | "Social" | "Platform reply";
   platform: string;
   ref: string;
   allowed: boolean;
@@ -72,6 +72,7 @@ export type Lead = {
   removed_at: string | null;
   synthetic: boolean;
   current: boolean;
+  reviewable: boolean;
   demand_confirmed_at: string | null;
   published: string | null;
   reasons: string[];

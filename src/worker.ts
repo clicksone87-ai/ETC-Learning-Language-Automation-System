@@ -13,7 +13,7 @@ import {
 import { nextPollSQL } from "./usage.ts";
 import { webEngines } from "./freshness.ts";
 import { planSearches } from "./query-plan.ts";
-import { learnerQueries } from "./searches.ts";
+import { conversationPhrases, learnerQueries, workplacePhrases } from "./searches.ts";
 import { mentionsEnglishExam } from "./exams.ts";
 import { classify, itemSchema, norm, sha } from "./intent.ts";
 import { ProviderHttpError } from "./http.ts";
@@ -73,14 +73,19 @@ export async function dueQueries(d: DB) {
      (s.kind='search' and m.total%3=0 and m.lang in ('es','pt','it','ar')) desc,
      (s.kind='search' and m.total%6=1 and m.lang='en') desc,
      m.last_attempt asc nulls first, md5(m.source||m.lang),
+     -- Inside the chosen language, use two short post searches in four.
+     -- Keep the remaining exam and general turns, plus all existing deferrals.
+     (m.source in ('bluesky','lemmy') and m.attempts%4 in (0,1) and m.phrase=any($4::text[])) desc,
      ((m.phrase=any($1::text[]))=(m.attempts%2=0)) desc,
-     coalesce(h.uses,0) asc, (m.runs=0) desc,
+     coalesce(h.uses,0) asc,
+     (m.source=any($3::text[]) and m.attempts%4=1 and m.phrase=any($5::text[])) desc,
+     (m.runs=0) desc,
      ($2::boolean and s.kind='search' and m.lang||':'||m.phrase in (
        select unnest(selected) from search_plans where outcome='ok' and attempted>now()-interval '24 hours'
      )) desc,
      (m.yield+extract(epoch from now()-m.next_run)/86400) desc,
      md5(m.source||m.phrase),m.id`,
-    [examPhrases, process.env.AI_QUERY_PLANNING === "true", webEngines],
+    [examPhrases, process.env.AI_QUERY_PLANNING === "true", webEngines, conversationPhrases, workplacePhrases],
   );
 }
 export async function schedule() {

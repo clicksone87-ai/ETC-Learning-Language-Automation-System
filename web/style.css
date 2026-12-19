@@ -847,6 +847,16 @@ blockquote {
 .review label {
   width: 100%;
 }
+.contact-review {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.contact-review input, .contact-review select {
+  width: 100%;
+  min-width: 0;
+}
+.contact-review input,
 .review select,
 textarea.msg {
   border: 1px solid var(--line-2);

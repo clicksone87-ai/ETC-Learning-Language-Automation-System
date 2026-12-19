@@ -74,6 +74,23 @@ class InstagramTests(unittest.TestCase):
             with self.assertRaises(HTTPError):
                 self.fetch({"posts": records}, HTTPError(app.IG, status, "limited", {}, None))
 
+    def test_invalid_legacy_list_date_cannot_be_overridden_by_details(self):
+        for invalid in ({"taken_at": "2999-01-01T00:00:00Z"}, {"timestamp": "invalid"}):
+            rows, calls = self.fetch({"posts": [post(published_at=None,
+                link="https://www.instagram.com/p/sample/", **invalid)]}, post(timestamp=1704067200))
+            self.assertEqual(len(calls), 1)
+            self.assertNotIn("published", rows[0])
+
+    def test_legacy_detail_dates_keep_identity_and_publication_checks(self):
+        record = post(link="https://www.instagram.com/p/sample/", published_at=None)
+        for key, stamp in (("timestamp", "1704067200000"), ("taken_at", 1704067200)):
+            detail = dict(record, **{key: stamp})
+            rows, _ = self.fetch({"posts": [record]}, detail)
+            self.assertEqual(rows[0]["published"], "2024-01-01T00:00:00+00:00")
+            for override in ({"id": "other"}, {"code": "other"}, {"published_at": "2999-01-01T00:00:00Z"}):
+                rows, _ = self.fetch({"posts": [record]}, dict(detail, **override))
+                self.assertNotIn("published", rows[0])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,5 @@
 import { ProviderHttpError } from "./http.ts";
-import { localizedTemplates } from "./locales.ts";
+import { localizedTemplates, romanTemplate } from "./locales.ts";
 
 export type Parts = {
   hello: string;
@@ -118,6 +118,58 @@ export type Context = {
   previous: boolean;
 };
 export type Draft = { subject: string; body: string };
+
+// Keep topic labels in their original grammatical form. Only a known template
+// focus can enter the question. Never interpolate the source post or author.
+const topicQuestions: Record<string, (topic: string) => string> = {
+  de: t => `Was fällt Ihnen beim Thema „${t}“ besonders schwer?`,
+  it: t => `Pensando al tema «${t}», quale aspetto le risulta più difficile?`,
+  nl: t => `Wat vindt u het lastigst aan ‘${t}’?`,
+  pl: t => `Co sprawia najwięcej trudności w temacie „${t}”?`,
+  ar: t => `ما الذي تجد فيه صعوبة أكبر في موضوع «${t}»؟`,
+  ro: t => `Ce vi se pare cel mai dificil la tema „${t}”?`,
+  cs: t => `Co je pro vás na tématu „${t}“ nejtěžší?`,
+  el: t => `Τι σας δυσκολεύει περισσότερο στο θέμα «${t}»;`,
+  hu: t => `Mi okozza a legtöbb nehézséget a „${t}” témakörben?`,
+  sv: t => `Vad tycker du är svårast när det gäller ”${t}”?`,
+  da: t => `Hvad synes du er sværest ved emnet ”${t}”?`,
+  no: t => `Hva synes du er vanskeligst med temaet «${t}»?`,
+  fi: t => `Mikä tuntuu vaikeimmalta aiheessa ”${t}”?`,
+  bg: t => `Какво Ви затруднява най-много по темата „${t}“?`,
+  hr: t => `Što vam je najteže u vezi s temom „${t}”?`,
+  sr: t => `Šta vam je najteže u vezi sa temom „${t}“?`,
+  sk: t => `Čo je pre vás pri téme „${t}“ najťažšie?`,
+  sl: t => `Kaj vam pri temi »${t}« povzroča največ težav?`,
+  ca: t => `Què et costa més del tema «${t}»?`,
+  lt: t => `Kas jums sunkiausia kalbant apie temą „${t}“?`,
+  lv: t => `Kas jums sagādā vislielākās grūtības saistībā ar tēmu “${t}”?`,
+  hi: t => `“${t}” में आपको सबसे ज़्यादा मुश्किल किस बात में होती है?`,
+  ur: t => `«${t}» کے حوالے سے آپ کو سب سے زیادہ مشکل کس بات میں ہوتی ہے؟`,
+  bn: t => `“${t}” নিয়ে আপনার সবচেয়ে বেশি অসুবিধা হয় কোন জায়গায়?`,
+  ta: t => `“${t}” என்ற தலைப்பில் உங்களுக்கு மிகவும் கடினமாக இருப்பது எது?`,
+  te: t => `“${t}” విషయంలో మీకు ఏది ఎక్కువ కష్టంగా అనిపిస్తుంది?`,
+  tr: t => `“${t}” konusunda en çok nerede zorlanıyorsunuz?`,
+  fa: t => `در زمینهٔ «${t}» چه چیزی برایتان از همه دشوارتر است؟`,
+  ru: t => `Что в теме «${t}» вызывает у вас больше всего трудностей?`,
+  uk: t => `Що в темі «${t}» дається вам найважче?`,
+  zh: t => `关于“${t}”，您觉得最难的是哪一部分？`,
+  ja: t => `「${t}」で特に難しいと感じるのはどんなところですか？`,
+  ko: t => `‘${t}’에서 어떤 부분이 가장 어려우신가요?`,
+  vi: t => `Với chủ đề “${t}”, bạn thấy phần nào khó nhất?`,
+  th: t => `ในหัวข้อ “${t}” คุณรู้สึกว่าส่วนไหนยากที่สุดคะ`,
+  id: t => `Untuk topik “${t}”, bagian mana yang menurut Anda paling sulit?`,
+};
+
+function question(c: Context) {
+  const p = c.parts;
+  const topic = p.focus[c.need];
+  if (!needs.includes(c.need) || !topic) return p.cta;
+  if (p === romanTemplate) return `“${topic}” mein aap ko sab se zyada mushkil kis baat mein hoti hai?`;
+  // An editor's versioned call to action takes precedence over the default.
+  if (p.cta !== localizedTemplates[c.lang].cta) return p.cta;
+  return topicQuestions[c.lang]?.(topic) ?? p.cta;
+}
+
 export function write(c: Context, style = 0): Draft {
   if (localizedTemplates[c.lang]) {
     const p = c.parts;
@@ -126,7 +178,7 @@ export function write(c: Context, style = 0): Draft {
     const greeting = style && !c.previous ? p.alt : p.hello;
     const separator = ["zh", "ja"].includes(c.lang) ? "" : " ";
     const body = c.channel === "Phone" ? [subject, p.more, p.call].join("\n")
-      : [greeting + separator + intro, p.more, p.cta].join(c.channel === "Email" ? "\n\n" : separator);
+      : [greeting + separator + intro, p.more, question(c)].join(c.channel === "Email" ? "\n\n" : separator);
     return { subject: c.channel === "Email" ? subject : "", body };
   }
   const p = c.parts,

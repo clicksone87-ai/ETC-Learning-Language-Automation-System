@@ -9,6 +9,82 @@ import app
 
 
 class SearchTests(unittest.TestCase):
+    def facebook_sdk(self):
+        class Denied(Exception):
+            pass
+        return types.SimpleNamespace(
+            FacebookAccessException=Denied, LoginRequiredError=type("LoginRequiredError", (Denied,), {}),
+            SessionExpiredError=type("SessionExpiredError", (Exception,), {}),
+            RateLimitExceededError=type("RateLimitExceededError", (Exception,), {}),
+            SchemaChangedError=type("SchemaChangedError", (Exception,), {}),
+            DocIdStillInvalidError=type("DocIdStillInvalidError", (Exception,), {}),
+            FacebookNotFoundError=type("FacebookNotFoundError", (Exception,), {}),
+            EmptyNodeError=type("EmptyNodeError", (Exception,), {}),
+            Group=MagicMock(), SearchEngine=MagicMock())
+
+    def test_facebook_iterator_failure_stops_and_reports_without_private_detail(self):
+        sdk = self.facebook_sdk()
+        for source in ("fbsearch", "fbgroups"):
+            for failure, status in ((sdk.RateLimitExceededError, 429), (sdk.SessionExpiredError, 401),
+                                    (sdk.LoginRequiredError, 401), (sdk.FacebookAccessException, 403),
+                                    (RuntimeError, 502)):
+                with self.subTest(source=source, failure=failure):
+                    records = MagicMock()
+                    records.__iter__.side_effect = lambda: records
+                    records.__next__.side_effect = failure("SYNTHETIC private detail")
+                    sdk.SearchEngine.return_value.general.search.return_value = records
+                    sdk.Group.from_group_id.return_value.get_posts.return_value = records
+                    handler = MagicMock()
+                    handler.path = "/search?source=" + source + "&q=SYNTHETIC"
+                    handler.reply = lambda *args: app.Handler.reply(handler, *args)
+                    with patch.dict(sys.modules, {"facebook_gql_scraper": sdk}), \
+                            patch.object(app, "fb_context", return_value=(sdk, None)), \
+                            patch.dict(app.os.environ, {"FACEBOOK_GROUPS": "1,2"}), \
+                            patch.object(app, "secret") as secret, patch.object(app.subprocess, "run") as fallback:
+                        app.Handler.do_GET(handler)
+                    handler.send_response.assert_called_once_with(status)
+                    records.__next__.assert_called_once()
+                    secret.assert_not_called()
+                    fallback.assert_not_called()
+                    self.assertNotIn(b"private detail", handler.wfile.write.call_args.args[0])
+
+    def test_facebook_lazy_failure_and_genuine_empty_search(self):
+        sdk = self.facebook_sdk()
+        search = sdk.SearchEngine.return_value.general.search
+
+        class SyntheticPost:
+            text = "SYNTHETIC sample post"
+            failure = sdk.FacebookNotFoundError
+
+            @property
+            def owner(self):
+                raise self.failure("SYNTHETIC")
+
+        with patch.dict(sys.modules, {"facebook_gql_scraper": sdk}), \
+                patch.object(app, "fb_context", return_value=(sdk, None)):
+            search.return_value = []
+            self.assertEqual(app.fbsearch("SYNTHETIC", "en"), [])
+            search.return_value = [SyntheticPost()] * 26
+            results = app.fbsearch("SYNTHETIC", "en")
+            self.assertEqual(len(results), 25)
+            self.assertEqual(results[0], {"text": SyntheticPost.text})
+            SyntheticPost.failure = sdk.RateLimitExceededError
+            with self.assertRaises(app.urllib.error.HTTPError) as caught:
+                app.fbsearch("SYNTHETIC", "en")
+            self.assertEqual(caught.exception.code, 429)
+
+    def test_group_schema_compatibility_still_has_isolated_fallback(self):
+        sdk = self.facebook_sdk()
+        sdk.Group.from_group_id.side_effect = sdk.SchemaChangedError("SYNTHETIC")
+        with patch.dict(sys.modules, {"facebook_gql_scraper": sdk}), \
+                patch.object(app, "fb_context", return_value=(sdk, None)), \
+                patch.dict(app.os.environ, {"FACEBOOK_GROUPS": "1"}), \
+                patch.object(app, "secret", return_value="/SYNTHETIC"), \
+                patch.object(app.subprocess, "run") as fallback:
+            fallback.return_value.stdout = '[{"text":"SYNTHETIC group post"}]'
+            self.assertEqual(app.fbgroups("", "en"), [{"text": "SYNTHETIC group post"}])
+            fallback.assert_called_once()
+
     def test_synthetic_bridge_passes_only_supported_wait_headers(self):
         for status, value, permitted in [
                 (429, "172800", True), (503, "Fri, 18 Dec 2026 12:00:00 GMT", True),

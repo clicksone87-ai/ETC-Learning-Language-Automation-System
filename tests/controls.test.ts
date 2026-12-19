@@ -9,7 +9,7 @@ import { sha } from "../src/intent.ts";
 import { action } from "../src/workflow.ts";
 import { readPage, reserveJina } from "../src/reader.ts";
 import { execute, runBatch } from "../src/worker.ts";
-import { dmLink, extract, safeProfile } from "../src/contacts.ts";
+import { dmLink, extract, requestLink, safeProfile } from "../src/contacts.ts";
 import { reserveActor, reserveReader, reserveSearch } from "../src/usage.ts";
 import { gmailReady } from "../src/gmail.ts";
 
@@ -73,7 +73,8 @@ test("SYNTHETIC email grants never extract a suffix of another address", () => {
 test("SYNTHETIC message links require the full intended profile URL", () => {
   const other = "https://linkedin.com/reddit.com/u/syn_a";
   assert.equal(dmLink(other, "SYNTHETIC"), other);
-  for (const ref of ["https://reddit.com/user/syn_a/comments", "https://instagram.com/./syn_a",
+  for (const ref of ["https://facebook.com/groups/123/posts/456","https://bsky.app/profile/synthetic/post/123",
+    "https://linkedin.com/posts/fixture","https://reddit.com/user/syn_a/comments", "https://instagram.com/./syn_a",
     "https://x.com/./syn_old", "https://twitter.com/%2e/syn_old", "https://t.me/./syn_old", "https://telegram.me/../syn_old",
     "https://reddit.com/u/abcdefghijklmnopqrstuvwxyz", "https://ig.me/m/syn_a?extra=1"]) {
     assert.equal(safeProfile(ref), false);
@@ -370,6 +371,53 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     {fetched:1,dated:0,fresh:1,original_lengths:{[sha(text)]:original.length}}));
   assert.equal((await one(pool,"select count(*)::int n from channels where opportunity=$1",[web.id])).n,0);
   const act = (a:object) => tx(d=>action(d,a));
+  await t.test("SYNTHETIC verified contacts queue once, with a separate reply tied to the exact source", async () => {
+    const url = "https://board.fixture.invalid/questions/" + randomUUID();
+    for (const bad of ["https://google.com/goto?url=opaque","http://board.fixture.invalid/test",
+      "https://127.0.0.1/x","https://user@board.fixture.invalid/x","https://board.fixture.invalid/url?target=foo",
+      "https://google.co.uk/search?q=a","https://board.fixture.invalid/","https://wa.me/12025550179",
+      "https://ig.me/m/fixture","https://bsky.app/profile/fixture","https://facebook.com/messages/t/123",
+      "https://t.me/synthetic","https://instagram.com/user123","https://reddit.com/message/compose"]) assert.equal(requestLink(bad), null);
+    assert.equal(requestLink(url),url);
+    const {id:lead} = await tx(d=>ingest(d,"manual",[{
+      text:"SYNTHETIC I need English coaching for my job interview next week. " + randomUUID(),url,synthetic:true,
+    }]));
+    const input = {action:"addContact",lead,type:"Platform reply",contact:url,evidence:"SYNTHETIC learner invited replies on this request"};
+    await assert.rejects(act({...input,contact:url+"/other"}), /original request/);
+    await assert.rejects(act({...input,evidence:"   "}));
+    await assert.rejects(act({...input,type:"Social",contact:"https://instagram.com/p/wrong"}),/social profile/);
+    for (const [type,contact] of [["Email","sample@fixture.invalid"],["WhatsApp","+12025550179"],
+       ["Social","https://instagram.com/synthetic_contact"],["Platform reply",url]]) {
+      const grant = {...input,type,contact};
+      await act(grant);
+      await assert.rejects(act(grant), /already exists/);
+      const h = await one(pool, "select * from channels where opportunity=$1 and channel=$2", [lead,type]);
+      assert.ok(h.allowed);
+      const job = await one(pool, "select count(*)::int n,min(payload->>'kind') kind from worker_jobs where queue='writing' and payload->>'channelId'=$1", [String(h.id)]);
+      assert.deepEqual(job, {n:1,kind:type==="Email" ? "Medium" : "Short"});
+      if (type === "Platform reply") {
+        const draft = await act({action:"draft",lead,channelId:h.id,kind:"Short"});
+        const sibling = await one(pool,"select id from channels where opportunity=$1 and channel='WhatsApp'",[lead]);
+        await act({action:"revoke",id:sibling.id});
+        assert.equal((await one(pool,"select allowed from channels where id=$1",[h.id])).allowed,false);
+        await assert.rejects(act({action:"decision",draft:draft.id,decision:"Approved",body:"Synthetic reply"}));
+        await assert.rejects(act({action:"draft",lead,channelId:h.id,kind:"Short"}));
+      }
+    }
+    const refused = await tx(d=>ingest(d,"manual",[{
+      text:"SYNTHETIC. I need help speaking English for my interview. Please do not contact me. "+randomUUID(),synthetic:true,
+    }]));
+    await assert.rejects(act({...input,type:"Email",lead:refused.id,contact:"no@fixture.invalid"}), /declines contact|record is closed/);
+    assert.equal((await one(pool,"select count(*)::int n from channels where opportunity=$1",[refused.id])).n,0);
+    const profile = "https://instagram.com/synthetic_stale";
+    const stale = await tx(d=>ingest(d,"manual",[{
+      text:"SYNTHETIC. I want to improve my English for my job interview. "+randomUUID(),synthetic:true,authorUrl:profile,
+    }]));
+    const pending = await one(pool,"select * from channels where opportunity=$1",[stale.id]);
+    await assert.rejects(act({...input,action:"permission",type:"Social",lead:stale.id,expectedChannel:pending.id,contact:profile+"_different"}), /contact changed/);
+    assert.equal((await one(pool,"select allowed from channels where id=$1",[pending.id])).allowed,false);
+    await pool.query("delete from worker_jobs where queue='writing' and payload->>'lead'=$1",[String(lead)]);
+  });
   await t.test("service assignment does not imply demand confirmation and rejection clears the label", async () => {
     const { id } = await tx(d=>ingest(d,"manual",[{
       text:"SYNTHETIC. I need English lessons to prepare for work "+randomUUID(),synthetic:true,

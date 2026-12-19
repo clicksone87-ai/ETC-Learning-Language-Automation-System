@@ -262,16 +262,29 @@ function webPublication(r: any) {
     r.metadata?.["article:published_time"]);
 }
 
-// SearXNG may return a Google navigation wrapper instead of a destination.
-// Never visit the wrapper or treat an opaque token as a link to a learner.
-function searchLink(row: any) {
-  const link = row.url;
-  if (row.engine !== "google" || typeof link !== "string" ||
-      !/^(?:https?:\/\/(?:www\.)?google\.com|http:\/\/)?\/url\?/i.test(link)) return link;
-  const query = new URLSearchParams(link.slice(link.indexOf("?") + 1));
-  const targets = [...query.getAll("q"), ...query.getAll("url")];
-  if (targets.length !== 1 || !/^https?:\/\/[^/]/i.test(targets[0])) return null;
-  try { return canonical(targets[0]); } catch { return null; }
+// Google results can also arrive via aggregators without an engine label.
+// Some SearXNG versions return relative links or the malformed http:///url.
+function googleWrapper(link: string) {
+  const url = URL.parse(link.trim().replace(/^(?:https?:\/\/)?\/(?=(?:url|goto)\/?(?:[?#]|$))/i,
+    "https://google.com/"));
+  if (url && /(^|\.)google\.[a-z.]+\.?$/i.test(url.hostname) && /^\/(?:url|goto)\/?$/i.test(url.pathname))
+    return url;
+}
+
+// Only the adapter can supply an alternate link. The symbol cannot come from
+// provider JSON and is discarded by Object.entries before schema validation.
+const alternateLink = Symbol("alternateLink");
+
+// Never visit a wrapper, decode an opaque token or use display text as a URL.
+function searchLink(link: unknown, alternate?: unknown) {
+  const wrapper = typeof link === "string" && googleWrapper(link);
+  if (!wrapper) return link;
+  const direct = (value: unknown) => {
+    if (typeof value !== "string" || !/^https?:\/\/[^/]/i.test(value) || googleWrapper(value)) return null;
+    try { return canonical(value); } catch { return null; }
+  };
+  const targets = [...wrapper.searchParams.getAll("q"), ...wrapper.searchParams.getAll("url")];
+  return (targets.length === 1 && direct(targets[0])) || direct(alternate);
 }
 
 // A pinned or reordered hit is not a cursor. Keep only bounded hashes
@@ -401,7 +414,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
             // Serper (organic) or ScrapingBee (organic_results).
             events = (data.organic ?? data.organic_results).map((r: any) => ({
               text: r.title + " " + (r.snippet ?? r.description ?? ""),
-              url: r.link ?? r.url,
+              url: r.link || r.url, [alternateLink]: r.url,
               published: webPublication(r),
             }));
             break;
@@ -424,13 +437,13 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           // A single missing, invalid or future-dated hit must not discard usable siblings.
           // Legacy Google responses may carry a title without a link. Keep that contract.
           events = data.results.filter((r: any) => (typeof r?.url === "string" && r.url) ||
+            (typeof r?.link === "string" && r.link) ||
             (id === "google" && r?.url === undefined && typeof r?.title === "string")).map((r: any) => ({
             text: clean((r.title ?? "") + " " + (r.content ?? "")),
-            url: searchLink(r),
+            url: r.url || r.link, [alternateLink]: r.link,
             published: webPublication(r),
           }));
           if (data.results.length && !events.length) throw Error("Invalid search response");
-          events = events.filter(row => row.url !== null);
           break;
         case "bluesky":
           events = data.posts.filter((p: any) => p?.uri && typeof p.record?.text === "string").map((p: any) => {
@@ -500,7 +513,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         case "searchapi":
           events = list(data.organic_results).map((r: any) => ({
             text: r.title + " " + (r.snippet ?? ""),
-            url: r.link,
+            url: r.link || r.url, [alternateLink]: r.url,
             published: webPublication(r),
           }));
           break;
@@ -621,6 +634,15 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         default:
           events = list(data);
       }
+    // Any search engine can relay another provider's navigation links.
+    // Recover the real host before applying publication limits or deduplication.
+    if (webEngines.includes(id)) {
+      events = events.flatMap(row => {
+        if (!row || typeof row !== "object") return [];
+        const url = searchLink(row.url, row[alternateLink]);
+        return url === null ? [] : [{ ...row, url }];
+      });
+    }
     const items = events
       .slice(0, 50)
       // APIs send null or "" for missing fields; the schema wants them absent.

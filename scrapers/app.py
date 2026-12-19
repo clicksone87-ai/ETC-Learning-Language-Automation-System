@@ -14,6 +14,8 @@ import urllib.parse
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from functools import wraps
+from itertools import islice
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 env = os.environ.get
@@ -90,11 +92,30 @@ def fb_context():
     return fgs, fgs.FacebookContext(cookies_file=secret("FACEBOOK_COOKIES"), state_file="/state/facebook_state.json", quiet=True)
 
 
+def facebook_bridge(fetch):
+    # The SDK may raise during context startup, page iteration or lazy field reads.
+    # Return only a status. The worker owns retries and provider cooldowns.
+    @wraps(fetch)
+    def wrapped(q, lang):
+        import facebook_gql_scraper as fgs
+        try:
+            return fetch(q, lang)
+        except fgs.RateLimitExceededError:
+            code = 429
+        except (fgs.SessionExpiredError, fgs.LoginRequiredError):
+            code = 401
+        except fgs.FacebookAccessException:
+            code = 403
+        raise urllib.error.HTTPError("", code, "Facebook unavailable", {}, None)
+    return wrapped
+
+
 def attr(o, name):
-    # Fields load lazily from Facebook; one missing author or post must not stop the whole run.
+    # One deleted author should not discard the post. Other errors must surface.
+    import facebook_gql_scraper as fgs
     try:
         return getattr(o, name, None)
-    except Exception:
+    except (fgs.FacebookNotFoundError, fgs.EmptyNodeError):
         return None
 
 
@@ -110,40 +131,33 @@ def fb_post(p):
     )
 
 
-def take(it, n):
-    out, misses, it = [], 0, iter(it)
-    while len(out) < n and misses < 5:
-        try:
-            out.append(next(it))
-        except StopIteration:
-            break
-        except Exception:  # a single unreadable result: skip it
-            misses += 1
-    return out
-
-
+@facebook_bridge
 def fbsearch(q, lang):
     fgs, ctx = fb_context()
-    found = take(fgs.SearchEngine(ctx).general.search(q, filter_type="post"), 25)
-    return [fb_post(p) for p in found]
+    found = fgs.SearchEngine(ctx).general.search(q, filter_type="post")
+    return [fb_post(p) for p in islice(found, 25)]
 
 
 # --- facebook groups: gql scraper first, kevinzg/facebook-scraper as fallback ---------------
+@facebook_bridge
 def fbgroups(q, lang):
     out = []
     groups = [g.strip() for g in (env("FACEBOOK_GROUPS") or "").split(",") if g.strip()]
     # 10 groups per run, the next 10 each hour: every group is read regularly without loading all at once.
     start = (int(time.time() // 3600) * 10) % max(len(groups), 1)
     fgs, ctx = fb_context()
-    errors = []
+    errors = 0
     batches = []
     for gid in (groups + groups)[start:start + min(10, len(groups))]:
         first = len(out)
         try:
             group = fgs.Group.from_group_id(ctx, group_id=gid) if gid.isdigit() else fgs.Group.from_groupname(ctx, groupname=gid)
-            out += [fb_post(p) for p in take(group.get_posts(), 10)]
-        except Exception as e:
-            try:  # kevinzg/facebook-scraper as fallback for this group
+            out += [fb_post(p) for p in islice(group.get_posts(), 10)]
+        except (fgs.FacebookNotFoundError, fgs.EmptyNodeError):
+            errors += 1
+        except (fgs.SchemaChangedError, fgs.DocIdStillInvalidError):
+            # Only use the isolated legacy reader for SDK compatibility errors.
+            try:
                 result = subprocess.run(
                     ["/opt/facebook/bin/python", "-I", "/opt/facebook_fallback.py"],
                     input=json.dumps({"group": gid, "cookies": secret("FACEBOOK_COOKIES")}),
@@ -153,11 +167,11 @@ def fbgroups(q, lang):
                 for p in json.loads(result.stdout):
                     out.append(item(p.get("text"), p.get("post_url"), p.get("post_id"), p.get("time"), p.get("username"), p.get("user_url")))
             except Exception:
-                errors.append(f"{gid}: {type(e).__name__}: {e}")
+                errors += 1
         batches.append(out[first:])
     # One bad group must not hide the others; fail only when every group failed.
     if errors and not out:
-        raise RuntimeError("; ".join(errors)[:280])
+        raise RuntimeError("Facebook groups unavailable")
     return group_results(batches)
 
 
@@ -274,6 +288,14 @@ def ig_published(value):
         return None
 
 
+def ig_post_date(p):
+    # Details and list rows may use different generations of the same fields.
+    # An explicit invalid or future timestamp cannot be replaced by another.
+    for key in ("published_at", "taken_at", "timestamp"):
+        if p.get(key) not in (None, ""):
+            return ig_published(p[key])
+
+
 def ig_post(p):
     owner = p.get("owner") or p.get("user")
     user = owner.get("username") if isinstance(owner, dict) else None
@@ -286,7 +308,7 @@ def ig_post(p):
     url = p.get("link") or p.get("url")
     if not isinstance(url, str) or not re.fullmatch(r"https://(?:www\.)?instagram\.com/(?:p|reel|tv)/[\w-]+/?", url):
         url = f"https://www.instagram.com/p/{code}/" if isinstance(code, str) and re.fullmatch(r"[\w-]+", code) else None
-    published = ig_published(p.get("published_at") or p.get("taken_at") or p.get("timestamp"))
+    published = ig_post_date(p)
     return item(caption if isinstance(caption, str) else None, url, p.get("id") or code,
                 published, user, f"https://www.instagram.com/{user}/" if user else None)
 
@@ -308,7 +330,8 @@ def ighashtags(q, lang):
             out.append(row)
             # The ranked endpoint often includes a null date. Follow only a
             # public permalink with both identifiers, never a supplied URL.
-            if (p.get("published_at") is None and "published" not in row and p.get("id")
+            if (all(p.get(field) is None for field in ("published_at", "taken_at", "timestamp"))
+                    and "published" not in row and p.get("id")
                     and p.get("link") == row.get("url") and row.get("url")
                     and isinstance(p.get("code"), str) and re.fullmatch(r"[\w-]+", p["code"])
                     and len(row.get("text", "")) >= 4 and not (isinstance(p.get("owner"), dict)
@@ -328,7 +351,7 @@ def ighashtags(q, lang):
         try:
             detail = get_json(IG, "/posts/details", timeout=min(25, remaining), post=code)
             if isinstance(detail, dict) and detail.get("code") == code and str(detail.get("id")) == row["externalId"]:
-                published = ig_published(detail.get("published_at"))
+                published = ig_post_date(detail)
                 if published:
                     row["published"] = iso(published)
         except urllib.error.HTTPError as error:

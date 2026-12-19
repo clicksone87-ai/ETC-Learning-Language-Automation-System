@@ -45,6 +45,20 @@ const focus = computed<Channel["channel"] | null>(() =>
   props.tab === "whatsapp" ? "WhatsApp" : props.tab === "email" ? "Email" : props.tab === "dm" ? "Social" : null,
 );
 const channelHint = ref("");
+const newChannel = ref<Channel["channel"] | "">("");
+const newContact = ref("");
+const newEvidence = ref("");
+const choices = computed(() => (["Email", "WhatsApp", "Social", "Platform reply"] as const)
+  .filter(type => (type !== "Platform reply" || open.value?.url) &&
+    !open.value?.channels.some(c => c.channel === type)));
+function clearContact() {
+  newChannel.value = "";
+  newContact.value = "";
+  newEvidence.value = "";
+}
+watch(newChannel, () => { newContact.value = ""; newEvidence.value = ""; });
+const matchesTab = (c: Channel, type: Channel["channel"]) =>
+  c.channel === type || (type === "Social" && c.channel === "Platform reply");
 const emptyHint = computed(() => {
   if (q.value.trim()) return "No leads match your search.";
   if (props.tab === "contacted") return "Leads you mark as contacted appear here.";
@@ -57,7 +71,7 @@ let request = 0;
 async function explainEmpty(id: number, channel: Channel["channel"]) {
   const page = await list("leads").catch(() => null);
   if (!page || id !== request) return;
-  const contacts = page.rows.flatMap(l => l.channels.filter(c => c.channel === channel));
+  const contacts = page.rows.flatMap(l => l.channels.filter(c => matchesTab(c, channel)));
   if (!page.total) channelHint.value = "There are no open leads to contact.";
   else if (contacts.some(c => c.needsPermission && c.ref)) {
     channelHint.value = "Permission is missing. Open the lead and record how the learner agreed to contact on this channel.";
@@ -65,7 +79,8 @@ async function explainEmpty(id: number, channel: Channel["channel"]) {
     channelHint.value = {
       Email: "No open lead has an email address on file. Gmail drafts need an address and permission to email.",
       WhatsApp: "No open lead has a WhatsApp number on file. A draft needs a number and permission to message.",
-      Social: "No open lead has a social profile on file. A direct message needs a profile and permission to contact the learner.",
+      Social: "No social profile or approved reply is available. Review the original request in Leads.",
+      "Platform reply": "No approved replies are available.",
     }[channel];
   }
 }
@@ -124,6 +139,7 @@ function show(l: Lead, event: MouseEvent) {
   if (loading.value) return;
   opener = event.currentTarget as HTMLElement;
   open.value = l;
+  clearContact();
   confirmDelete.value = false;
   confirmReject.value = false;
   selectedService.value = "";
@@ -135,6 +151,7 @@ function show(l: Lead, event: MouseEvent) {
 function hide() {
   evidence.value = {};
   open.value = null;
+  clearContact();
   void nextTick(() => {
     if (opener?.isConnected) opener.focus();
     else document.getElementById("main")?.focus();
@@ -142,7 +159,7 @@ function hide() {
 }
 function trap(event: KeyboardEvent) {
   const dialog = event.currentTarget as HTMLElement;
-  const controls = dialog.querySelectorAll<HTMLElement>("button:enabled, a[href], textarea:enabled, select:enabled");
+  const controls = dialog.querySelectorAll<HTMLElement>("button:enabled, a[href], input:enabled, textarea:enabled, select:enabled");
   const first = controls[0], last = controls[controls.length - 1];
   if (document.activeElement === (event.shiftKey ? first : last)) {
     event.preventDefault();
@@ -157,7 +174,7 @@ const approved = (c: Channel) => external.value && c.allowed && c.draft?.status 
 const dateOf = (l: Lead) => l.contacted_at || l.published || l.created;
 const dateLabel = (l: Lead) => l.contacted_at ? "Contacted" : l.published ? "Published" : "Found";
 const label = (c: Channel) =>
-  c.channel === "WhatsApp" ? c.ref : c.channel === "Email" ? c.ref : handle(c.ref);
+  c.channel === "Platform reply" ? "Reply on original post" : c.channel === "Social" ? handle(c.ref) : c.ref;
 const brand = (c: Channel) => (c.channel === "Email" ? "Gmail" : c.platform);
 async function act(action: string, extra: object, leave = true) {
   if (busy.value || props.offline) return;
@@ -166,6 +183,7 @@ async function act(action: string, extra: object, leave = true) {
   actionError.value = "";
   try {
     await api("action", { action, ...extra });
+    if (action === "addContact" && open.value?.id === id) clearContact();
     if (leave && open.value?.id === id) hide();
     emit("changed");
   } catch (e) {
@@ -197,8 +215,19 @@ function grant(c: Channel) {
     lead: open.value.id,
     type: c.channel,
     contact: c.ref,
+    expectedChannel: c.id,
     evidence: evidence.value[evidenceKey(c)].trim(),
   }, false);
+}
+const destination = computed(() => newChannel.value === "Platform reply" ? open.value?.url : newContact.value.trim());
+watch(destination, () => { newEvidence.value = ""; });
+const canAdd = computed(() => canReview.value && !loading.value && open.value?.reviewable &&
+  newChannel.value && choices.value.includes(newChannel.value) && destination.value &&
+  newEvidence.value.trim().length >= 4);
+function addContact() {
+  if (!canAdd.value || !open.value) return;
+  void act("addContact", {lead: open.value.id, type: newChannel.value,
+    contact: destination.value, evidence: newEvidence.value.trim()}, false);
 }
 const setContacted = (on: boolean) => {
   if (!open.value || !!open.value.contacted_at === on) return;
@@ -259,7 +288,7 @@ const draftState = (c: Channel, lead: Lead) =>
             <span class="text" dir="auto">{{ l.body }}</span>
             <span class="contacts" v-if="l.channels.length && l.current && !l.removed_at">
               <template
-                v-for="c in l.channels.filter((c) => c.allowed && (!focus || c.channel === focus))"
+                v-for="c in l.channels.filter((c) => c.allowed && (!focus || matchesTab(c, focus)))"
                 :key="c.id"
               >
                 <span class="contact" :class="c.channel">
@@ -303,7 +332,7 @@ const draftState = (c: Channel, lead: Lead) =>
         <blockquote dir="auto">{{ open.body }}</blockquote>
         <p class="muted" v-if="open.published">Published <time :datetime="open.published">{{ new Date(open.published).toLocaleString() }}</time></p>
         <p class="muted" v-else>Publication date unavailable</p>
-        <a v-if="external && open.url && /^https?:\/\//.test(open.url) && (!open.channels.length || open.channels.some(c => c.allowed))"
+        <a v-if="external && open.url && /^https?:\/\//.test(open.url) && open.reviewable"
           class="link" :href="open.url" target="_blank" rel="noopener noreferrer">Open original post <ExternalLink /></a>
         <dl class="facts">
           <div><dt><MapPin /> Country</dt><dd>{{ open.country || "Unknown" }}</dd></div>
@@ -337,6 +366,26 @@ const draftState = (c: Channel, lead: Lead) =>
         </div>
         <h2>Contact</h2>
         <p v-if="!open.channels.length" class="muted">No permitted contact is available for this request.</p>
+        <form v-if="open.reviewable && choices.length" class="review contact-review" autocomplete="off" @submit.prevent="addContact">
+          <label for="add-channel">Add a verified contact or reply</label>
+          <select id="add-channel" v-model="newChannel" :disabled="!canReview || loading">
+            <option value="">Choose a channel</option>
+            <option v-for="type in choices" :key="type" :value="type">{{ type === "Platform reply" ? "Reply on original post" : type === "Social" ? "Social profile" : type }}</option>
+          </select>
+          <template v-if="newChannel && choices.includes(newChannel)">
+            <p v-if="newChannel === 'Platform reply'" class="muted">Only reply on the original post if the learner invites a response and the platform allows it. You will review and copy the message yourself.</p>
+            <template v-else>
+              <label for="new-contact">{{ newChannel === "Email" ? "Learner’s email" : newChannel === "WhatsApp" ? "WhatsApp number with country code" : "Public profile URL" }}</label>
+              <input id="new-contact" v-model="newContact" :type="newChannel === 'Email' ? 'email' : newChannel === 'WhatsApp' ? 'tel' : 'url'"
+                required maxlength="180" :disabled="!canReview" spellcheck="false" />
+            </template>
+            <label for="new-evidence">How did the learner invite this {{ newChannel === "Platform reply" ? "reply" : "contact" }}?</label>
+            <textarea id="new-evidence" v-model="newEvidence" class="msg" rows="3" required minlength="4" maxlength="900"
+              placeholder="Record when and where they gave permission for this channel." :disabled="!canReview"></textarea>
+            <button class="btn" type="submit" :disabled="!canAdd">{{ open.service ? "Save and prepare draft" : "Save permitted contact" }}</button>
+            <button type="button" class="ghost" :disabled="busy" @click="clearContact">Cancel</button>
+          </template>
+        </form>
         <div v-for="c in open.channels" :key="c.id" class="reach" :class="c.channel">
           <form v-if="open.current && !open.removed_at && !open.contacted_at && !c.allowed && c.needsPermission && c.ref"
             class="review" autocomplete="off" @submit.prevent="grant(c)">
@@ -383,7 +432,7 @@ const draftState = (c: Channel, lead: Lead) =>
             </template>
             <template v-else>
               <button class="ghost" @click="copy(c)"><component :is="copied === c.id ? Check : Copy" /> {{ copied === c.id ? "Copied" : "Copy message" }}</button>
-              <a class="btn" :href="c.link" target="_blank" rel="noopener noreferrer"><Brand :name="c.platform" :size="16" /> Open {{ c.platform }}</a>
+              <a class="btn" :href="c.link" target="_blank" rel="noopener noreferrer"><Brand :name="c.platform" :size="16" /> {{ c.channel === "Platform reply" ? "Open original post" : "Open " + c.platform }}</a>
             </template>
           </div>
           </template>
