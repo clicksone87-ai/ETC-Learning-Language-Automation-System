@@ -200,13 +200,24 @@ function hop(u: URL, address: string, signal: AbortSignal, limit: number) {
     req.on("error", reject);
   });
 }
+// The public instance answers "at capacity" (502/504/429) within a second when
+// its queue is full; a retry seconds later usually runs. All tries share 90 s.
+export const busy = (e: Error) => /^HTTP (429|502|503|504)$/.test(e.message);
 async function overpass(query: string) {
-  const r = await fetch("https://overpass-api.de/api/interpreter", {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(90_000),
-    headers: { "User-Agent": UA, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ data: query }),
-  });
-  if (!r.ok) { await r.body?.cancel(); throw Error("HTTP " + r.status); }
+  const signal = AbortSignal.timeout(90_000);
+  let r: Response | undefined;
+  for (const wait of [0, 4_000, 10_000, 20_000]) {
+    if (wait) await new Promise(ok => setTimeout(ok, wait));
+    if (signal.aborted) break;
+    r = await fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST", redirect: "error", signal,
+      headers: { "User-Agent": UA, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ data: query }),
+    });
+    if (r.ok || !busy(Error("HTTP " + r.status))) break;
+    await r.body?.cancel();
+  }
+  if (!r?.ok) { await r?.body?.cancel(); throw Error("HTTP " + (r?.status ?? 504)); }
   const data: any = await r.json();
   check(Array.isArray(data?.elements), "Invalid source format");
   return data.elements;
@@ -292,6 +303,8 @@ async function collect(d: DB, net: Net, synthetic: boolean) {
     .filter(([c, k]) => !done.has(c + ":" + k)).sort((a, b) => sha(a.join(":")).localeCompare(sha(b.join(":"))))[0];
   if (!next) return undefined;
   const elements = await net.overpass(overpassQuery(next[0], next[1])).catch(async e => {
+    // A busy server says nothing about the area: try it again next batch.
+    if (busy(e)) throw e;
     // Retry a failed or oversized area in seven days instead of blocking the rotation on it.
     await d.query(`insert into company_areas(country,category,collected) values($1,$2,now()-interval '53 days')
       on conflict(country,category) do update set collected=excluded.collected`, next);
