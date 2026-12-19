@@ -7,6 +7,7 @@ import { parseCSV, missing } from "./adapters.ts";
 import { one, rows, check, audit, enqueue, ledgerTx, type DB } from "./db.ts";
 import { cloud, limit, providerLimits, route, templates, type Context, type Usage } from "./writer.ts";
 import { fit, evaluate, predict } from "./model.ts";
+import { companyParts, countryName } from "./companies.ts";
 const env = process.env;
 export async function mailboxConfigured(d: DB) {
   return !!(await one(d, "select 1 from heartbeats where name='gmail-configured' and seen>now()-interval '1 minute'"));
@@ -119,7 +120,14 @@ export async function generate(d: DB, payload: any) {
   ));
   check(kind !== "Follow-up" || previous, "A prior conversation is required");
   const roman = (l.lang === "hi" || l.lang === "ur") && romanLanguage(l.body);
-  const ctx: Context = { ...l, parts: roman && l.version === 1 ? romanTemplate : l.parts, kind, previous };
+  // Company prospects get a short English introduction from fixed wording and
+  // offline rules, so 250 a day never consume the shared AI allowance.
+  const company = l.source === "companies" ? await one(d,
+    "select name,category,country from company_prospects where opportunity=$1", [lead]) : undefined;
+  check(l.source !== "companies" || company, "Company record missing");
+  const parts = company ? companyParts(company.name, company.category, countryName(company.country))
+    : roman && l.version === 1 ? romanTemplate : l.parts;
+  const ctx: Context = { ...l, lang: company ? "en" : l.lang, parts, kind, previous };
   await d.query("select pg_advisory_xact_lock(6111)");
   const list = (await providers(d)).map((s) => cloud(s.id, s));
   const model =
@@ -143,7 +151,7 @@ export async function generate(d: DB, payload: any) {
             service: l.service,
           })
         : undefined,
-    undefined,
+    company ? "rules" : undefined,
     reserve,
   );
   const row = await one(
