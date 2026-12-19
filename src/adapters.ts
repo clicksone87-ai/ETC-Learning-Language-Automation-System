@@ -61,6 +61,9 @@ export function meter(id: string) {
   return metered.has(id) ? id : undefined;
 }
 export function missing(id: string): string[] {
+  // The publisher retired this Store actor. Keep parsed history and other
+  // Apify connectors, but never schedule it or reserve requests for it.
+  if (id === "apifyx") return ["DISCONTINUED_ACTOR"];
   if (id === "google" && !meter(id)) return env.SEARX_URL ? [] : ["SEARX_URL"];
   if (metered.has(id) && !confirmedFree(id)) return ["CONFIRMED_FREE_SOURCES"];
   if (anyOf[id])
@@ -73,6 +76,7 @@ export function missing(id: string): string[] {
   return keys.filter((k) => !env[k]);
 }
 export function health(s: any) {
+  if (s.id === "apifyx") return "Discontinued";
   if (!s.authorized) return "Permission missing";
   if (missing(s.id).includes("CONFIRMED_FREE_SOURCES")) return "Free access unconfirmed";
   if (missing(s.id).length) return "Credentials missing";
@@ -184,6 +188,23 @@ async function post(url: string, init: { headers: Record<string, string>; body: 
   checkResponse(r);
   return (await r.json()) as any;
 }
+// Verify the shared account before accelerating basic searches. Local
+// reservations alone cannot see credits used by other applications.
+export async function tavilyAllowance(get = fetch) {
+  const response = await get("https://api.tavily.com/usage", {
+    headers: {Authorization:"Bearer " + env.TAVILY_API_KEY},
+    redirect:"error", signal:AbortSignal.timeout(8000),
+  });
+  checkResponse(response);
+  const {account,key} = await response.json();
+  check(account?.current_plan === "Researcher" && account.plan_limit === 1000 &&
+    account.paygo_usage === 0 && (account.paygo_limit == null || account.paygo_limit === 0) &&
+    Number.isSafeInteger(account.plan_usage) && account.plan_usage >= 0 &&
+    Number.isSafeInteger(key?.usage) && key.usage >= 0 &&
+    (key.limit == null || Number.isSafeInteger(key.limit)), "Free plan not verified");
+  check(account.plan_usage < 950 && key.usage < Math.min(950,key.limit ?? 950), "Source quota exhausted");
+}
+
 const actors: Record<string, string> = {
   apifyfb: "scraper_one~facebook-posts-search",
   apifyli: "harvestapi~linkedin-post-search",
@@ -388,8 +409,18 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         // falls through to the SearXNG shape
         case "search":
           if (!Array.isArray(data?.results)) throw Error("Invalid search response");
-          if (!data.results.length && data.unresponsive_engines?.length)
+          if (!data.results.length && data.unresponsive_engines?.length) {
+            const errors = data.unresponsive_engines;
+            // Only known transient timeouts get local retry treatment. Preserve
+            // denials even if another engine timed out in the same request.
+            if (Array.isArray(errors) && errors.every(e => Array.isArray(e) && e.length === 2 &&
+                typeof e[0] === "string" && !!e[0] && e[1] === "timeout"))
+              throw Error("Search engines timed out");
+            if (Array.isArray(errors) && errors.some(e => Array.isArray(e) &&
+                typeof e[1] === "string" && /captcha|access denied|too many requests|forbidden/i.test(e[1])))
+              throw Error("Search engine access restricted");
             throw Error("Search engines unavailable");
+          }
           // A single missing, invalid or future-dated hit must not discard usable siblings.
           // Legacy Google responses may carry a title without a link. Keep that contract.
           events = data.results.filter((r: any) => (typeof r?.url === "string" && r.url) ||
@@ -606,7 +637,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
       stats = { items: 0, ms: 0 };
     },
     validateConfiguration: () => !missing(id).length,
-    healthCheck: () => (missing(id).length ? "Credentials missing" : "Ready"),
+    healthCheck: () => id === "apifyx" ? "Discontinued" : missing(id).length ? "Credentials missing" : "Ready",
     fetch: get,
     normalize,
     checkpoint: () => next,
@@ -618,6 +649,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
       const t = performance.now();
       check(this.validateConfiguration(), "Source configuration missing");
       const service = meter(id);
+      if (id === "tavily" && env.TAVILY_PACE_FREE === "true") await tavilyAllowance();
       if (service) check(await reserveSearch(id, service), "Source quota exhausted");
       let base = "",
         body: any,
@@ -753,7 +785,8 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "tavily":
             base = "https://api.tavily.com/search";
             token(env.TAVILY_API_KEY!);
-            body = { query: q.phrase, max_results: 10, time_range: "week" };
+            body = { query: q.phrase, max_results: 20, time_range: "week",
+            search_depth: "basic", auto_parameters: false, exclude_domains: ["youtube.com","youtu.be"] };
             break;
           case "exa":
             base = "https://api.exa.ai/search";

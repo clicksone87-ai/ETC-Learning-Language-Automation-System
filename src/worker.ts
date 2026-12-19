@@ -10,6 +10,8 @@ import {
   audit,
   type DB,
 } from "./db.ts";
+import { nextPollSQL } from "./usage.ts";
+import { webEngines } from "./freshness.ts";
 import { planSearches } from "./query-plan.ts";
 import { learnerQueries } from "./searches.ts";
 import { mentionsEnglishExam } from "./exams.ts";
@@ -32,6 +34,55 @@ async function heartbeat(d: DB) {
   );
   else await d.query("delete from heartbeats where name='gmail-configured'");
 }
+export async function dueQueries(d: DB) {
+  return rows(
+    d,
+    // In each six searches, two favor requested regions, one uses English
+    // across countries and three rotate worldwide. All stay subject to quotas.
+    `with history as (
+      select q.source, q.lang, max(r.created) last_attempt, count(*) attempts
+      from discovery_runs r join discovery_queries q on q.id=r.query_id
+      where not r.synthetic group by q.source,q.lang
+    ), web_history as (
+      select q.lang,q.phrase,count(*) uses
+      from discovery_runs r join discovery_queries q on q.id=r.query_id
+      where q.source=any($3::text[]) and not r.synthetic and r.failure is null
+        and r.created>now()-interval '24 hours'
+      group by q.lang,q.phrase
+    ), rotation as (
+      select m.*, l.last_attempt, coalesce(l.attempts,0) attempts, coalesce(t.total,0) total
+      from query_metrics m left join history l using(source,lang)
+      left join (select source,sum(attempts) total from history group by source) t using(source)
+    )
+    select distinct on(m.source) m.*,s.priority,
+      case when s.kind in ('feed','page') and m.phrase='' and m.lang='und' and m.interval_min=360
+        then f.interval_min else m.interval_min end as poll_minutes
+    from rotation m left join web_history h on m.source=any($3::text[]) and m.lang=h.lang and m.phrase=h.phrase
+    join sources s on m.source=s.id join source_configs f on f.source=s.id join source_credentials_metadata c on c.source=s.id
+    where s.enabled and c.authorized and m.enabled
+    -- A seeded page/feed has one empty query. The old scheduler assigned the
+    -- default six-hour phrase rotation on top of its configured poll interval.
+    -- Recognize that exact legacy timestamp only, never a custom deferral.
+    and (m.next_run<=now() or (s.kind in ('feed','page') and m.phrase='' and m.lang='und'
+        and m.interval_min=360 and m.next_run=f.last_poll+interval '6 hours'))
+    and (f.retry_after is null or f.retry_after<now()) and (f.last_poll is null or (${nextPollSQL()})<now())
+    and (f.monthly_cap is null or coalesce((select sum(calls) from api_usage
+      where month=date_trunc('month',now())::date and provider in ('search:'||s.id,s.id)),0)<f.monthly_cap)
+    and not exists(select 1 from worker_jobs w where w.source=m.source and state in ('ready','running'))
+    order by m.source,
+     (s.kind='search' and m.total%3=0 and m.lang in ('es','pt','it','ar')) desc,
+     (s.kind='search' and m.total%6=1 and m.lang='en') desc,
+     m.last_attempt asc nulls first, md5(m.source||m.lang),
+     ((m.phrase=any($1::text[]))=(m.attempts%2=0)) desc,
+     coalesce(h.uses,0) asc, (m.runs=0) desc,
+     ($2::boolean and s.kind='search' and m.lang||':'||m.phrase in (
+       select unnest(selected) from search_plans where outcome='ok' and attempted>now()-interval '24 hours'
+     )) desc,
+     (m.yield+extract(epoch from now()-m.next_run)/86400) desc,
+     md5(m.source||m.phrase),m.id`,
+    [examPhrases, process.env.AI_QUERY_PLANNING === "true", webEngines],
+  );
+}
 export async function schedule() {
   await tx(async (d) => {
     await heartbeat(d);
@@ -47,45 +98,7 @@ export async function schedule() {
       "sweep:" + Math.floor(Date.now() / 3600000),
     );
     if (process.env.DISCOVERY_ENABLED !== "true") return;
-    const due = await rows(
-      d,
-      // In each six searches, two favor requested regions, one uses English
-      // across countries and three rotate worldwide. All stay subject to quotas.
-      `with history as (
-        select q.source, q.lang, max(r.created) last_attempt, count(*) attempts
-        from discovery_runs r join discovery_queries q on q.id=r.query_id
-        where not r.synthetic group by q.source,q.lang
-      ), rotation as (
-        select m.*, l.last_attempt, coalesce(l.attempts,0) attempts, coalesce(t.total,0) total
-        from query_metrics m left join history l using(source,lang)
-        left join (select source,sum(attempts) total from history group by source) t using(source)
-      )
-      select distinct on(m.source) m.*,s.priority,
-        case when s.kind in ('feed','page') and m.phrase='' and m.lang='und' and m.interval_min=360
-          then f.interval_min else m.interval_min end as poll_minutes
-      from rotation m join sources s on m.source=s.id join source_configs f on f.source=s.id join source_credentials_metadata c on c.source=s.id
- where s.enabled and c.authorized and m.enabled
- -- A seeded page/feed has one empty query. The old scheduler assigned the
- -- default six-hour phrase rotation on top of its configured poll interval.
- -- Recognize that exact legacy timestamp only, never a custom deferral.
- and (m.next_run<=now() or (s.kind in ('feed','page') and m.phrase='' and m.lang='und'
-      and m.interval_min=360 and m.next_run=f.last_poll+interval '6 hours'))
- and (f.retry_after is null or f.retry_after<now()) and (last_poll is null or last_poll+make_interval(mins=>f.interval_min)<now())
- and (f.monthly_cap is null or coalesce((select sum(calls) from api_usage
-    where month=date_trunc('month',now())::date and provider in ('search:'||s.id,s.id)),0)<f.monthly_cap)
- and not exists(select 1 from worker_jobs w where w.source=m.source and state in ('ready','running'))
- order by m.source,
-   (s.kind='search' and m.total%3=0 and m.lang in ('es','pt','it','ar')) desc,
-   (s.kind='search' and m.total%6=1 and m.lang='en') desc,
-   m.last_attempt asc nulls first, md5(m.source||m.lang),
-   ((m.phrase=any($1::text[]))=(m.attempts%2=0)) desc, (m.runs=0) desc,
-   ($2::boolean and s.kind='search' and m.lang||':'||m.phrase in (
-     select unnest(selected) from search_plans where outcome='ok' and attempted>now()-interval '24 hours'
-   )) desc,
-   (m.yield+extract(epoch from now()-m.next_run)/86400) desc,
-   md5(m.source||m.phrase),m.id`,
-      [examPhrases, process.env.AI_QUERY_PLANNING === "true"],
-    );
+    const due = await dueQueries(d);
     for (const q of due) {
       if (missing(q.source).length) continue;
       await enqueue(
@@ -268,6 +281,7 @@ export async function execute(get = safeGet) {
     const reason = /^HTTP \d{3}$/.test(msg)
       ? msg
       : ["Disabled", "Source quota exhausted", "Free plan not verified", "Search engines unavailable",
+          "Search engines timed out", "Search engine access restricted",
           "Source timeout", "Local source unavailable", "Invalid search response", "Invalid source JSON",
           "Invalid source format"].includes(msg)
         ? msg
@@ -278,10 +292,10 @@ export async function execute(get = safeGet) {
     // one broken query three times and then stopping the source for a day.
     const localSearch = job.queue === "discovery" && job.source === "search" &&
       /^http:\/\/searxng:8080\/search$/.test(process.env.SEARX_URL ?? "") &&
-      ["Source timeout","Local source unavailable","Invalid search response",
+      ["Source timeout","Local source unavailable","Search engines timed out","Invalid search response",
         "Invalid source JSON","Invalid source format"].includes(reason);
     const dead =
-      localSearch || job.attempts >= 3 ||
+      localSearch || reason === "Search engine access restricted" || job.attempts >= 3 ||
       ["Disabled", "Source quota exhausted", "Free plan not verified", "HTTP 401", "HTTP 402", "HTTP 403", "HTTP 407", "HTTP 429", "HTTP 451"].includes(reason);
     await tx(async (d) => {
       await d.query(

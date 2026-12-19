@@ -34,6 +34,16 @@ test("SYNTHETIC models can only select existing indexed phrases across 40 langua
   }
 });
 
+test("SYNTHETIC a delayed provider still covers all 40 languages across day changes",()=>{
+  const langs=planners.flatMap((p,i)=>ballot(p,20805+i).map(row=>row.lang));
+  assert.equal(langs.length,40);
+  assert.equal(new Set(langs).size,40);
+  for(const p of planners) {
+    assert.deepEqual(ballot(p,0).map(r=>r.lang),ballot(p,1).map(r=>r.lang));
+    assert.notDeepEqual(ballot(p,0),ballot(p,1));
+  }
+});
+
 test("SYNTHETIC Groq ranking uses a strict schema and a refill timer is not a rate rejection",async ()=>{
   const model="openai/gpt-oss-20b";
   Object.assign(process.env,{GROQ_API_KEY:"synthetic",GROQ_MODEL:model,AI_FREE_ONLY:"true",CONFIRMED_FREE_PROVIDERS:"groq"});
@@ -96,6 +106,9 @@ test("SYNTHETIC provider-managed writing and discovery share reservations, locks
     await rankBatch("groq",send);
     assert.equal(sent,0);
   });
+  // A successful legacy ballot for another provider's languages is stale.
+  await pool.query("insert into search_plans(provider,outcome,selected) values('groq','ok',$1)",
+    [ballot("openrouter",1).map(r=>r.lang+":"+r.choices[0])]);
   await Promise.all([rankBatch("groq",send),rankBatch("groq",send)]);
   await rankBatch("groq",send);
   assert.equal(sent,1);

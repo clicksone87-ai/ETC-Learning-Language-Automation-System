@@ -596,6 +596,76 @@ const directHelp: Record<string, RegExp | undefined> = {
   ar: /(?:ابحث عن|احتاج|عايز|عاوز|محتاج|ابغى|بدي|بدور على) (?:شريك|شخص|احد|حد) (?:لممارسة|لاتدرب على|يساعدني في|يمارس معايا) (?:اللغة )?(?:ال)?انجليز/,
 };
 
+// SYNTHETIC "Qui veut pratiquer l'anglais avec moi ?" asks for a peer.
+// Keep the personal request and the English-learning goal in one question.
+// Invitations to practise together alone do not imply a tutoring request.
+type Practice = { request: RegExp; goal: RegExp; peer?: RegExp };
+const practice: Record<string, Practice | undefined> = {
+  en: {
+    request: /^(?:can|could|would) (?:anyone|anybody|someone|somebody) (?:help me (?:to )?(?:learn|work on|improve|practi[cs]e)|teach me|work on my)\b/,
+    goal: /\b(?:work on|teach me|practi[cs]e|learn|improve) (?:my |our )?(?:spoken |conversational |business |speaking )?english\b/,
+    peer: /^(?:does (?:anyone|anybody|someone) want to|would (?:anyone|anybody|someone) like to) practi[cs]e (?:speaking )?english with me\b/,
+  },
+  es: {
+    request: /\b(?:(?:alguien|quien) (?:me (?:puede |podria )?(?:ayudar|ensena|recomienda)|(?:puede|podria) (?:ayudarme|ensenarme|recomendarme))|me (?:pueden|podrian) (?:ayudar|recomendar))\b/,
+    goal: /\b(?:(?:practicar|mejorar|aprender|hablar) (?:mi |el )?ingles|(?:profesora?|clases?|cursos?|tutora?) de ingles)\b/,
+    peer: /^¿?(?:alguien|quien) (?:quiere|puede) (?:practicar ingles|conversar en ingles) conmigo\b/,
+  },
+  pt: {
+    request: /\b(?:(?:alguem|quem) (?:pode |poderia )?(?:me (?:ajudar|ensinar|indicar|indica|recomenda)|ajudar-me)|(?:podem|poderiam) me (?:ajudar|indicar|recomendar))\b/,
+    goal: /\b(?:(?:praticar|melhorar|treinar|aprender|falar) (?:o )?(?:meu )?ingles|(?:professora?|cursos?|aulas?) de ingles)\b/,
+    peer: /^(?:alguem|quem) (?:quer|pode|topa) (?:treinar ingles|conversar em ingles) comigo\b/,
+  },
+  fr: {
+    request: /\b(?:(?:qui|quelqu['’]un) (?:peut|pourrait) (?:m['’]aider|m['’]apprendre|me conseiller|me recommander)|(?:pourriez|pouvez)[ -]vous (?:m['’]aider|me conseiller|me recommander))\b/,
+    goal: /\b(?:(?:parler|pratiquer|ameliorer|apprendre) (?:mon |l['’])?anglais|(?:prof(?:esseur)?|cours|formation) d['’]anglais)\b/,
+    peer: /^(?:(?:qui|quelqu['’]un) (?:veut|voudrait) (?:pratiquer|parler) (?:l['’])?anglais avec moi|je cherche (?:un|une) partenaire pour (?:pratiquer|parler) (?:l['’])?anglais)\b/,
+  },
+  de: {
+    request: /\b(?:(?:kann|konnte) (?:mir jemand|jemand mir)|wer (?:kann|konnte) mir|(?:konnt|konntet) ihr mir)\b/,
+    goal: /\b(?:englisch(?:kurse?|unterricht|lehrer(?:in)?|trainer(?:in)?|nachhilfe)|englisch (?:sprechen )?(?:zu )?(?:uben|lernen|verbessern))\b/,
+    peer: /^(?:(?:kann|mochte|will) jemand|wer (?:kann|mochte|will)) mit mir (?:auf )?englisch (?:sprechen|uben|reden)\b/,
+  },
+  ar: {
+    request: /(?:حد|احد|شخص|مين|من) (?:ممكن |يقدر |يستطيع )?(?:يساعدني|يعلمني|يرشح لي|ينصحني)/,
+    goal: /(?:تحسين|اتعلم|اتدرب على|ممارسة|مدرس|معلم|دروس|كورس) (?:اللغة |لغة )?(?:ال)?انجليز/,
+    peer: /^(?:عندكم |في |فيه )?(?:حد|احد) (?:يتدرب|يتمرن) (?:معايا|معي) على المحادثة (?:بال)?انجليز/,
+  },
+  hi: {
+    request: /(?:कोई|कौन) (?:मुझे|मेरी|मेरे लिए)|(?:मेरी|मुझे) (?:कोई|कौन)/,
+    goal: /(?:अंग्रेजी|इंग्लिश) (?:बोलना|बोलने|सीखने|सुधारने|सिखा|की क्लास|के टीचर)/,
+    peer: /^(?:क्या )?कोई मेरे साथ (?:अंग्रेजी|इंग्लिश) (?:बोलने की प्रैक्टिस|बोलने का अभ्यास|में बातचीत) (?:करेगा|करेगी|करना चाह|करने के लिए तैयार)/,
+  },
+  zh: {
+    request: /(?:有谁|谁|有没有人|有人)(?:愿意|可以|能)(?:帮我|教我|给我推荐)/,
+    goal: /(?:英语|英文)(?:口语|发音|听力|老师|课程|家教)|(?:练习|学|提高|说)(?:英语|英文)/,
+    peer: /^(?:有谁|谁|有没有人|有人)(?:愿意|可以|能)(?:陪我|和我一起)练习?(?:英语|英文)(?:口语|对话)?/,
+  },
+  ja: {
+    request: /教えて(?:くれませんか|もらえませんか)|紹介して(?:くれませんか|もらえませんか)|おすすめ.{0,10}ありますか/,
+    goal: /(?:英語|英会話)(?:の|を)?(?:教室|レッスン|講座|スクール|先生|研修|家庭教師)/,
+    peer: /^(?:誰か)?(?:私と)?一緒に(?:英語|英会話)(?:を|の)(?:練習しませんか|練習してくれる|話してくれる人を探しています)/,
+  },
+};
+
+function practiceRequest(text: string, lang: string) {
+  const rule = practice[lang];
+  // Ignore teaching pitches, role-labelled exchanges and quoted examples.
+  if (!rule || /\b(?:ad|offering|seeking|example|translation|ejemplo|exemplo|exemple|beispiel)\s*:/u.test(text) ||
+    /\b(?:i teach|i charge|my students|my classes|my rates|my lessons|native english speaker|je suis prof|ich biete|mein kurs)\b|有料の|生徒募集中|免费试听|我是老师|انا مدرس|سعر الحصة/.test(text)) return;
+  for (const part of text.split(/(?<=[.!?。！？؟۔।\n])/u)) {
+    const clause = part.trim();
+    if (clause.length > 120 || /["“”«»「」:;]|^['’‘]/.test(clause)) continue;
+    const peer = rule.peer?.exec(clause);
+    if (peer) return { matched: peer[0], lesson: false };
+    if (!/[?？؟]$/u.test(clause)) continue;
+    const request = rule.request.exec(clause);
+    const goal = rule.goal.exec(clause);
+    if (request && goal && Math.abs(request.index - goal.index) < 60)
+      return { matched: request[0], lesson: true };
+  }
+}
+
 // A clear request to reply can make a stated learning goal active. This
 // recognizes words in a request, never grants permission for any channel.
 const invitesReply = /(?:^|[.!?,;،؛؟。\n])\s*(?:please |por favor |you can )?(?:(?:contact|email|message|dm) me\b(?! (?:for|if|about|to)\b)|send me a (?:message|dm)\b|(?:escribeme|contactame|me chama|me chame|entre em contato comigo|scrivetemi|contattatemi)\b|(?:تواصل(?:وا)? معي|راسلني|راسلوني|كلمني)(?:\s|$))/;
@@ -640,8 +710,11 @@ export function classify(
   const rule = localRules[lang];
   const exchange = lang === "en" && seeksEnglishExchange(requests);
   const direct = exchange ? "seeking: english" : native?.matched ?? directHelp[lang]?.exec(requests)?.[0];
-  const local = direct ? { matched: direct, lesson: true } :
+  const explicit = direct ? { matched: direct, lesson: true } :
     askingForHelp(requests, lang, !!roman) ?? localRequest(requests, rule);
+  // Check joint-practice language even if a broader help expression matched.
+  const practiceAsk = !exam ? practiceRequest(requests, lang) : undefined;
+  const local = explicit ?? practiceAsk;
   // A learner describing why they enrolled and recommending the course
   // is not requesting a tutor. Preserve a separate, present-tense request.
   const courseReview = /\b(?:i|we) (?:joined|took|completed|enrolled in|signed up for) (?:this|the|an?) (?:online |english )?(?:course|class|program|programme)\b/.test(t) &&
@@ -684,9 +757,17 @@ export function classify(
     /\b(per hour|hourly rate|salary|regular contract|job[- ]seekers?|teaching jobs?|vacanc(?:y|ies)|apply now|send (?:your |a )?(?:cv|resume))\b|[€£$]\s?\d+(?:[.,]\d+)?\s*\/\s*(?:hour|hr|h)\b/.test(
       t,
     );
-  const active = !!exam || ask.test(requests) || !!local?.lesson || invitesReply.test(requests),
-    professional = work.test(requests) || (!!native &&
-      /serviciu|interviu|prace|pohovor|δουλεια|συνεντευξη|munka|allasinterju|jobb|arbejd|tyo|работа|интервю|posao|delo|sluzbo|feina|darb/.test(requests)) || /assessment|diagnostic|workshop/.test(requests);
+  const peerPractice = practiceAsk?.lesson === false;
+  // A learner organising a recurring practice routine is actively seeking
+  // practice. Neither a schedule nor urgency gives ETC permission to reply.
+  const regularPractice = peerPractice &&
+    /\b(?:every (?:day|week|weekend|morning|evening)|daily|weekly|regularly|on (?:weekdays|weekends)|cada (?:dia|semana)|por las (?:mananas|tardes|noches)|todos los dias|todas as semanas|todos os dias|chaque (?:jour|semaine)|tous les jours|jeden tag|jede woche)\b|كل (?:يوم|اسبوع)|हर (?:दिन|हफ्ते)|毎日|毎週|每天|每周/u.test(requests);
+  const peerOnly = peerPractice && !regularPractice;
+  // "Work on my spoken English" does not establish a workplace need.
+  const workContext = practiceAsk ? requests.replace(/\bwork on (?:my |our )?(?:spoken |conversational )?english\b/g, "") : requests;
+  const active = !peerOnly && (regularPractice || !!exam || ask.test(requests) || !!local?.lesson || invitesReply.test(requests)),
+    professional = !peerPractice && (work.test(workContext) || (!!native &&
+      /serviciu|interviu|prace|pohovor|δουλεια|συνεντευξη|munka|allasinterju|jobb|arbejd|tyo|работа|интервю|posao|delo|sluzbo|feina|darb/.test(requests)) || /assessment|diagnostic|workshop/.test(requests));
   const learn =
     /learn|improv|speak|practi|fluenc|pronuncia|master|confidence|better|mejorar|aprender|melhorar|estudar|apprendre|ameliorer|lernen|migliorare|imparare|leren|naucz|تعلم|تحسين|सीख|سیکھ|শিখ|கற்க|నేర్చు|ogren|یاد|учить|улучш|вивч|学|배우|hoc|เรียน|belajar/;
   // The request word must sit next to what is asked for, not anywhere in a long post.
@@ -797,13 +878,16 @@ export function classify(
               : "No clear learning request",
       ]
     : labels.filter((_, i) => flags[i]);
-  if (demand && !service) reasons.push("No verified workplace fit yet");
+  if (demand && peerOnly) reasons.push("Peer practice only — review required");
+  else if (demand && !service) reasons.push("No verified workplace fit yet");
   return {
     lang,
     need,
     service,
     score,
-    qualified: demand && score >= threshold,
+    qualified: demand && !peerOnly && score >= threshold,
+    peerOnly,
+    peerPractice,
     demand,
     reasons,
     matched: exam?.matched ?? local?.matched ?? m?.[0] ?? "",

@@ -160,7 +160,7 @@ export async function ingest(
           "insert into translations values($1,'en',$2,'Supplied')",
           [id, x.translation],
         );
-      if (c.demand) await contacts(d, id, x, c.qualified && !!c.service, source, metrics?.original_lengths?.[sha(x.text)]);
+      if (c.demand && !c.peerPractice) await contacts(d, id, x, c.qualified && !!c.service, source, metrics?.original_lengths?.[sha(x.text)]);
       // Delivered on commit; the dashboard live stream pushes it to open browsers.
       if (c.qualified) await d.query("select pg_notify('leads',$1)", [String(id)]);
     }

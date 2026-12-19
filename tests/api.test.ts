@@ -40,6 +40,7 @@ test("PostgreSQL migrations, origin-guarded API, CRM, quota jobs and restart rec
   process.env.AI_LIMIT_MODE = "provider";
   await pool.query("insert into search_plans(provider,outcome,selected) values ('openrouter','HTTP 429',array['SYNTHETIC'])");
   const ops = await (await call("operations")).json();
+  assert.ok(ops.sources.some((s:any)=>s.status==="Discontinued" && !s.retry && !s.nextPoll));
   const plan=ops.writers.find((w:any)=>w.id==="openrouter").plan;
   assert.equal(plan.outcome,"HTTP 429");
   assert.deepEqual(Object.keys(plan).sort(),["attempted","outcome","provider"]);

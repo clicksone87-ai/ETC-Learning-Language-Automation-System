@@ -167,20 +167,48 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     let mode = 0;
     t.mock.method(globalThis, "fetch", async () => mode === 0
       ? Response.json({results:[null]})
+      : mode === 2 ? Response.json({results:[],unresponsive_engines:[["demo","timeout"]]})
+      : mode === 3 ? Response.json({results:[],unresponsive_engines:[["demo","CAPTCHA"],["other","timeout"]]})
       : new Response(null,{status:429,headers:{"Retry-After":"172800"}}));
     try {
-      for (const [failures,minutes] of [[0,10],[1,20],[2,40],[3,60],[4,2880]]) {
+      for (const [failures,minutes] of [[0,10],[1,20],[2,40],[3,60],[4,2880],[5,1440]]) {
         await pool.query("update source_configs set failures=$1,retry_after=null where source='search'",[failures]);
-        if (failures === 4) mode = 1;
+        mode = [0,0,2,0,1,3][failures];
         const job = await enqueue(pool,"discovery",{query:q.id},randomUUID(),10000,"search");
         await execute();
         const actual = await one(pool, `select w.state,w.error,round(extract(epoch from f.retry_after-now())/60)::int as minutes
           from worker_jobs w join source_configs f on f.source=w.source where w.id=$1`,[job.id]);
-        assert.deepEqual(actual,{state:"dead",error:mode?"HTTP 429":"Invalid search response",minutes});
+        assert.deepEqual(actual,{state:"dead",error:["Invalid search response","HTTP 429","Search engines timed out","Search engine access restricted"][mode],minutes});
       }
     } finally {
       if (prev) process.env.SEARX_URL=prev; else delete process.env.SEARX_URL;
       await pool.query("update source_configs set failures=0,retry_after=null where source='search'");
+    }
+  });
+  await t.test("SYNTHETIC verified Tavily search asks for 20 results at basic depth",async t=>{
+    Object.assign(process.env,{TAVILY_PACE_FREE:"true",TAVILY_API_KEY:"SYNTHETIC",CONFIRMED_FREE_SOURCES:"tavily"});
+    const requests:string[]=[];
+    let body:any;
+    t.mock.method(globalThis,"fetch",async(url:URL|string,opts:RequestInit)=>{
+      requests.push(String(url));
+      if(String(url).endsWith("/usage")) return Response.json({
+        account:{current_plan:"Researcher",plan_limit:1000,plan_usage:55,paygo_usage:0},key:{usage:40}
+      });
+      body=JSON.parse(String(opts.body));
+      return Response.json({results:[]});
+    });
+    try {
+      await adapter("tavily").discover({phrase:"SYNTHETIC IELTS",lang:"en"});
+      assert.deepEqual(requests,["https://api.tavily.com/usage","https://api.tavily.com/search"]);
+      assert.equal(body.search_depth,"basic");
+      assert.equal(body.auto_parameters,false);
+      assert.equal(body.time_range,"week");
+      assert.equal(body.max_results,20);
+      assert.equal(body.query,"SYNTHETIC IELTS");
+    } finally {
+      delete process.env.TAVILY_PACE_FREE;
+      delete process.env.TAVILY_API_KEY;
+      process.env.CONFIRMED_FREE_SOURCES="searchapi";
     }
   });
   await t.test("two-week Exa and You search windows still require dates", async t => {
@@ -232,14 +260,14 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     assert.equal((await one(pool, "select calls from api_usage where provider='SYNTHETIC'")).calls,1);
   });
   await t.test("shared Apify plan limit pauses all actors without starting a run", async t => {
-    const q = await one(pool, "select id from discovery_queries where source='apifyx' and enabled limit 1");
-    process.env.CONFIRMED_FREE_SOURCES = "searchapi,apifyx";
+    const q = await one(pool, "select id from discovery_queries where source='apifyfb' and enabled limit 1");
+    process.env.CONFIRMED_FREE_SOURCES = "searchapi,apifyfb";
     process.env.APIFY_TOKEN = "SYNTHETIC";
     const calls = t.mock.method(globalThis,"fetch",async () =>
       new Response(null, { status:429, headers:{"Retry-After":"172800"} }));
     try {
       await pool.query("update source_configs set retry_after=null where source like 'apify%'");
-      const attempt = await enqueue(pool, "discovery", {query:q.id}, randomUUID(), 10000, "apifyx");
+      const attempt = await enqueue(pool, "discovery", {query:q.id}, randomUUID(), 10000, "apifyfb");
       await execute();
       assert.equal(calls.mock.callCount(),1);
       assert.equal((await one(pool,"select error from worker_jobs where id=$1",[attempt.id])).error,"HTTP 429");
@@ -316,6 +344,16 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
   process.env.DISCOVERY_ENABLED = "false";
   await pool.query("update api_usage set calls=279 where provider='lifetime:jina'");
   assert.equal((await Promise.all([reserveJina(pool),reserveJina(pool)])).filter(Boolean).length,1);
+  await t.test("SYNTHETIC an urgent peer invitation never grants contact or queues writing",async ()=>{
+    const entry={synthetic:true,published:new Date(Date.now()-60000).toISOString(),
+      text:"Does anybody want to practise English with me tomorrow? Contact me at peer@fixture.invalid"};
+    const lead=await tx(d=>ingest(d,"mastodon",[entry]));
+    assert.equal(lead.candidates,1);
+    assert.equal(lead.qualified,0);
+    assert.equal((await one(pool,"select stage from opportunities where id=$1",[lead.id])).stage,"Review");
+    assert.equal((await one(pool,"select count(*)::int n from channels where opportunity=$1",[lead.id])).n,0);
+    assert.equal((await one(pool,"select count(*)::int n from worker_jobs where queue='writing' and payload->>'lead'=$1",[String(lead.id)])).n,0);
+  });
   await t.test("SYNTHETIC explicit refusals and feed summaries cannot create automatic grants", async () => {
     for (const [source, refusal] of [["forum",""],["manual"," Please do not contact me."]]) {
       const text = "SYNTHETIC. I need help with my spoken English for work." + refusal + " learner@fixture.invalid " + randomUUID();
