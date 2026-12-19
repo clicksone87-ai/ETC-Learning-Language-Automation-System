@@ -2,6 +2,10 @@
 
 On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
 
+## Evening verification · 19 December 2026
+
+Checked all four scheduled reports through 18:49 PKT against the local log. The latest counts matched the live dashboard at 25 open and 12/250 in 24 hours, with zero confirmed and zero contactable. All 13 containers were running. Updated the [HR summary](docs/hr-update.md) with the final 144 automated test results and the live snapshot.
+
 ## Half-hourly lead updates · 19 December 2026
 
 At 16:55 PKT, the live dashboard showed 19 open candidates, up one. In the last 24 hours six candidates met the automated checks against a target of 250. None had reviewer confirmation or a permitted contact channel. The 16:54 PKT report counted 22 discovery runs in 30 minutes with no recorded failures. All 13 containers were running. Collection and delivery settings are unchanged.

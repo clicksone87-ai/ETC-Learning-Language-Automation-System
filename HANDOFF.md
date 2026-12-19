@@ -1,6 +1,10 @@
 # ETC takeover
 
-## Latest · 19 December 2026 · 16:56 PKT · Codex coordinator
+## Latest · 19 December 2026 · 18:49 PKT · Codex coordinator
+
+Updated docs/hr-update.md, PROGRESS.md and docs/testing-report.md with the final release evidence and four scheduled report submissions through 18:49 PKT. The 18:49 PKT dashboard shows 25 open, 12 machine-qualified in 24 hours, zero confirmed and zero permitted contacts. The last scheduled report matched the live dashboard. A fresh sign-in remains untested. No application or schedule changes.
+
+## 19 December 2026 · 16:56 PKT · Codex coordinator
 
 Half-hour reporting active via scripts/watch-leads.ps1 and scripts/lead-update.ps1. Windows denied Task Scheduler registration, so the verified per-user Startup shortcut launches the timer at sign-in. A live report reached Windows Notification Center. The process heartbeat and next delivery at 17:19:38 PKT were verified, and isolated synthetic scheduling checks passed. Next check .work/ETC-report-status.json and .work/ETC-leads.csv after that time. Report files are ignored. PROGRESS.md covers operation and docs/testing-report.md records limitations. Last dashboard check was 19 open, 6/250 rolling, zero confirmed and zero permitted contacts. Leave the existing workers and schedules running.
 
