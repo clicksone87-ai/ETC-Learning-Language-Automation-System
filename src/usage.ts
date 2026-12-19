@@ -68,23 +68,24 @@ export async function reserveReader(d: DB, name: string, cap: number): Promise<b
     where api_usage.calls<$2 returning calls`, [name, cap]);
   return !!row && row.calls <= cap;
 }
-export function actorBudget(used: number, cap: number) {
+export function actorBudget(used: number, cap: number, run = 10) {
   // Normalize binary floating point noise at exact cent boundaries.
-  check(Number.isFinite(used) && used >= 0 && Number.isFinite(cap) && cap <= 4.5,
-    "Source quota exhausted");
+  check(Number.isFinite(used) && used >= 0 && Number.isFinite(cap) && cap <= 4.5
+    && Number.isInteger(run) && run >= 1 && run <= 10, "Source quota exhausted");
   const cents = Math.ceil(Number((used * 100).toFixed(10)));
   const ceiling = Math.floor(Number((cap * 100).toFixed(10)));
-  check(cents + 10 <= ceiling, "Source quota exhausted");
+  check(cents + run <= ceiling, "Source quota exhausted");
   return { cents, ceiling };
 }
-export async function reserveActor(used: number, cap: number) {
+export async function reserveActor(used: number, cap: number, run = 10) {
   // The reported balance can lag. Compare against our committed high-water
   // mark in cents inside the upsert so two actors cannot both take the last run.
-  const { cents, ceiling } = actorBudget(used, cap);
+  // `run` is the actor's own charge limit in cents, so cheap actors book less.
+  const { cents, ceiling } = actorBudget(used, cap, run);
   check(await one(pool, `insert into api_usage(provider,month,calls)
-    values('apify:cents',date_trunc('month',now()),$1::int+10)
+    values('apify:cents',date_trunc('month',now()),$1::int+$3)
     on conflict(provider,month) do update
-      set calls=greatest(api_usage.calls,$1)+10
-    where greatest(api_usage.calls,$1)+10 <= $2 returning calls`,
-    [cents, ceiling]), "Source quota exhausted");
+      set calls=greatest(api_usage.calls,$1)+$3
+    where greatest(api_usage.calls,$1)+$3 <= $2 returning calls`,
+    [cents, ceiling, run]), "Source quota exhausted");
 }

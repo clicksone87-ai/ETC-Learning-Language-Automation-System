@@ -43,6 +43,7 @@ function sourceGuidance(id: string, status: string, failure: string | null) {
       case "HTTP 402": return "The provider requires payment. Wait for free access to reset.";
       case "HTTP 403": return "Access denied. Check the approved permissions for this account.";
       case "HTTP 429": return "The provider is limiting requests. The worker will wait before trying again.";
+      case "Source paced": return "This month's Apify credit is being spread evenly. The next run starts when the pace allows.";
       case "Source quota exhausted": return "The local allowance has been used. A trial may have a lifetime limit.";
       case "Free plan not verified": return "The account check could not verify a free plan with a spending limit.";
       case "Search engine access restricted": return "An upstream search engine issued a challenge or refusal. ETC will wait before retrying.";
