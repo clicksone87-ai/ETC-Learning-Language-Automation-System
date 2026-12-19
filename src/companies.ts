@@ -329,9 +329,15 @@ export async function companiesJob(d: DB, net: Net = live, synthetic = false, bu
     "Use the isolated etc_test database for synthetic records");
   const queue = await one(d, "select count(*)::int n,count(distinct (country,category))::int areas from company_prospects where status='pending' and synthetic=$1", [synthetic]);
   let collected = 0, failure: string | undefined;
-  // One Overpass query (up to 90 s) plus a 100 s website budget stays inside the four-minute lease.
-  if (queue.n < 300 || queue.areas < 6)
-    collected = await collect(d, net, synthetic).catch(e => { failure = /^HTTP \d{3}$/.test(e.message) ? e.message : "Place collection failed"; return 0; }) ?? 0;
+  // Many areas list no places. Keep collecting for up to 60 s until a full batch is
+  // queued; the website budget below shrinks so the job stays inside the four-minute lease.
+  for (let tries = 0; (queue.n + collected < 300 || queue.areas < 6) && tries < 8; tries++) {
+    if (tries && (queue.n + collected >= BATCH || performance.now() - start > 60_000)) break;
+    const added = await collect(d, net, synthetic).catch(e => { failure = /^HTTP \d{3}$/.test(e.message) ? e.message : "Place collection failed"; return undefined; });
+    if (added === undefined) break;
+    collected += added;
+  }
+  budget = Math.max(0, Math.min(budget, 220_000 - (performance.now() - start)));
   // Round robin across areas, then lock. A parallel batch skips locked rows.
   const batch: Place[] = await rows(d, `select * from company_prospects where domain in (
       select domain from (select domain,row_number() over(partition by country,category order by created,domain) n
