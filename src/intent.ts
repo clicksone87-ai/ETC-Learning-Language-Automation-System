@@ -431,6 +431,10 @@ const teachingOffer =
 // that sentence when looking for demand. Keep the full text for exclusions
 // and allow a separate request for a replacement teacher.
 const otherRequests = [
+  // Asking for a finished deck or its translation differs from practising
+  // a presentation. Keep any separate request for language coaching.
+  /\b(?:need|want|looking for|seeking) (?:(?:someone to |a person to |to )?(?:translate|design|write|create|make)|help (?:with )?(?:translating|designing|writing|creating|making)|(?:someone|a person) to deliver|(?:an? )?(?:translator|interpreter) for) (?:an? |the |my |our )?(?:english |powerpoint )?(?:presentations?|slides?|slide deck)\b/,
+  /\b(?:need|want|looking for|seeking) (?:an? |the |my |our )?(?:(?:english |powerpoint )?(?:presentation|slides?|slide deck|presentation template) (?:in|translated into) english|english (?:presentation|powerpoint|slide deck) (?:for|about|on))\b/,
   // A different subject taught in English does not establish language demand.
   /\b(?:coding|programming|python|java|maths?|science|physics|chemistry) (?:courses?|class(?:es)?|lessons?|tutors?) in english\b/,
   /\b(?:need|want|looking for|seeking|how (?:do|can) i|help (?:me|us)|get|recommend|suggest) (?:to )?(?:an? |the |my |our )?(?:cancel|reschedule|postpone|refund|reimbursement|(?:class |lesson )?notes|ride|lift|bus|taxi|directions)\b/,
@@ -585,6 +589,69 @@ function localRequest(text: string, rule?: LocalRule) {
     }
   }
 }
+
+// SYNTHETIC "Could someone help me rehearse my presentation in English?"
+// Require the learner's own request immediately followed by a specific
+// practice goal. A translated slide deck or a job listing is not coaching.
+type RehearsalRule = {
+  ask: RegExp;
+  interview: RegExp;
+  presentation: RegExp;
+  meeting?: RegExp;
+};
+const rehearsals: Record<string, RehearsalRule | undefined> = {
+  en: {
+    ask: /^(?:(?:who (?:can|could)|(?:can|could|would) (?:anyone|anybody|someone|somebody|you)) (?:coach (?:me|us) (?:for|on)|teach (?:me|us) (?:how )?to|help (?:me|us) (?:to )?(?:prepare for|practi[cs]e|rehearse))|(?:i|we)['’]d like to (?:practi[cs]e|rehearse)|(?:i|we) need help(?: learning (?:how )?to)?) /,
+    interview: /^(?:answering )?(?:an? |my |our |the )?(?:(?:mock |job |mock job )?interviews?(?: questions)? in english|english (?:job )?interviews?)\b/,
+    presentation: /^(?:an? |my |our |the )?(?:(?:(?:business |work |client )?presentations?|public speaking|present(?:ing)?) in english|english presentations?)\b/,
+    meeting: /^(?:an? |my |our |the )?(?:(?:team |client |business )?meetings? in english|english meetings?)\b/,
+  },
+  es: {
+    ask: /^¿?(?:alguien|quien) (?:me (?:puede|podria) ayudar|(?:puede|podria) ayudarme|me ayuda) a (?:practicar|ensayar|prepararme para) /,
+    interview: /^(?:una |mi |la )?entrevista(?: de trabajo| laboral)? en ingles\b/,
+    presentation: /^(?:una |mi |la )?presentacion en ingles\b/,
+    meeting: /^(?:una |mi |la )?reunion(?: de trabajo)? en ingles\b/,
+  },
+  pt: {
+    ask: /^(?:alguem|quem) (?:(?:pode|poderia) me ajudar|me ajuda) a (?:praticar|treinar|ensaiar|me preparar para) /,
+    interview: /^(?:uma |minha |a )?entrevista(?: de emprego)? em ingles\b/,
+    presentation: /^(?:uma |minha |a )?apresentacao em ingles\b/,
+    meeting: /^(?:uma |minha |a )?reuniao(?: de trabalho)? em ingles\b/,
+  },
+  fr: {
+    ask: /^(?:est-ce que )?(?:quelqu['’]un|qui) (?:peut|pourrait)(?:-il)? m['’]aider a (?:m['’]entrainer pour|me preparer (?:a|pour)|repeter) /,
+    interview: /^(?:un |mon |l['’])entretien(?: d['’]embauche)? en anglais\b/,
+    presentation: /^(?:une |ma |la )presentation en anglais\b/,
+    meeting: /^(?:une |ma |la )reunion en anglais\b/,
+  },
+  it: {
+    ask: /^(?:chi|qualcuno) (?:mi (?:puo|potrebbe) aiutare|(?:puo|potrebbe) aiutarmi) a (?:fare pratica per|prepararmi per|provare|simulare) /,
+    interview: /^(?:un |il |il mio )colloquio(?: di lavoro)? in inglese\b/,
+    presentation: /^(?:una |la |la mia )presentazione in inglese\b/,
+    meeting: /^(?:una |la |la mia )riunione in inglese\b/,
+  },
+  ar: {
+    ask: /^(?:(?:(?:هل (?:يمكن لاحد|يستطيع احد)|من (?:يستطيع|يمكنه)) مساعدتي|(?:من|مين) (?:يقدر |يمكنه |يستطيع )?يساعدني) (?:في |على )?(?:التدرب على|التدريب على|التحضير ل|الاستعداد ل)|كيف (?:اتدرب على|استعد ل)) */,
+    interview: /^(?:ا?ل)?مقابلة(?: عمل| شخصية)? ب(?:اللغة )?الانجليز(?:ية|ي)(?!\p{L})/u,
+    presentation: /^(?:ا?ل)?عرض (?:ال)?تقديمي ب(?:اللغة )?الانجليز(?:ية|ي)(?!\p{L})/u,
+    meeting: /^(?:ا?ل)?اجتماع(?: عمل)? ب(?:اللغة )?الانجليز(?:ية|ي)(?!\p{L})/u,
+  },
+};
+function rehearsalRequest(text: string, lang: string) {
+  const rule = rehearsals[lang];
+  if (!rule || /\b(?:example|translation|ejemplo|exemplo|exemple|esempio|translate|translator|slides?|slide deck|powerpoint|sample answer|my students|my lessons|peer only|no tutors?|practice partner|language exchange|join our)\b|مثال|ترجمة|توظيف|طلابنا|مدرستنا|لمدرستنا|مدرسة خاصة/.test(text)) return;
+  for (const part of text.split(/[.!?。！？؟۔।\n]/u)) {
+    const clause = part.trim();
+    if (clause.length > 160 || /["“”«»:;]/.test(clause)) continue;
+    const ask = rule.ask.exec(clause);
+    if (!ask) continue;
+    const goal = clause.slice(ask[0].length);
+    const need = rule.interview.test(goal) ? "Interviews" :
+      rule.presentation.test(goal) ? "Presentations" :
+      rule.meeting?.test(goal) ? "Meetings" : null;
+    if (need) return { matched: ask[0].trim(), lesson: true, need };
+  }
+}
 // SYNTHETIC "Busco alguien con quien practicar inglés" asks for a person
 // even without the words teacher, tutor or class. Require the language goal
 // in that same construction. A personal update by itself stays in review.
@@ -627,8 +694,8 @@ const practice: Record<string, Practice | undefined> = {
     peer: /^(?:(?:kann|mochte|will) jemand|wer (?:kann|mochte|will)) mit mir (?:auf )?englisch (?:sprechen|uben|reden)\b/,
   },
   ar: {
-    request: /(?:حد|احد|شخص|مين|من) (?:ممكن |يقدر |يستطيع )?(?:يساعدني|يعلمني|يرشح لي|ينصحني)/,
-    goal: /(?:تحسين|اتعلم|اتدرب على|ممارسة|مدرس|معلم|دروس|كورس) (?:اللغة |لغة )?(?:ال)?انجليز/,
+    request: /(?:حد|احد|شخص|مين|من) (?:ممكن |يقدر |يستطيع )?(?:يساعدني|يعلمني|يرشح لي|ينصحني)|^هل (?:يعرف|يرشح) احد (?:لي )?(?=(?:مدرسة?|معلم|استاذ|مدرب) )/,
+    goal: /(?:تحسين|اتعلم|اتدرب على|ممارسة|مدرسة?|معلم|استاذ|مدرب|دروس|كورس) (?:اللغة |لغة )?(?:ال)?انجليز/,
     peer: /^(?:عندكم |في |فيه )?(?:حد|احد) (?:يتدرب|يتمرن) (?:معايا|معي) على المحادثة (?:بال)?انجليز/,
   },
   hi: {
@@ -650,6 +717,7 @@ const practice: Record<string, Practice | undefined> = {
 
 function practiceRequest(text: string, lang: string) {
   const rule = practice[lang];
+  if (lang === "ar" && /مثال|ترجمة|توظيف|طلابنا|مدرستنا|مدرسة خاصة|نعلن عن وظيفة|للعمل معنا/.test(text)) return;
   // Ignore teaching pitches, role-labelled exchanges and quoted examples.
   if (!rule || /\b(?:ad|offering|seeking|example|translation|ejemplo|exemplo|exemple|beispiel)\s*:/u.test(text) ||
     /\b(?:i teach|i charge|my students|my classes|my rates|my lessons|native english speaker|je suis prof|ich biete|mein kurs)\b|有料の|生徒募集中|免费试听|我是老师|انا مدرس|سعر الحصة/.test(text)) return;
@@ -714,7 +782,8 @@ export function classify(
     askingForHelp(requests, lang, !!roman) ?? localRequest(requests, rule);
   // Check joint-practice language even if a broader help expression matched.
   const practiceAsk = !exam ? practiceRequest(requests, lang) : undefined;
-  const local = explicit ?? practiceAsk;
+  const rehearsal = !exam && !exchange ? rehearsalRequest(requests, lang) : undefined;
+  const local = explicit ?? practiceAsk ?? rehearsal;
   // A learner describing why they enrolled and recommending the course
   // is not requesting a tutor. Preserve a separate, present-tense request.
   const courseReview = /\b(?:i|we) (?:joined|took|completed|enrolled in|signed up for) (?:this|the|an?) (?:online |english )?(?:course|class|program|programme)\b/.test(t) &&
@@ -765,8 +834,13 @@ export function classify(
   const peerOnly = peerPractice && !regularPractice;
   // "Work on my spoken English" does not establish a workplace need.
   const workContext = practiceAsk ? requests.replace(/\bwork on (?:my |our )?(?:spoken |conversational )?english\b/g, "") : requests;
-  const active = !peerOnly && (regularPractice || !!exam || ask.test(requests) || !!local?.lesson || invitesReply.test(requests)),
-    professional = !peerPractice && (work.test(workContext) || (!!native &&
+  // These terms refine the goal of a language lesson. They never supply
+  // the learning request itself, e.g. a translator preparing slides.
+  const lesson = !!local?.lesson || ask.test(requests);
+  const presentationGoal = lesson &&
+    /\b(?:prasentation(?:en)?|sunum(?:lar|um|larim|umuz|larimiz)?)\b|عرض تقديمي|प्रेजेंटेशन|प्रस्तुति|پریزنٹیشن|演讲|プレゼン/u.test(workContext);
+  const active = !peerOnly && (regularPractice || !!exam || lesson || invitesReply.test(requests)),
+    professional = !peerPractice && (!!rehearsal?.need || presentationGoal || (lesson && /ビジネス英語|\bstaff\b/.test(workContext)) || work.test(workContext) || (!!native &&
       /serviciu|interviu|prace|pohovor|δουλεια|συνεντευξη|munka|allasinterju|jobb|arbejd|tyo|работа|интервю|posao|delo|sluzbo|feina|darb/.test(requests)) || /assessment|diagnostic|workshop/.test(requests));
   const learn =
     /learn|improv|speak|practi|fluenc|pronuncia|master|confidence|better|mejorar|aprender|melhorar|estudar|apprendre|ameliorer|lernen|migliorare|imparare|leren|naucz|تعلم|تحسين|सीख|سیکھ|শিখ|கற்க|నేర్చు|ogren|یاد|учить|улучш|вивч|学|배우|hoc|เรียน|belajar/;
@@ -811,11 +885,14 @@ export function classify(
   const stale = age !== null && age > limit;
   const request = !!exam || !!local || (!!m && signal);
   const demand = request && lang !== "und" && !blocked && !invalid && !missingDate && !stale;
-  const team =
-    /team|company|employees|staff|corporat|equipo|empresa|equipe/.test(requests);
-  const need = exam ? "Exam preparation" : /interview|entrevista|entretien|colloquio|interviu|pohovor|συνεντευξη|allasinterju|jobbintervju|jobsamtale|tyohaastattelu|интервю|razgovor za|darbo pokalbi|intervij|مقابلة عمل|انترفيو|面试|面接|انٹرویو/.test(requests)
+  // A team meeting describes the setting. The learner may still be one
+  // person, whereas "training for our team" identifies the group itself.
+  const team = /team|company|employees|staff|corporat|equipo|empresa|equipe/.test(
+    requests.replace(/\bteam(?:['’]s)? meetings?\b/g, "meetings"),
+  );
+  const need = exam ? "Exam preparation" : rehearsal?.need ?? (/interview|entrevista|entretien|colloquio|interviu|pohovor|συνεντευξη|allasinterju|jobbintervju|jobsamtale|tyohaastattelu|интервю|razgovor za|darbo pokalbi|intervij|مقابلة عمل|انترفيو|面试|面接|انٹرویو/.test(requests)
     ? "Interviews"
-    : /presentation|presenta/.test(requests)
+    : presentationGoal || /presentation|presenta/.test(requests)
       ? "Presentations"
       : /meeting|reunion/.test(requests)
         ? "Meetings"
@@ -825,7 +902,7 @@ export function classify(
             ? "Workplace communication"
             : active
               ? "Lessons"
-              : "General English";
+              : "General English");
   const service =
     !demand || !professional || exchange
       ? null

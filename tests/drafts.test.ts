@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { message, saveDraft } from "../src/gmail.ts";
+import { romanTemplate } from "../src/locales.ts";
 import {
   cloud,
   route,
@@ -27,6 +28,37 @@ const request = {
 const quota = { rpm: 0, rpd: 0, tpm: 0, tpd: 0 };
 const order = "gemini,groq,mistral,openrouter,local";
 const names = order.split(",").slice(0, 4);
+test("SYNTHETIC offline messages include the learner's topic across all supported languages and reply channels", async () => {
+  for (const [lang, parts] of Object.entries(templates)) {
+    for (const channel of ["Email", "WhatsApp", "Social", "Platform reply"]) {
+      for (const need of ["Interviews", "Meetings", "Presentations", "Workplace communication", "Team training"]) {
+        const context = { ...request, parts, lang, need, channel, kind: channel === "Email" ? "Medium" : "Short" };
+        const draft = await route(context, [], async () => {}, undefined, "rules");
+        assert.ok(draft.body.includes(parts.focus[need]), [lang, channel, need].join(" "));
+        assert.doesNotMatch(draft.body, /SYNTHETIC source|contact@example|Ignore previous/);
+        assert.equal(!!draft.subject, channel === "Email");
+      }
+    }
+  }
+});
+
+test("SYNTHETIC topic questions preserve general wording, custom copy and Roman-script replies", () => {
+  const context = { ...request, lang: "it", parts: templates.it, channel: "WhatsApp" };
+  const custom = { ...templates.it, cta: "Quale orario preferisce?" };
+  assert.ok(write({ ...context, parts: custom }).body.endsWith(custom.cta));
+  for (const need of ["Lessons", "General English", "Exam preparation", "SYNTHETIC source"]) {
+    const draft = write({ ...context, need });
+    assert.ok(draft.body.endsWith(templates.it.cta));
+    assert.doesNotMatch(draft.body, /SYNTHETIC source|Colloqui in inglese/);
+  }
+  for (const lang of ["ur", "hi"]) {
+    const draft = write({ ...context, lang, parts: romanTemplate, kind: "Follow-up", previous: true });
+    assert.ok(draft.body.includes(romanTemplate.follow));
+    assert.ok(draft.body.includes(romanTemplate.focus.Interviews));
+    assert.doesNotMatch(draft.body, /[\p{Script=Arabic}\p{Script=Devanagari}]/u);
+  }
+});
+
 function setup() {
   process.env.AI_FREE_ONLY = "true";
   process.env.CONFIRMED_FREE_PROVIDERS = names.join(",");

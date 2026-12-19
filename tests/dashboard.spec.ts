@@ -177,9 +177,9 @@ test("SYNTHETIC reconnect, duplicate search, service review and false positive",
   await expect(drawer).toContainText("Publication date unavailable");
   await expect(drawer.locator(".msg")).toHaveCount(0);
   await expect(drawer.getByRole("button", { name: "Assign service" })).toBeDisabled();
-  await drawer.getByRole("combobox").selectOption("professional");
+  await drawer.getByRole("combobox", { name: /before assigning a service/ }).selectOption("professional");
   await drawer.getByRole("button", { name: "Assign service" }).click();
-  await expect(drawer.getByRole("combobox")).toHaveCount(0);
+  await expect(drawer.getByRole("combobox", { name: /before assigning a service/ })).toHaveCount(0);
   await drawer.getByRole("button", { name: "Flag as false positive" }).click();
   await drawer.getByRole("button", { name: "Reject lead" }).click();
   await expect(drawer).toHaveCount(0);
@@ -230,4 +230,43 @@ test("SYNTHETIC author profile needs explicit permission before drafting", async
   await expect(drawer.getByRole("textbox")).toHaveCount(0);
   await expect(drawer.getByRole("link")).toHaveCount(0);
   await expect(grant).toHaveCount(0);
+});
+
+test("SYNTHETIC manual reply and new email draft stay in review on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const nonce = randomUUID().slice(0,8);
+  const seed = await page.request.post("/api/action", {headers: {"X-ETC":"1"}, data: {
+    action: "import", source: "manual", item: {synthetic:true, url:"https://board.fixture.invalid/thread/"+nonce,
+      text:"SYNTHETIC " + nonce + ". I need help practising English for my job interview next week."}
+  }});
+  expect(seed.ok()).toBe(true);
+  await page.goto("/#leads");
+  await page.locator(".row",{hasText:nonce}).click();
+  const drawer=page.getByRole("dialog");
+  const select=drawer.getByLabel("Add a verified contact or reply");
+  await select.selectOption("Platform reply");
+  const submit=drawer.getByRole("button",{name:"Save and prepare draft"});
+  await expect(submit).toBeDisabled();
+  await drawer.getByLabel("How did the learner invite this reply?").fill("SYNTHETIC replies invited on the original thread");
+  await expect(submit).toBeEnabled();
+  await page.screenshot({path:".work/reply-phone.png"});
+  await submit.click();
+  await expect(drawer.getByLabel("Review draft")).toHaveValue(/.{20}/);
+  await expect(drawer.getByRole("link")).toHaveCount(0);
+  await expect(select.locator("option[value='Platform reply']")).toHaveCount(0);
+  await select.selectOption("Email");
+  await drawer.getByLabel("Learner’s email").fill("first@fixture.invalid");
+  await drawer.getByLabel("How did the learner invite this contact?").fill("SYNTHETIC previous address");
+  await drawer.getByLabel("Learner’s email").fill(nonce+"@fixture.invalid");
+  await expect(drawer.getByLabel("How did the learner invite this contact?")).toHaveValue("");
+  await expect(submit).toBeDisabled();
+  await drawer.getByLabel("How did the learner invite this contact?").fill("SYNTHETIC requested email during review");
+  await submit.click();
+  await expect(drawer.locator(".reach.Email textarea")).toHaveValue(/.{20}/);
+  await expect(drawer.getByRole("link")).toHaveCount(0);
+  await expect(drawer.getByRole("button",{name:"Approve draft"})).toHaveCount(2);
+  await drawer.getByRole("button",{name:"Close"}).click();
+  await page.goto("/#dm");
+  await expect(page.locator(".row",{hasText:nonce})).toContainText("Reply on original post");
+  await expect(page.locator(".row",{hasText:nonce}).getByRole("link")).toHaveCount(0);
 });

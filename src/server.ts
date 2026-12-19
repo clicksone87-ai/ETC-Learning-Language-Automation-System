@@ -17,11 +17,11 @@ import {
 } from "./db.ts";
 import { nextPollSQL } from "./usage.ts";
 import { searchTopics } from "./topics.ts";
-import { sha, itemSchema } from "./intent.ts";
+import { sha, itemSchema, refusesContact } from "./intent.ts";
 import { action, dataset, id, providers, mailboxConfigured } from "./workflow.ts";
 import { ingest } from "./ingest.ts";
 import { health, missing, meter } from "./adapters.ts";
-import { dmLink, gmailLink, platform, safeProfile, whatsappLink } from "./contacts.ts";
+import { dmLink, gmailLink, platform, requestLink, safeProfile, whatsappLink } from "./contacts.ts";
 const env = process.env;
 function dailyTarget() {
   const value = Number(env.DAILY_QUALIFIED_TARGET);
@@ -258,7 +258,7 @@ export function app() {
           (select count(*)::int from opportunities x where x.contacted_at is not null and not x.synthetic) contacted,
           count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='WhatsApp'))::int whatsapp,
           count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Email'))::int email,
-          count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Social'))::int dm
+          count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel in ('Social','Platform reply')))::int dm
          from leads o join opportunities review on review.id=o.id where ${real}`,
       ),
       one(pool, `select count(*)::int qualified,
@@ -304,7 +304,7 @@ export function app() {
   const tabs: Record<string, string> = {
     leads: "o.removed_at is null and o.contacted_at is null",
     whatsapp: "o.removed_at is null and o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='WhatsApp')",
-    dm: "o.removed_at is null and o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Social')",
+    dm: "o.removed_at is null and o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel in ('Social','Platform reply'))",
     email: "o.removed_at is null and o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Email')",
     contacted: "o.contacted_at is not null",
   };
@@ -319,7 +319,10 @@ export function app() {
     const data = await rows(
       pool,
       `select o.id,o.created,o.country,o.author,o.contacted_at,o.removed_at,o.synthetic,o.source,o.source_name,
-        o.language,o.need,o.score,o.reasons,o.published,o.qualified as current,review.demand_confirmed_at,k.id service,left(o.body,1500) body,o.url,
+        o.language,o.need,o.score,o.reasons,o.published,o.qualified as current,review.demand_confirmed_at,k.id service,o.body,o.url,
+        (not coalesce(contact_suppressed(o.url),false) and not exists(
+          select 1 from channels ch where ch.opportunity=o.id and not (ch.allowed or ch.needs_permission)
+        )) as reviewable,
         coalesce((select json_agg(json_build_object('id',h.id,'channel',h.channel,'ref',h.contact_ref,
           'allowed',coalesce(h.allowed and o.qualified,false),'needsPermission',h.needs_permission and o.qualified,'draft',
           (select json_build_object('id',x.id,'subject',x.subject,'body',x.body,'status',x.status,
@@ -327,7 +330,7 @@ export function app() {
            from communication_drafts x left join communication_reviews v on v.draft=x.id
            where x.channel_id=h.id and x.status<>'Revoked' and h.allowed and o.qualified and k.id is not null
            order by x.id desc limit 1)) order by h.channel)
-          from channels h where h.opportunity=o.id and h.channel in ('WhatsApp','Email','Social')),'[]') channels,
+          from channels h where h.opportunity=o.id and h.channel in ('WhatsApp','Email','Social','Platform reply')),'[]') channels,
         count(*) over()::int total
        from leads o join opportunities review on review.id=o.id left join valid_services k on k.id=o.service
        where ($3::boolean or not o.synthetic) and ${p.tab === "contacted" ? "true" : "o.qualified"} and ${tabs[p.tab]}
@@ -342,6 +345,9 @@ export function app() {
     res.json(
       data.map((r) => ({
         ...r,
+        body: r.body.slice(0,1500),
+        reviewable: !!(r.reviewable && r.current && !r.contacted_at && !r.removed_at && !refusesContact(r.body)),
+        url: r.reviewable ? requestLink(r.url) : null,
         channels: r.channels.map((h: any) => {
           const body = h.draft?.correction ?? h.draft?.body ?? "";
           return {
@@ -353,7 +359,9 @@ export function app() {
                 ? whatsappLink(h.ref, body)
                 : h.channel === "Email"
                   ? gmailLink(h.ref, h.draft?.subject ?? "", body)
-                  : safeProfile(h.ref) ? dmLink(h.ref, body) : null,
+                  : h.channel === "Platform reply"
+                    ? (h.ref === r.url && r.reviewable ? requestLink(r.url) : null)
+                    : safeProfile(h.ref) ? dmLink(h.ref, body) : null,
           };
         }),
       })),

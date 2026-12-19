@@ -109,6 +109,48 @@ const preparation: Record<string, string[]> = {
   id: ["cari tutor IELTS", "butuh guru untuk persiapan TOEFL", "ingin latihan wawancara kerja dalam bahasa Inggris"],
 };
 
+// Short conversational wording for post search. Long exact sentences and
+// contact suffixes frequently miss the learner's own words on these routes.
+const practice: Record<string, string> = {
+  en: "practice English", es: "practicar inglés", pt: "praticar inglês",
+  fr: "pratiquer mon anglais", de: "Englisch üben", it: "praticare inglese",
+  nl: "Engels oefenen", pl: "ćwiczyć angielski", ar: "أمارس الإنجليزية",
+  hi: "अंग्रेजी बोलना सीखना", ur: "انگلش بولنا سیکھنا", bn: "ইংরেজি বলতে শিখতে চাই",
+  ta: "ஆங்கிலம் பேச கற்க", te: "ఇంగ్లీష్ మాట్లాడటం నేర్చుకోవాలి",
+  tr: "İngilizce pratik yapmak", fa: "تمرین مکالمه انگلیسی",
+  ru: "практиковать английский", uk: "практикувати англійську",
+  zh: "想练英语口语", ja: "英会話を練習したい", ko: "영어 회화 연습",
+  vi: "luyện nói tiếng Anh", th: "ฝึกพูดภาษาอังกฤษ", id: "latihan bahasa Inggris",
+  ro: "să exersez engleza", cs: "procvičit angličtinu", el: "εξάσκηση στα αγγλικά",
+  hu: "angolul gyakorolni", sv: "öva engelska", da: "øve engelsk", no: "øve på engelsk",
+  fi: "harjoitella englantia", bg: "да упражнявам английски", hr: "vježbati engleski",
+  sr: "vežbati engleski", sk: "precvičiť angličtinu", sl: "vaditi angleščino",
+  ca: "practicar anglès", lt: "praktikuoti anglų kalbą", lv: "praktizēt angļu valodu",
+};
+export const conversationPhrases = [
+  ...Object.values(practice),
+  ...Object.values(requests).map(([, tutor]) => tutor),
+  ...european.map(({ seed: [, , prefix, , tutor] }) => prefix + " " + tutor),
+];
+
+// Use direct requests for work and presentation support in web searches.
+const workplace: Record<string, string[]> = {
+  en: ["I need an English tutor for presentations", "looking for a business English tutor",
+    "I want to practice speaking English at work", "need English coaching for client calls"],
+  es: ["necesito practicar presentaciones en inglés", "busco profesor de inglés para el trabajo"],
+  pt: ["preciso treinar apresentações em inglês", "procuro aulas de inglês para o trabalho"],
+  it: ["cerco un insegnante di inglese per le presentazioni", "cerco un insegnante di inglese per lavoro"],
+  ar: ["أبحث عن مدرس إنجليزي للتدرب على عرض تقديمي", "أبحث عن مدرس إنجليزي للعمل"],
+  fr: ["je cherche un prof d’anglais pour mes présentations", "je cherche un prof d’anglais pour le travail"],
+  de: ["ich suche einen Englischlehrer für Präsentationen", "ich suche Englischunterricht für den Beruf"],
+  tr: ["sunumlar için İngilizce öğretmeni arıyorum", "iş için İngilizce öğrenmek istiyorum"],
+  hi: ["प्रेजेंटेशन के लिए इंग्लिश टीचर चाहिए", "काम के लिए इंग्लिश टीचर चाहिए"],
+  ur: ["پریزنٹیشن کے لیے انگلش ٹیچر چاہیے", "کام کے لیے انگلش ٹیچر چاہیے"],
+  zh: ["想找英语老师帮我练习演讲", "想找商务英语老师"],
+  ja: ["プレゼンの練習ができる英語の先生を探しています", "ビジネス英語の先生を探しています"],
+};
+export const workplacePhrases = Object.values(workplace).flat();
+
 export const learnerQueries = Object.entries(requests).flatMap(([lang, [goal, tutor, lessons]]) =>
   [goal, tutor, tutor + " WhatsApp", tutor + " gmail.com", lessons + " online", ...preparation[lang]]
     .map(phrase => ({ lang, phrase }))).concat([
@@ -127,6 +169,10 @@ export const learnerQueries = Object.entries(requests).flatMap(([lang, [goal, tu
   { lang: "ar", phrase: "أبحث عن شريك لممارسة الإنجليزية" },
   { lang: "en", phrase: "English speaking partner WhatsApp" },
 ]);
+for (const [lang, phrase] of Object.entries(practice))
+  learnerQueries.push({ lang, phrase });
+for (const [lang, terms] of Object.entries(workplace))
+  for (const phrase of terms) learnerQueries.push({ lang, phrase });
 
 for (const { seed: [lang, , prefix, , tutor], exam } of european) {
   for (const phrase of [exam, exam.replace("IELTS", "TOEFL"),

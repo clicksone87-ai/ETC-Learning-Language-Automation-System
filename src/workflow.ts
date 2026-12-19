@@ -1,7 +1,7 @@
-import { emailAddress, safeProfile } from "./contacts.ts";
+import { emailAddress, requestLink, safeProfile } from "./contacts.ts";
 import { z } from "zod";
 import { romanTemplate } from "./locales.ts";
-import { sha, itemSchema, romanLanguage } from "./intent.ts";
+import { sha, itemSchema, refusesContact, romanLanguage } from "./intent.ts";
 import { ingest } from "./ingest.ts";
 import { parseCSV, missing } from "./adapters.ts";
 import { one, rows, check, audit, enqueue, ledgerTx, type DB } from "./db.ts";
@@ -299,15 +299,20 @@ export async function action(d: DB, a: any) {
         [id.parse(a.id)],
       );
       break;
+    case "addContact":
     case "permission": {
-      const { lead, type, evidence, contact: raw } = z
+      const adding = key === "addContact";
+      const { lead, type, evidence, contact: raw, expectedChannel } = z
         .object({
           lead: id,
           type: channel,
           evidence: note,
-          contact: z.string().trim().min(3).max(180),
+          contact: z.string().trim().min(3).max(1800),
+          expectedChannel: id.optional(),
         })
         .parse(a);
+      check(type === "Platform reply" || raw.length <= 180, "Contact is too long");
+      if (adding) check(["Email","WhatsApp","Social","Platform reply"].includes(type), "Choose a supported channel");
       let contact = raw;
       if (type === "Email") check(emailAddress.safeParse(contact).success, "Enter one valid email address");
       if (type === "WhatsApp" || type === "Phone") {
@@ -317,10 +322,20 @@ export async function action(d: DB, a: any) {
       }
       const allowed = await one(
         d,
-        "select o.id,l.qualified,l.service from opportunities o join leads l on l.id=o.id where o.id=$1 and l.active_evidence for update of o",
+        "select o.id,l.qualified,k.id service,l.url,l.body,o.contacted_at from opportunities o join leads l on l.id=o.id left join valid_services k on k.id=l.service where o.id=$1 and l.active_evidence for update of o",
         [lead],
       );
       check(allowed, "This record is closed");
+      check(!refusesContact(allowed.body), "The request declines contact");
+      if (adding || expectedChannel || type === "Platform reply") {
+        check(allowed.qualified && !allowed.contacted_at, "Only open learner requests can be contacted");
+      }
+      if (type === "Platform reply")
+        check(requestLink(allowed.url) === raw, "Use the original request link");
+      if (adding || type === "Platform reply") {
+        check(!await one(d, "select 1 where contact_suppressed($2) or exists(select 1 from channels where opportunity=$1 and not (allowed or needs_permission))", [lead,allowed.url]),
+          "A channel is blocked or withdrawn");
+      }
       check(
         !(await one(d, "select 1 where contact_suppressed($1)", [
           contact,
@@ -328,7 +343,10 @@ export async function action(d: DB, a: any) {
         "Contact is suppressed",
       );
       if (type === "Social") check(safeProfile(contact), "Enter a public social profile");
-      const pending = await one(d, "select 1 from channels where opportunity=$1 and channel=$2 and needs_permission", [lead,type]);
+      const existing = await one(d, "select id,contact_ref,needs_permission from channels where opportunity=$1 and channel=$2", [lead,type]);
+      if (adding) check(!existing, "Channel already exists. Refresh the request.");
+      if (expectedChannel) check(existing?.id === expectedChannel && existing.needs_permission &&
+        existing.contact_ref === raw, "The contact changed. Review the request again.");
       const row = await one(
         d,
         "insert into contact_channels(opportunity,channel,contact_ref) values($1,$2,normalized_contact($3)) on conflict(opportunity,channel) do update set contact_ref=excluded.contact_ref returning id",
@@ -346,8 +364,10 @@ export async function action(d: DB, a: any) {
         "update opportunities set stage='Contactable' where id=$1",
         [lead],
       );
-      if (pending && allowed.qualified && allowed.service)
+      if ((existing?.needs_permission || adding) && allowed.qualified && allowed.service) {
+        check(await one(d, "select 1 from channels where id=$1 and allowed", [row.id]), "Contact unavailable");
         await enqueue(d,"writing",{lead,channelId:row.id,kind:type === "Email" ? "Medium" : "Short"},"permission:"+row.id,4);
+      }
       ref = String(lead);
       break;
     }

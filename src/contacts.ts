@@ -41,6 +41,13 @@ const redditUser = /^https:\/\/(?:www\.)?reddit\.com\/(?:user|u)\/([\w-]{3,20})\
 const xUser = /^https:\/\/(?:www\.)?(?:x|twitter)\.com\/\w{1,15}\/?$/i;
 const telegramUser = /^https:\/\/(?:www\.)?(?:t|telegram)\.me\/\w{1,32}\/?$/i;
 const directProfiles: Record<string, RegExp | undefined> = {
+  "facebook.com": /^https:\/\/(?:www\.)?facebook\.com\/(?!(?:groups|watch|messages|marketplace|help|share|login|reel|story|posts|photo)(?:\/|$))(?:[a-z0-9.]+\/?|profile\.php\?id=\d+)$/i,
+  "fb.com": /^https:\/\/(?:www\.)?fb\.com\/[a-z0-9.]+\/?$/i,
+  "m.me": /^https:\/\/m\.me\/[\w.]+\/?$/i,
+  "linkedin.com": /^https:\/\/(?:www\.)?linkedin\.com\/in\/[\w-]+\/?$/i,
+  "bsky.app": /^https:\/\/bsky\.app\/profile\/[\w.:-]+\/?$/i,
+  "news.ycombinator.com": /^https:\/\/news\.ycombinator\.com\/user\?id=[\w-]+$/i,
+  "ell.stackexchange.com": /^https:\/\/ell\.stackexchange\.com\/users\/\d+(?:\/[-\w]+)?\/?$/i,
   "instagram.com": instagram,
   "ig.me": /^https:\/\/(?:www\.)?ig\.me\/m\/[\w.]{1,30}\/?$/i,
   "reddit.com": redditUser,
@@ -49,6 +56,27 @@ const directProfiles: Record<string, RegExp | undefined> = {
   "t.me": telegramUser,
   "telegram.me": telegramUser,
 };
+// Only a direct, stored public request can be a manual reply destination.
+// Do not follow search redirects or turn a search page into a contact.
+export function requestLink(ref?: string | null): string | null {
+  if (!ref || ref.length > 1800 || /[\s\\]|%2e|\/\.{1,2}(?:\/|$)/i.test(ref)) return null;
+  try {
+    const u = new URL(ref);
+    const path = decodeURIComponent(u.pathname);
+    const host = u.hostname.replace(/\.$/, "");
+    if (u.protocol !== "https:" || canonical(ref) !== ref || u.pathname === "/" || safeProfile(ref) ||
+        /(^|\.)(wa\.me|whatsapp\.com|m\.me|ig\.me|messenger\.com|mail\.google\.com|t\.me|telegram\.me|bit\.ly|t\.co)$/i.test(host) ||
+        /\/(?:messages?|messaging|direct|compose|send|chat|intent|profile\.php|redirect|goto|search|out|url)(\/|$)/i.test(path) ||
+        /(^|\.)facebook\.com$/.test(host) && !/\/(?:posts|permalink|videos|reel)\/|^\/(?:story|permalink|photo)\.php$/i.test(path) ||
+        /(^|\.)(x\.com|twitter\.com)$/.test(host) && !/\/status\/\d+/i.test(path) ||
+        /(^|\.)instagram\.com$/.test(host) && !/^\/(?:p|reel|tv)\/[\w-]+$/i.test(path) ||
+        /(^|\.)reddit\.com$/.test(host) && !/\/comments\//i.test(path) ||
+        host === "bsky.app" && !/^\/profile\/[^/]+\/post\/[\w-]+$/i.test(path) ||
+        /\.(localhost|internal|local|lan|home|onion)\.?$/i.test(u.hostname) ||
+        /(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com)\.?$/i.test(u.hostname)) return null;
+    return ref;
+  } catch { return null; }
+}
 export function safeProfile(ref: string) {
   try {
     if (/[\s\\]|\/\.{1,2}(?:\/|$)|%2e/i.test(ref)) return false;
@@ -56,7 +84,7 @@ export function safeProfile(ref: string) {
     const direct = directProfiles[u.hostname.replace(/^www\./, "")];
     if (direct && !direct.test(ref)) return false;
     return u.protocol === "https:" && !!canonical(ref) &&
-      !u.hash && (!u.search || (u.pathname === "/profile.php" && /^\?id=\d+$/.test(u.search))) &&
+      !u.hash && (!u.search || (u.hostname === "news.ycombinator.com" && !!direct) || (u.pathname === "/profile.php" && /^\?id=\d+$/.test(u.search))) &&
       !/\.(localhost|internal|local|lan|home)$/.test(u.hostname) &&
       (platform(ref) !== "Social" || /^\/(?:@|u\/)[\w.-]+\/?$/.test(u.pathname));
   } catch {
