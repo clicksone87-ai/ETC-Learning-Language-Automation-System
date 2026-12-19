@@ -12,7 +12,8 @@ import type { Parts } from "./writer.ts";
 
 export const UA = "ETC-CompanyProspects/1.0 (+https://www.evolvingtheconversation.com)";
 export const DAILY_PROSPECTS = 250;
-const BATCH = 30, CONCURRENCY = 5, PAGE_BYTES = 1_000_000, PER_AREA = 3000;
+// Live 19 Dec: about half of mapped sites refuse, time out or no longer exist, so check 60 per batch.
+const BATCH = 60, CONCURRENCY = 10, PAGE_BYTES = 1_000_000, PER_AREA = 3000;
 
 // Countries where English is not the first language. Category tags are OSM keys.
 export const countries = [
@@ -331,7 +332,7 @@ export async function companiesJob(d: DB, net: Net = live, synthetic = false, bu
   let collected = 0, failure: string | undefined;
   // Many areas list no places. Keep collecting for up to 60 s until a full batch is
   // queued; the website budget below shrinks so the job stays inside the four-minute lease.
-  for (let tries = 0; (queue.n + collected < 300 || queue.areas < 6) && tries < 8; tries++) {
+  for (let tries = 0; (queue.n + collected < 2 * BATCH || queue.areas < 3) && tries < 8; tries++) {
     if (tries && (queue.n + collected >= BATCH || performance.now() - start > 60_000)) break;
     const added = await collect(d, net, synthetic).catch(e => { failure = /^HTTP \d{3}$/.test(e.message) ? e.message : "Place collection failed"; return undefined; });
     if (added === undefined) break;
