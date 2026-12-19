@@ -1,6 +1,22 @@
 # ETC takeover
 
-## Latest · 19 December 2026 · 18:49 PKT · Codex coordinator
+## Latest · 19 December 2026 · 19:23 PKT · Codex coordinator
+
+Application 439ff1f, migration 022. All 13 containers running, both heartbeats fresh, discovery enabled and paused=false. First scheduled job after the worker switch completed at 19:23 PKT on DuckDuckGo with zero results. Windows reporter recorded the 19:19 interval and scheduled 19:49. IMAP rechecked read-only at 19:20 with zero drafts, 28 pending local drafts and no queued Gmail job. No messages sent. Final privacy review found no additional substantial issue. The 19:22 rolling sample contained 3,069 results, 1,134 fresh unique observations, 12 machine-qualified candidates, seven service matches and zero permitted contacts. Dashboard 25 open, including six historical opaque links. See README.md for reviewed replies, docs/testing-report.md for results and docs/lead-operations.md for the provider waits. Next verify the scheduled Tavily retry and compare a full day on 022 before crediting any gain. Do not infer permission from a contact hint.
+
+## 19 December 2026 · 19:18 PKT · Codex coordinator
+
+Application 439ff1f and migration 022 are live. Switched scrapers, web and worker between jobs. npm ci, build, 145 isolated Node, 15 isolated Python, 4 Chromium and audit passed. Four private backup hashes verified. Live Chromium matched 25 candidates, 19 direct review URLs and seven profiles needing permission. Zero permitted contacts, Gmail configured. No live write to Gmail. Worker healthy and discovery enabled. A bounded Bluesky Jetstream public pilot yielded no candidate among 12,736 messages so it has not been left running. Verify upcoming scheduled jobs and keep provider waits.
+
+## 19 December 2026 · 19:11 PKT · Codex coordinator
+
+Implemented new dashboard contact and manual reply paths, targeted multilingual search, classification, draft and scraper fixes. Independent reviewers found date, destination and revocation cases. Correcting these with migration 022 and regression coverage. First browser run pending, first Node run exposed an earlier refusal safeguard in a new test, corrected assertion. 15 offline scraper tests passed after rejecting conflicting legacy dates. No deployment yet. Preserve 7-day social and 14-day web rules.
+
+## 19 December 2026 · 18:59 PKT · Codex coordinator
+
+Owner requests more genuine learner enquiries, personal drafts for Gmail and WhatsApp and manual source replies. Preserving the running services, manual approval, suppression and 7-day social and 14-day web limits. Read-only discovery, qualification and drafts reviews in progress. Check live coverage and approved public source options before edits.
+
+## 19 December 2026 · 18:49 PKT · Codex coordinator
 
 Updated docs/hr-update.md, PROGRESS.md and docs/testing-report.md with the final release evidence and four scheduled report submissions through 18:49 PKT. The 18:49 PKT dashboard shows 25 open, 12 machine-qualified in 24 hours, zero confirmed and zero permitted contacts. The last scheduled report matched the live dashboard. A fresh sign-in remains untested. No application or schedule changes.
 

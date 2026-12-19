@@ -1,5 +1,17 @@
 # Benchmarks · 19 December 2026
 
+## Latest dashboard snapshot · 19 December at 19:22 PKT
+
+In the last 24 hours, 831 discovery runs included 21 failures. The system fetched 3,069 results. Of 1,485 accepted observations, 336 were duplicates. Among 1,149 unique observations, 1,134 remained fresh. Twelve passed automated checks, seven matched a service and none had permission. The same 16 records had contact hints and no qualifying request. This mixed-version sample is a baseline for the next observation period.
+
+## Evening cohort · 19 December at 18:58 PKT
+
+Replayed `node scripts/yield.ts 2026-12-19T13:58:00Z` before and after updating the matching rules. The 24 hours included 813 runs, 20 failures and 3,026 fetched results. Of 1,447 accepted observations, 332 were duplicates, leaving 1,115 unique items, 1,100 still fresh at cutoff. Twelve met the automated criteria on both versions, seven with a service match. None had an explicit publication date or a permitted contact. All 16 records with contact hints came from searches. Seven lacked a clear request and nine met exclusions. No hint belonged to a qualified candidate. The target remains 250 per rolling day.
+
+Replay evaluates stored records. It cannot recover results excluded upstream or predict new searches. The live open count of 25 at 19:19 PKT spans multiple days and includes six older opaque search links.
+
+A bounded read of [Bluesky Jetstream](https://bsky.network/docs/jetstream/) used the public post collection and commit filter. A 20-second connection check observed 731 posts. A longer sample stopped at the 13.5 MB transfer cap after about 298 seconds with 12,736 non-deleted text records. Neither sample contained a qualifying recent learner request. No post contents, URLs or contact details were saved. The sample does not estimate a daily rate. The normal targeted Bluesky connector remains active.
+
 ## Afternoon cohort · 19 December at 15:55 PKT
 
 `node scripts/yield.ts 2026-12-19T10:55:00Z` covered 686 attempts including 18 failures. Of 2,502 fetched records, 1,166 were accepted and 257 were duplicates. There were 909 unique observations, 897 fresh at the cutoff. Of these, 660 had no clear request, 231 met exclusion rules, and six expressed demand. Five passed the current threshold, three for exams and two for workplace needs. Three had a service match. None of the five had an explicit publication timestamp. Their age evidence relied on existing week-filtered web searches. No one was reviewer-confirmed or eligible for contact. Eleven observations contained email or phone hints, with no qualifying request among them.

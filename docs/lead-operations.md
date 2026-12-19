@@ -1,6 +1,16 @@
 # Local discovery and contact status · 19 December 2026
 
-The local application is running through migration 021. [Open the dashboard](http://localhost:4317/#overview). The owner lowered the experimental daily target to **250**. This is a target for unique current candidates first seen in a rolling 24 hours. The calendar card uses Pakistan time. Confirmation requires a reviewer. Permission requires evidence for the specific channel. An old draft, a profile, a shared language or a phone code cannot establish a person's current interest.
+The local application is running through migration 022. [Open the dashboard](http://localhost:4317/#overview). The owner lowered the experimental daily target to **250**. This is a target for unique current candidates first seen in a rolling 24 hours. The calendar card uses Pakistan time. Confirmation requires a reviewer. Permission requires evidence for the specific channel. An old draft, a profile, a shared language or a phone code cannot establish a person's current interest.
+
+## Evening check · 19 December at 19:20 PKT
+
+The [Leads tab](http://127.0.0.1:4317/#leads) contained 25 open candidates. Nineteen had direct source links for review, including seven with profiles pending permission. Six were older results with opaque Google redirects and no alternative stored source URL. No historic decisions were rewritten. No email, phone, direct message or thread was approved for contact. Read-only IMAP opened the configured Drafts folder at 19:20 PKT with zero messages. The 28 older local drafts are separate. No Gmail jobs were due.
+
+Use **Open original post** to check the date, authorship, need and invitation. If the learner invites a reply on that post, choose **Reply on original post** in the contact selector and record the invitation. If the learner explicitly offered an address or number for this request, use that channel. After service review and approval the dashboard can prefill WhatsApp, save an email via IMAP or provide approved text for a manual platform reply. Record contact only after communicating.
+
+The earlier 24-hour sample had 38 empty Facebook searches and no fresh Instagram posts among 720 results, 90 of which were dated. Prior Facebook empty responses could conceal iterator errors. The update propagates those failures and accepts alternate Instagram dates only with matching post identity. No live recovery is assumed. SearXNG's upstream challenge and the Reddit and Telegram deferral remain. Tavily succeeded five times before the generic failure at 19:05 PKT. Its retry is scheduled for 19:35 PKT. The recorded category cannot identify a quota, account or transport cause.
+
+Reviewed [Meta's SDK](https://github.com/meta/facebook-python-business-sdk), [PRAW for Reddit](https://praw.readthedocs.io/en/stable/getting_started/quick_start.html), [Tweepy for X](https://docs.tweepy.org/en/stable/authentication.html) and [Instaloader's rate guidance](https://instaloader.github.io/troubleshooting.html). Open-source clients do not supply account permissions or unlimited platform access. No new credentials or paid services were added. The [public Jetstream sample](benchmark-report.md) produced zero qualified records.
 
 ## Afternoon check · 19 December at 16:05 PKT
 

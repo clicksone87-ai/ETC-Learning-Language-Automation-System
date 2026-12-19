@@ -2,6 +2,12 @@
 
 On TAKE OVER read [the workflow](docs/etc-agent-workflow.md) and [current checkpoint](HANDOFF.md) before editing. Earlier dated entries below describe older builds.
 
+## Reviewed replies and discovery · 19 December 2026
+
+Release 439ff1f is live on migration 022. **Leads** can now record a permitted contact or a manual reply on the exact original post. Drafts use the requested topic, and approval remains separate from sending. Changed discovery searches, removed opaque Google redirects from future matches and hardened Facebook errors and Instagram publication-date handling. All 40 languages remain enabled. Local status reporting continued during the change.
+
+The build, 145 isolated application tests, 15 scraper tests, four browser tests, audit and live checks passed. See [testing](docs/testing-report.md), [benchmarks](docs/benchmark-report.md) and [source and mailbox status](docs/lead-operations.md). At 19:19 PKT 25 candidates were open and 12 met automated checks in the last 24 hours. Nineteen had review links, seven had unverified profiles, none had permission. The 250/day target remains unmet. Existing evidence score remains 31/33.
+
 ## Evening verification · 19 December 2026
 
 Checked all four scheduled reports through 18:49 PKT against the local log. The latest counts matched the live dashboard at 25 open and 12/250 in 24 hours, with zero confirmed and zero contactable. All 13 containers were running. Updated the [HR summary](docs/hr-update.md) with the final 144 automated test results and the live snapshot.

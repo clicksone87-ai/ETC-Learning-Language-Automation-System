@@ -2,7 +2,7 @@
 
 The original IDs and acceptance wording are preserved. Each requirement has one status for the local candidate. A verified fixture proves only that fixture. Browser evidence applies to Chromium. See [execution evidence](testing-report.md), [actual yield](benchmark-report.md) and [handoff](../HANDOFF.md).
 
-**Current scope** · Version `7ed0620` on 021 retains the 31/33 evidence score and all 89 classifications. The owner replaced the earlier throughput target with 250 per rolling day. Historical records and the original 33 criteria are retained. See [current measurement](benchmark-report.md) and [access report](lead-operations.md).
+**Current scope** · Version `439ff1f` on 022 retains the 31/33 evidence score and all 89 classifications. The owner replaced the earlier throughput target with 250 per rolling day. Historical records and the original 33 criteria are retained. See [current measurement](benchmark-report.md) and [access report](lead-operations.md).
 
 ## Scoring the original 33 criteria
 

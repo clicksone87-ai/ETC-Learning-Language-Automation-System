@@ -8,6 +8,10 @@ Never treat a public post, an email in a signature or a contactable company as c
 
 Only contacts in an original non-search request fall under the existing public-request policy. Inferred profiles, legacy grants and search snippets require specific channel evidence. Enriched text cannot grant permission. Confirm that any volunteered reference belongs to the requester. Draft creation, approval, IMAP save, retries and manual logging check eligibility. Already exported mailbox copies remain under owner control. A stable Message-ID lets retries check for an existing copy.
 
+### Manual platform replies
+
+A reply on the original post is a separate channel from a direct message. The server checks the supplied link against the stored request URL and rejects indirect search links, messaging destinations and recognized profiles. The operator must verify the invitation, service fit, age and platform context. The dashboard clears unsubmitted evidence when the recipient changes. A changed profile cannot receive an earlier pending evidence submission. Migration 022 also checks the original URL and blocked or withdrawn sibling channels on each use of a platform reply. Email, WhatsApp and profile grants are separate. Approved thread text can be copied for manual posting. ETC does not submit the reply.
+
 ## Lifecycle
 
 1. Preserve the original statement and necessary citation. Supply explicit country evidence or leave the country blank. Language identification never assigns nationality.

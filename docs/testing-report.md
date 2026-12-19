@@ -1,6 +1,16 @@
 # Local upgrade verification · 19 December 2026
 
-The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `7ed0620` runs through migration 021. Earlier snapshots below are historical. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+The owner initially deferred Gmail during deployment. The deployment finished after the original noon deadline. Application `439ff1f` runs through migration 022. Earlier snapshots below are historical. The original acceptance wording and the [scope of the score](requirements-traceability.md) are unchanged.
+
+## Evening verification · 19 December 2026
+
+Node 24.24.0, npm ci, production build and scripts/audit.ps1 passed. The audit retained 31, 20 and 25 repositories and found zero npm vulnerabilities. The first isolated run had 140/142 passing because a new refusal check and its parent failed on the expected error message. The request was already closed. The corrected check asserts refusal or closure and verifies no channel was created. After independent reviews, scripts/test.ps1 passed 145/145 on isolated etc_test, zero skipped. The network-disabled Python Docker suite passed 15/15. The first noninteractive script launch failed a Windows authorization check. The rerun used a process-only execution policy for the reviewed local scripts. No system-wide policy changed.
+
+The initial browser run passed 2/4. A new select made the service locator ambiguous and the built UI predated recipient-change handling. Scoped the locator to the service label and rebuilt. The isolated scripts/browser-test.ps1 rerun passed 4/4, including narrow-screen platform reply, evidence reset on recipient change, address capture, queueing and existing accessibility and visual checks. Inspected the synthetic mobile reply form. No screenshot baselines changed.
+
+Privacy and verification reviews covered link types, sibling revocation, regional redirects, invalid Instagram dates and work intent. Migration 022 centralizes thread eligibility. Tests cover stale profiles, rejected destinations, exact thread identity, duplicate submissions, job kind, withdrawal before approval and drafting. The final privacy recheck found no substantial remaining problem in scope. The focused language tests covered 26 workplace phrases in 12 languages and 800 offline language, channel and topic combinations. The existing blind and independent samples together remained at 29/60 detected positives and zero false positives out of 60 negatives. Native review and live delivery are unverified.
+
+All four private backup hashes matched. Replaced the scraper, web and worker containers individually between jobs. Migration 022 applied. PostgreSQL remained up. Nine changed files matched the running image for each of web and worker, and the Python scraper matched. Live read-only Chromium verified the 25-row list, original source review, the three available options for a pending social profile, no unapproved messaging links, 390-pixel drawer and reload. Zero page errors or external requests. Configured Gmail opened read-only at 19:20 PKT with zero drafts. No IMAP writes, external sends or synthetic live records. See [volume](benchmark-report.md) and [limits](lead-operations.md).
 
 ## Local reporting verification · 19 December 2026
 
