@@ -1,6 +1,10 @@
 # ETC takeover
 
-## Latest · 19 December 2026 · ~21:20 PKT · Claude Code coordinator
+## Latest · 19 December 2026 · 22:02 PKT · Claude Code coordinator
+
+Company lane producing. Overpass retries on 502/504/429 (243b5bb), a batch keeps collecting empty areas for up to 60 s (d6ef4a3), and batches are 60 sites at concurrency 10 (latest commit). Live runs: 21:45 PKT 30 checked, 5 prospects; 22:00 PKT 60 checked, 28 prospects in 98 s. Totals 33 prospects, 35 unreachable (dead DNS, 403/429 bot refusals, certificate mismatch, timeouts, all respected), 20 no email, 2 robots, 185 queued. Rules drafts created as Pending, nothing sent. At 15-minute batches the 250 cap should be reached roughly 2.5–3 h into a day; confirm with a full day before quoting. Known quality issue: some OSM "travel agency" entries are blogs.
+
+## 19 December 2026 · ~21:20 PKT · Claude Code coordinator
 
 Live on ea52af8 with migrations 023 and 024 (pushed). Isolated Node 159/159, Chromium 4/4, audit and tsc passed. Three commits: intent recall (replay +2 genuine, 0 new false positives over 7 days); apifyxs and apifyig replace the discontinued X actor, per-actor cent ledger (was a flat 10 cents), pacing over Apify's usage cycle, pace skips now "Source paced" with a 2-hour wait and no failure or run slot; company prospects lane (OSM Overpass plus the company's own site, robots honoured, public-HTTPS guard, suppression rechecked, rules-only drafts, 250/day cap). `companies` source enabled at 15 min, apifyxs and apifyig added to CONFIRMED_FREE_SOURCES. First live runs: Overpass 502 once (main instance recovered, 96 PT travel agencies in 55 s; mail.ru 504, private.coffee non-JSON, osm.jp unreachable), apifyxs rate-limited upstream with no charge, apifyig 0 of 92 #ingilizce top reels newer than 7 days. Open: company leads count in the 250 total and dashboard qualified figures; split by source if learner yield must be tracked separately. Owner still to re-export Facebook and Instagram cookies.
 
