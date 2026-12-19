@@ -161,8 +161,13 @@ test("SYNTHETIC company lane: dedup, suppression, one lead and one draft under d
   assert.equal((await one(pool, "select count(*)::int n from opportunities o join raw_events r on r.opportunity=o.id where o.source='companies' and r.url like '%agency-b.invalid%'")).n, 0);
   assert.equal((await one(pool, "select status from company_prospects where domain='agency-b.invalid'")).status, "prospect");
 
-  // An Overpass failure is recorded, backs that area off for a week and does not fail the job.
+  // A busy server is recorded and leaves the area for the next batch.
+  const backedOff = "select count(*)::int n from company_areas where collected between now()-interval '54 days' and now()-interval '52 days'";
   await tx(d => companiesJob(d, { ...net, overpass: async () => { throw Error("HTTP 504"); } }, true, 10_000));
   assert.equal((await one(pool, "select failure from discovery_runs where source='companies' order by id desc limit 1")).failure, "HTTP 504");
-  assert.equal((await one(pool, "select count(*)::int n from company_areas where collected between now()-interval '54 days' and now()-interval '52 days'")).n, 1);
+  assert.equal((await one(pool, backedOff)).n, 0);
+  // Any other failure is recorded, backs that area off for a week and does not fail the job.
+  await tx(d => companiesJob(d, { ...net, overpass: async () => { throw Error("HTTP 400"); } }, true, 10_000));
+  assert.equal((await one(pool, "select failure from discovery_runs where source='companies' order by id desc limit 1")).failure, "HTTP 400");
+  assert.equal((await one(pool, backedOff)).n, 1);
 });
