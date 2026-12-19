@@ -349,8 +349,9 @@ export function googleDate(s: unknown, now = Date.now()) {
 }
 // Like the owner's event-leads system: search the platforms where people post their requests,
 // and leave out pages selling lessons. The classifier still rejects tutors and academies.
-// Tried 19 Dec: Tavily and Exa restricted to these domains return mostly tutors' and academies' posts.
-export const socialSites = "(site:facebook.com OR site:instagram.com OR site:reddit.com OR site:x.com OR site:linkedin.com)";
+// Live 19 Dec: learners' own requests came from Facebook groups, Reddit and X; Instagram and
+// LinkedIn results were academies and tutors. Tavily and Exa limited to social sites were the same.
+export const socialSites = "(site:facebook.com OR site:reddit.com OR site:x.com)";
 const notSellers = '-"we offer" -"enroll now" -"join our" -"our courses" -"admissions open"';
 export const socialQuery = (phrase: string) => phrase + " " + socialSites + " " + notSellers;
 
