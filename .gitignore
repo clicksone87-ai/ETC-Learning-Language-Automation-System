@@ -12,3 +12,12 @@ playwright-report/
 secrets/*
 !secrets/README.txt
 /ETC-VSCode-Agents.zip
+# Agent handover and coordination files stay on this computer only.
+/.claude/
+/.codex/
+/AGENTS.md
+/CLAUDE.md
+/HANDOFF.md
+/PROGRESS.md
+/docs/etc-agent-workflow.md
+/docs/hr-update.md

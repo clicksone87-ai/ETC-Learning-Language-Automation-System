@@ -1,8 +1,6 @@
 <div align="center">
 
-# 🌍 Global English Lead Intelligence
-
-### People asking to learn English, found for you.
+# Global English Lead Intelligence
 
 **Evolving the Conversation** · a lead finder for English training
 
@@ -21,51 +19,51 @@ It collects the email, phone number or profile they shared, writes a reply, and 
 
 ---
 
-## ✨ What it does
+## What it does
 
-> *"I want to learn English, who can help me?"*
-> *"Looking for a serious speaking partner. Current level band 6."*
-> *"Busco profesor de inglés para entrevista de trabajo."*
+> *"I want to speak English who can help me"*
+> *"Looking for a serious speaking partner. Current level band 6"*
+> *"please suggest some free and good websites for writing task 1 and task 2 feedback!"*
 
-Every day, people post messages like these on Facebook groups, Reddit, X, forums and the open web. This system:
+These are real posts the system found. Every day, people post messages like these on Facebook groups, Reddit, X, forums and the open web. This system:
 
 | | |
 |---|---|
-| 🔎 **Searches** | 39 sources in 40 languages, around the clock |
-| 🧠 **Understands** | Separates real learners from tutors, academies, job ads and spam |
-| 📇 **Collects contacts** | Only what the person posted: email, WhatsApp number or profile |
-| ✍️ **Drafts replies** | In the learner's language, with free AI or offline rules |
-| 👤 **Waits for you** | Nothing is sent until a person approves it |
+| **Searches** | 39 sources in 40 languages, around the clock |
+| **Understands** | Separates real learners from tutors, academies, job ads and spam |
+| **Collects contacts** | Only what the person posted: email, WhatsApp number or profile |
+| **Drafts replies** | In the learner's language, with free AI or offline rules |
+| **Waits for you** | Nothing is sent until a person approves it |
 
 **Customers only.** People selling English lessons are filtered out: academies, "admissions open" posts, tutor profiles and marketplace pages such as Superprof and Preply.
 
 ---
 
-## 🔄 How it works
+## How it works
 
 ```mermaid
 flowchart LR
-  subgraph Find["🔎 Find"]
+  subgraph Find["Find"]
     A1[Facebook groups<br/>and search]
     A2[Google via SearXNG,<br/>SerpApi, Serper]
     A3[Tavily, Exa, You,<br/>Firecrawl, Jina]
     A4[Bluesky, Mastodon,<br/>Lemmy, HN, Stack Exchange]
     A5[Apify: Facebook,<br/>LinkedIn, X, Instagram]
   end
-  subgraph Judge["🧠 Judge"]
+  subgraph Judge["Judge"]
     B1[Fresh?<br/>7 days social · 14 days web]
     B2[Duplicate?]
     B3[Learner or seller?<br/>40 languages]
   end
-  subgraph Act["✍️ Act"]
+  subgraph Act["Act"]
     C1[Contact the person posted]
     C2[Draft in their language]
-    C3[👤 You approve]
+    C3[You approve]
   end
   A1 & A2 & A3 & A4 & A5 --> B1 --> B2 --> B3 --> C1 --> C2 --> C3
-  C3 --> D1[📧 Gmail draft]
-  C3 --> D2[💬 WhatsApp link]
-  C3 --> D3[🔗 Reply on the post]
+  C3 --> D1[Gmail draft]
+  C3 --> D2[WhatsApp link]
+  C3 --> D3[Reply on the post]
 ```
 
 1. **Find.** A scheduler picks the next search phrase for each source and respects every free quota.
@@ -74,7 +72,7 @@ flowchart LR
 
 ---
 
-## 🖥️ The dashboard
+## The dashboard
 
 Open **http://localhost:4317** after starting. There is no login: it only answers on this computer.
 
@@ -91,7 +89,7 @@ New leads appear live, without refreshing.
 
 ---
 
-## 🚀 Quick start (Windows)
+## Quick start (Windows)
 
 **You need:** Docker Desktop (Linux containers) and PowerShell.
 
@@ -106,7 +104,7 @@ To find leads continuously, set `DISCOVERY_ENABLED=true` in `.env.local`, keep D
 
 ---
 
-## 🔌 Sources
+## Sources
 
 | Kind | Sources | Notes |
 |---|---|---|
@@ -121,7 +119,7 @@ Every paid service must be listed in `CONFIRMED_FREE_SOURCES` before it runs, an
 
 ---
 
-## ✍️ Drafting replies
+## Drafting replies
 
 | Route | Used for |
 |---|---|
@@ -132,18 +130,18 @@ Choose the order with `AI_PROVIDER_PRIORITY`. Only providers listed in `CONFIRME
 
 ---
 
-## 🛡️ Rules it always keeps
+## Rules it always keeps
 
-- ✅ **Nothing is sent automatically.** You approve every message and send it yourself.
-- ✅ **Only contacts the person posted** are used, and each one records where it was found.
-- ✅ **Suppression wins.** Anyone removed or who asks not to be contacted is never contacted again.
-- ✅ **Fresh posts only:** 7 days for social posts and 14 days for web pages.
-- ✅ **Free tiers only.** Each service is capped at its free allowance.
-- ✅ **Private data stays local.** `.env.local`, cookies and the database are never committed.
+- **Nothing is sent automatically.** You approve every message and send it yourself.
+- **Only contacts the person posted** are used, and each one records where it was found.
+- **Suppression wins.** Anyone removed or who asks not to be contacted is never contacted again.
+- **Fresh posts only:** 7 days for social posts and 14 days for web pages.
+- **Free tiers only.** Each service is capped at its free allowance.
+- **Private data stays local.** `.env.local`, cookies and the database are never committed.
 
 ---
 
-## 🧰 Everyday commands
+## Everyday commands
 
 ```powershell
 .\scripts\start.ps1          # start or update
@@ -160,7 +158,7 @@ node scripts/yield.ts        # lead numbers for the last 24 hours
 
 ---
 
-## 🏗️ Built with
+## Built with
 
 | Layer | Technology |
 |---|---|
@@ -183,22 +181,14 @@ docs/       Architecture, sources, privacy, testing and costs
 
 ---
 
-## 📚 Documentation
+## Documentation
 
 | Topic | Read |
 |---|---|
-| Project status | [Status](docs/project-status.md) · [Progress](PROGRESS.md) · [Handoff](HANDOFF.md) |
+| Project status | [Status](docs/project-status.md) |
 | How it is built | [Architecture](docs/architecture.md) · [Sources](docs/source-connectors.md) · [AI routing](docs/ai-routing.md) |
 | Running it | [Deployment](docs/deployment.md) · [Lead operations](docs/lead-operations.md) · [Website enquiries](docs/learner-enquiries.md) |
 | Rules and safety | [Security](docs/security.md) · [Privacy and contact](docs/privacy-and-contactability.md) · [Costs](docs/cost-analysis.md) |
 | Quality | [Testing](docs/testing-report.md) · [Benchmarks](docs/benchmark-report.md) · [Requirements](docs/requirements-traceability.md) |
 | Services and wording | [Services](docs/company-knowledge.md) · [Draft rules](docs/rule-engine.md) |
 | Research | [Repository review](docs/repository-evaluation.md) · [Model evaluation](docs/model-evaluation.md) · [Model training](docs/model-training.md) |
-
----
-
-<div align="center">
-
-**Evolving the Conversation** · Practical English for real conversations
-
-</div>
