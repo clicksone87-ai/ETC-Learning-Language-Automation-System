@@ -1,63 +1,204 @@
-# Evolving the Conversation
-## Global English Lead Intelligence
+<div align="center">
 
-Local review workspace for explicit English-learning requests. It preserves evidence, measures demand separately from permission, and prepares drafts for a human reviewer. The default installation collects no external posts and sends no messages.
+# 🌍 Global English Lead Intelligence
 
-### This workstation
+### People asking to learn English, found for you.
 
-The [dashboard](http://localhost:4317) runs on migration 022 with worldwide discovery enabled. The goal is 250 unique current candidates first seen in 24 hours. The [18:58 PKT measurement](docs/benchmark-report.md) recorded 12, with no verified contact channel. The [direct enquiry workflow](docs/learner-enquiries.md) accepts consented exports from a company form. The [reference library](http://127.0.0.1:4318/) includes seven tutoring board links. ETC keeps listings, research articles and learner requests separate. Check the [live access report](docs/lead-operations.md) for blocked accounts, country evidence and provider results.
+**Evolving the Conversation** · a lead finder for English training
 
-This workstation uses AI_LIMIT_MODE=provider and AI_QUERY_PLANNING=true with free-only controls. Gemini, Groq and OpenRouter now prioritize distinct sets of languages. This installation also enables usage-checked Tavily basic search pacing. Local rules continue to draft when cloud services are unavailable. Open the status control in the header for recent planning outcomes. Actual discovery uses the existing connectors. The configured Gmail mailbox opened read-only on 19 December with zero drafts. A real save requires a qualified learner with service and email permission, then approval. No automatic sending.
+Finds people around the world who post that they want to learn English, prepare for IELTS or practise speaking.
+It collects the email, phone number or profile they shared, writes a reply, and waits for a person to approve it.
 
-Keep Docker Desktop running and the workstation awake for continuous discovery. The containers restart with Docker unless stopped manually. See the [deployment record](docs/testing-report.md) and [current handoff](HANDOFF.md).
+![TypeScript](https://img.shields.io/badge/TypeScript-Node_24-3178C6?logo=typescript&logoColor=white)
+![Vue](https://img.shields.io/badge/Vue-3-42B883?logo=vuedotjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12_scrapers-3776AB?logo=python&logoColor=white)
+![Languages](https://img.shields.io/badge/languages-40-8B5CF6)
+![Cost](https://img.shields.io/badge/running_cost-%240-22C55E)
 
-### Start on Windows
+</div>
 
-For a new installation, run in this directory with Docker Desktop in Linux container mode. For older 010 installations, follow the [maintenance and backup instructions](docs/deployment.md) before starting new images. Startup applies migrations through 022.
+---
 
-```powershell
-.\scripts\setup.ps1
-.\scripts\start.ps1
+## ✨ What it does
+
+> *"I want to learn English, who can help me?"*
+> *"Looking for a serious speaking partner. Current level band 6."*
+> *"Busco profesor de inglés para entrevista de trabajo."*
+
+Every day, people post messages like these on Facebook groups, Reddit, X, forums and the open web. This system:
+
+| | |
+|---|---|
+| 🔎 **Searches** | 39 sources in 40 languages, around the clock |
+| 🧠 **Understands** | Separates real learners from tutors, academies, job ads and spam |
+| 📇 **Collects contacts** | Only what the person posted: email, WhatsApp number or profile |
+| ✍️ **Drafts replies** | In the learner's language, with free AI or offline rules |
+| 👤 **Waits for you** | Nothing is sent until a person approves it |
+
+**Customers only.** People selling English lessons are filtered out: academies, "admissions open" posts, tutor profiles and marketplace pages such as Superprof and Preply.
+
+---
+
+## 🔄 How it works
+
+```mermaid
+flowchart LR
+  subgraph Find["🔎 Find"]
+    A1[Facebook groups<br/>and search]
+    A2[Google via SearXNG,<br/>SerpApi, Serper]
+    A3[Tavily, Exa, You,<br/>Firecrawl, Jina]
+    A4[Bluesky, Mastodon,<br/>Lemmy, HN, Stack Exchange]
+    A5[Apify: Facebook,<br/>LinkedIn, X, Instagram]
+  end
+  subgraph Judge["🧠 Judge"]
+    B1[Fresh?<br/>7 days social · 14 days web]
+    B2[Duplicate?]
+    B3[Learner or seller?<br/>40 languages]
+  end
+  subgraph Act["✍️ Act"]
+    C1[Contact the person posted]
+    C2[Draft in their language]
+    C3[👤 You approve]
+  end
+  A1 & A2 & A3 & A4 & A5 --> B1 --> B2 --> B3 --> C1 --> C2 --> C3
+  C3 --> D1[📧 Gmail draft]
+  C3 --> D2[💬 WhatsApp link]
+  C3 --> D3[🔗 Reply on the post]
 ```
 
-Open [the local dashboard](http://localhost:4317). Access relies on loopback and Host, Origin and JSON header checks. There is no login. Anyone with access to this workstation can use the dashboard. Keep .env.local private.
+1. **Find.** A scheduler picks the next search phrase for each source and respects every free quota.
+2. **Judge.** Each post must be recent and new, and it must ask for English help. Sellers, teachers and job ads are rejected.
+3. **Act.** If the person posted an email or number, a draft is written for it. Everything waits in the dashboard for your approval.
 
-### Review a request
+---
 
-1. The six tabs are Overview, Leads, WhatsApp, Social DMs, Gmail drafts and Contacted. Check the original evidence, reasons, age and service. Use **Confirm learner request** only after checking the original request. Flag false positives and assign a service only if it fits. A positive judgment and a service assignment are separate decisions.
-2. Open the original post to verify the request. Record permission for an existing profile or use **Add a verified contact or reply** for an email, a WhatsApp number with country code or a direct social profile. For a learner who invited replies on the platform, select **Reply on original post** and record the invitation. This option uses the stored direct post URL. Suppression overrides permission. Changing the recipient clears the form's evidence.
-3. Choose **Save and prepare draft**. If a verified service is missing, save the contact and assign the service to start drafting.
-4. Edit and approve each local message. Only an approved real email can be copied to Gmail Drafts via IMAP. WhatsApp, social and Gmail links require approval. For a thread reply, use Social DMs to copy the approved text and open the original post. No automatic delivery exists. Record actual manual contact. Removal suppresses the references and preserves contacted history.
-5. Open the worker status in the header for the count of confirmed current requests, source health and AI quotas. Imports, advanced CRM actions and model management use the local API. Use synthetic fixtures only in etc_test.
+## 🖥️ The dashboard
 
-### Discovery and cost
+Open **http://localhost:4317** after starting. There is no login: it only answers on this computer.
 
-New installations start with discovery off. Existing settings are preserved. Worldwide collection uses seven days for social posts and up to 14 days for other web results. The 40 supported search and draft languages include Brazilian Portuguese, Italian, Spanish and Arabic. IELTS, TOEFL and other English exam requests are included. The target still measures new qualified candidates over 24 hours. Undated social posts stay excluded. [Source rules](docs/source-connectors.md) describe dated evidence and the limited exceptions for undated records. Metered sources require CONFIRMED_FREE_SOURCES and billing-disabled accounts. Cloud variants require AI_FREE_ONLY and CONFIRMED_FREE_PROVIDERS. Offline rules work without a subscription. YouTube remains excluded.
+| Tab | What you do there |
+|---|---|
+| **Overview** | Daily target (250), new leads today, countries and languages |
+| **Leads** | Read the original post, confirm it, assign a service, add a contact |
+| **WhatsApp** | Approve a message and open it in WhatsApp with one click |
+| **Social DMs** | Copy an approved reply and open the original post or profile |
+| **Gmail drafts** | Approve emails; they are saved to Gmail Drafts for you to send |
+| **Contacted** | History of everyone you reached, with suppression kept |
 
-### Operations
+New leads appear live, without refreshing.
+
+---
+
+## 🚀 Quick start (Windows)
+
+**You need:** Docker Desktop (Linux containers) and PowerShell.
 
 ```powershell
-.\scripts\diagnose.ps1
-.\scripts\test.ps1
-.\scripts\backup.ps1
-.\scripts\logs.ps1
-.\scripts\stop.ps1
+.\scripts\setup.ps1      # creates your private .env.local settings file
+.\scripts\start.ps1      # builds, migrates the database and starts everything
 ```
 
-The [deployment guide](docs/deployment.md) covers restore, provider keys, safe test isolation, development and training. Run Compose directly with `docker compose --env-file .env.local`. No paid path is required.
+Then open **http://localhost:4317**.
 
-### Measure outcomes
+To find leads continuously, set `DISCOVERY_ENABLED=true` in `.env.local`, keep Docker Desktop running and stop the PC from sleeping. Containers restart on their own.
 
-With Node 24, `node scripts/yield.ts` reports the previous 24 hours from the local Compose database. An optional past UTC cutoff reproduces a window. The report includes gaps between runs, duplicates, eligibility, inferred language, request type, service fit and the number of positive reviews when the field was available for the whole window. It only prints aggregates. `node scripts/intent-report.ts` evaluates labeled synthetic requests offline. The [benchmark report](docs/benchmark-report.md) explains the two measurements.
+---
 
-### Review material
+## 🔌 Sources
 
-- [Project status](docs/project-status.md) and [progress](PROGRESS.md)
-- [Management summary](docs/management-summary.md) and [requirements](docs/requirements-traceability.md)
-- [Architecture](docs/architecture.md), [connectors](docs/source-connectors.md) and [repository review](docs/repository-evaluation.md)
-- [Services](docs/company-knowledge.md), [drafts](docs/rule-engine.md) and [provider routing](docs/ai-routing.md)
-- [Security](docs/security.md), [permission](docs/privacy-and-contactability.md) and [costs](docs/cost-analysis.md)
-- [Model training](docs/model-training.md) and [evaluation](docs/model-evaluation.md)
-- [Executed tests](docs/testing-report.md) and [benchmarks](docs/benchmark-report.md)
+| Kind | Sources | Notes |
+|---|---|---|
+| **Facebook** | Your groups, Facebook search | Uses your own exported login cookies |
+| **Google results** | SearXNG (self-hosted), SerpApi, SearchApi, Serper, Firecrawl | Searches `site:facebook.com OR site:reddit.com OR site:x.com` posts |
+| **AI search** | Tavily, Exa, You.com, Jina, context.dev | Open-web results within the free tier |
+| **Open networks** | Bluesky, Mastodon, Lemmy, Hacker News, Stack Exchange | Free public APIs |
+| **Apify** | Facebook, LinkedIn, X and Instagram posts | Spending is spread evenly over the month's free credit |
+| **Your own data** | CSV import, manual URL, website enquiries | For leads you already have |
 
-The experimental 500-per-day goal has no production validation. This prototype is for a trusted local workstation.
+Every paid service must be listed in `CONFIRMED_FREE_SOURCES` before it runs, and each one stops at its free limit. YouTube is excluded.
+
+---
+
+## ✍️ Drafting replies
+
+| Route | Used for |
+|---|---|
+| Gemini, Groq, OpenRouter (free tiers) | Natural replies in the learner's language |
+| Offline rule writer | Always available; used when AI is busy or not set up |
+
+Choose the order with `AI_PROVIDER_PRIORITY`. Only providers listed in `CONFIRMED_FREE_PROVIDERS` are used.
+
+---
+
+## 🛡️ Rules it always keeps
+
+- ✅ **Nothing is sent automatically.** You approve every message and send it yourself.
+- ✅ **Only contacts the person posted** are used, and each one records where it was found.
+- ✅ **Suppression wins.** Anyone removed or who asks not to be contacted is never contacted again.
+- ✅ **Fresh posts only:** 7 days for social posts and 14 days for web pages.
+- ✅ **Free tiers only.** Each service is capped at its free allowance.
+- ✅ **Private data stays local.** `.env.local`, cookies and the database are never committed.
+
+---
+
+## 🧰 Everyday commands
+
+```powershell
+.\scripts\start.ps1          # start or update
+.\scripts\stop.ps1           # stop everything
+.\scripts\diagnose.ps1       # health check
+.\scripts\logs.ps1           # follow the logs
+.\scripts\backup.ps1         # private database backup
+.\scripts\test.ps1           # full test suite in an isolated database
+.\scripts\browser-test.ps1   # dashboard tests in Chromium
+node scripts/yield.ts        # lead numbers for the last 24 hours
+```
+
+`scripts/watch-leads.ps1` shows a Windows notification with the latest lead count every 30 minutes.
+
+---
+
+## 🏗️ Built with
+
+| Layer | Technology |
+|---|---|
+| API and worker | TypeScript on Node 24, Express 5 |
+| Dashboard | Vue 3, Vite, live updates over server-sent events |
+| Database | PostgreSQL 17 with additive migrations |
+| Scrapers | Python 3.12 sidecar (Facebook, DuckDuckGo, Instagram, Reddit) |
+| Search | Self-hosted SearXNG |
+| Runtime | Docker Compose |
+
+```
+src/        API, worker, source adapters, classifier, contacts, drafts
+web/        Vue dashboard
+scrapers/   Python scraper sidecar
+migrations/ PostgreSQL schema, one numbered file per change
+scripts/    Windows operations, reports and test runners
+tests/      Node and Chromium tests, all with synthetic data
+docs/       Architecture, sources, privacy, testing and costs
+```
+
+---
+
+## 📚 Documentation
+
+| Topic | Read |
+|---|---|
+| Project status | [Status](docs/project-status.md) · [Progress](PROGRESS.md) · [Handoff](HANDOFF.md) |
+| How it is built | [Architecture](docs/architecture.md) · [Sources](docs/source-connectors.md) · [AI routing](docs/ai-routing.md) |
+| Running it | [Deployment](docs/deployment.md) · [Lead operations](docs/lead-operations.md) · [Website enquiries](docs/learner-enquiries.md) |
+| Rules and safety | [Security](docs/security.md) · [Privacy and contact](docs/privacy-and-contactability.md) · [Costs](docs/cost-analysis.md) |
+| Quality | [Testing](docs/testing-report.md) · [Benchmarks](docs/benchmark-report.md) · [Requirements](docs/requirements-traceability.md) |
+| Services and wording | [Services](docs/company-knowledge.md) · [Draft rules](docs/rule-engine.md) |
+| Research | [Repository review](docs/repository-evaluation.md) · [Model evaluation](docs/model-evaluation.md) · [Model training](docs/model-training.md) |
+
+---
+
+<div align="center">
+
+**Evolving the Conversation** · Practical English for real conversations
+
+</div>
