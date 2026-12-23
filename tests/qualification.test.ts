@@ -8,7 +8,7 @@ import { auditCases } from "./intent-audit.ts";
 const now = Date.parse("2026-12-17T10:23:45.000Z");
 const day = 86_400_000;
 const request = { synthetic: true, text: "I need an English tutor for work." };
-// The original holdout is now a regression set. Its labels predate tuning.
+// Regression set. Its labels predate tuning.
 test("SYNTHETIC frozen multilingual requests and non-demand examples", () => {
   for (const { lang, text, demand } of holdout) {
     const result = classify({ synthetic: true, text });

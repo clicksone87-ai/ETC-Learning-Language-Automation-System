@@ -1,6 +1,4 @@
-// SYNTHETIC recall regressions. Sentences are modelled on learner requests the
-// classifier missed in a 48-hour replay, rewritten with invented details.
-// Labels concern learning intent only, never permission to contact.
+// SYNTHETIC recall regressions modelled on missed learner requests with invented details.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { classify } from "../src/intent.ts";

@@ -1,5 +1,4 @@
-// SYNTHETIC fixtures only. Shapes follow each actor's published dataset schema
-// (19 Dec 2026); every value is invented and no request leaves the process.
+// SYNTHETIC fixtures in each actor's dataset shape. No request leaves the process.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { actorHeadroom, actorInput, adapter, apifyPace, fresh, usageCycle } from "../src/adapters.ts";
@@ -143,7 +142,7 @@ test("SYNTHETIC usage cycle comes from Apify, else the UTC calendar month", () =
 test("SYNTHETIC lower qualified yield per dollar leaves room for better actors", () => {
   const restore = env({ CONFIRMED_FREE_SOURCES: "apifyfb,apifyli,apifyxs,apifyig", APIFY_TOKEN: "SYNTHETIC" });
   try {
-    // Facebook 2 per $0.19, LinkedIn 2 per $0.12, X 0 per $0.03, Instagram unmeasured.
+    // Qualified per dollar: Facebook 2/0.19, LinkedIn 2/0.12, X 0/0.03, Instagram unmeasured.
     const measured = [{ source: "apifyfb", qualified: 2, runs: 2 }, { source: "apifyli", qualified: 2, runs: 3 },
       { source: "apifyxs", qualified: 0, runs: 5 }];
     assert.equal(actorHeadroom("apifyig", measured), 0);

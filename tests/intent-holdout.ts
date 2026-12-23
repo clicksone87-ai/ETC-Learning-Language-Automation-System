@@ -1,6 +1,4 @@
-// SYNTHETIC multilingual holdout. Original examples labeled before scoring.
-// A positive label means the writer explicitly seeks help learning English now.
-// These labels make no claims about service matches or permission to contact.
+// SYNTHETIC multilingual holdout labelled before scoring. Labels say nothing about contact permission.
 export const holdout = [
   { lang: 'en', text: 'I start at the hotel desk in March. Can anyone recommend an English tutor for handling complaints on the phone?', demand: true },
   { lang: 'en', text: 'Our hotel needs an English teacher to join the training team. Send your CV by Friday.', demand: false },

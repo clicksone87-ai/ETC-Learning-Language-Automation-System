@@ -1,6 +1,4 @@
-// SYNTHETIC evaluation only. Labels assigned before scoring.
-// Demand means a current, explicit request for help learning or improving English
-// for the author or their organization. It says nothing about contact permission.
+// SYNTHETIC evaluation. Demand means a current explicit request for English help, not contact permission.
 export const auditCases = [
   { lang: 'en', text: 'I can read English fine but freeze on calls. Could someone practise speaking with me after work?', demand: true },
   { lang: 'en', text: 'I needed an English tutor in March. Found one through my library and finished the course yesterday!', demand: false },

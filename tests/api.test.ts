@@ -226,7 +226,7 @@ test("PostgreSQL migrations, origin-guarded API, CRM, quota jobs and restart rec
   await pool.query(
     "update source_configs set last_poll=now()-interval '31 minutes',retry_after=null where source='rss'",
   );
-  // SYNTHETIC single feed formerly blocked for six hours by the generic phrase default.
+  // SYNTHETIC single feed must not wait on the generic phrase default.
   await pool.query("update discovery_queries q set interval_min=360,next_run=f.last_poll+interval '6 hours' from source_configs f where q.source=f.source and q.id=$1", [q.id]);
   await schedule();
   assert.equal((await one(pool,"select q.next_run=f.last_poll+interval '30 minutes' ok from discovery_queries q join source_configs f using(source) where q.id=$1",[q.id])).ok,true);
