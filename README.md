@@ -186,19 +186,18 @@ node scripts/yield.ts        # lead numbers for the last 24 hours
 
 | Layer | Technology |
 |---|---|
-| API and worker | TypeScript on Node 24, Express 5 |
-| Dashboard | Vue 3, Vite, live updates over server-sent events |
+| API and worker | TypeScript on Node 24 with Express 5 |
+| Dashboard | Vue 3 and Vite with live updates over server-sent events |
 | Database | PostgreSQL 17 with additive migrations |
-| Scrapers | Python 3.12 sidecar (Facebook, DuckDuckGo, Instagram, Reddit) |
+| Scrapers | Python 3.12 sidecar for Facebook · DuckDuckGo · Instagram · Reddit |
 | Search | Self-hosted SearXNG |
 | Runtime | Docker Compose |
 
 ```
-src/        API, worker, source adapters, classifier, contacts, drafts
-web/        Vue dashboard
-scrapers/   Python scraper sidecar
-migrations/ PostgreSQL schema, one numbered file per change
-scripts/    Windows operations, reports and test runners
-tests/      Node and Chromium tests, all with synthetic data
+src/         API · worker · source adapters · classifier · contacts · drafts
+web/         Vue dashboard
+scrapers/    Python scraper sidecar
+migrations/  PostgreSQL schema with one numbered file per change
+scripts/     Windows operations · reports · test runners
+tests/       Node and Chromium tests with synthetic data only
 ```
-
