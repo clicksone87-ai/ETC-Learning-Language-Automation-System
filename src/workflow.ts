@@ -79,8 +79,7 @@ export function usageLedger(d: DB) {
     return usage.id;
   }
   const record = async (u: Usage, reservation?: number) => {
-    // Offline writes roll back with the draft. A remote call consumes quota
-    // independently, even if the worker crashes before writing the draft.
+    // Offline writes roll back with the draft. A remote call spends quota even if the worker crashes.
     if (reservation === undefined) {
       await insertUsage(d, u);
       return;
@@ -214,8 +213,7 @@ export const dataset = (d: DB, n: number) =>
     "select input,output,lang,service,channel,split from dataset_rows r join training_examples e on e.id=r.example where r.dataset=$1 and e.eligible order by e.id",
     [n],
   );
-// Reuse the same approval and permission check for retries, saving and logging.
-// Lock the decision while the worker checks or appends to the Drafts folder.
+// One approval and permission check for retries, saving and logging. Locked while Drafts is checked.
 export async function approvedEmail(d: DB, draft: number) {
   return one(d, `select c.subject,r.correction as body,h.contact_ref,c.gmail_state
     from communication_drafts c join communication_reviews r on r.draft=c.id and r.decision='Approved'
@@ -429,8 +427,7 @@ export async function action(d: DB, a: any) {
     }
     case "confirmDemand": {
       const lead = id.parse(a.id);
-      // A positive intent label must not grant contact, pick a service, or
-      // invalidate a reviewed message. Recheck eligibility even for retries.
+      // An intent label never grants contact or picks a service. Recheck eligibility on retries too.
       const row = await one(d, `select o.demand_confirmed_at from opportunities o
         join leads l on l.id=o.id where o.id=$1 and l.qualified
         and o.contacted_at is null for update of o`, [lead]);
@@ -786,7 +783,7 @@ export async function action(d: DB, a: any) {
       break;
     }
     case "remove": {
-      // Hidden everywhere except the Contacted history; its contacts are suppressed so rediscovery cannot bring it back.
+      // Hidden except in Contacted. Its contacts are suppressed so rediscovery cannot bring it back.
       const lead = id.parse(a.id);
       check(
         await one(

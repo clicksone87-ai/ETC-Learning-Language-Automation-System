@@ -21,8 +21,7 @@ for (const code of getCountries()) {
     }
   }
 }
-// A learner can speak any language anywhere. Only use first-person location
-// statements in original text. Never use search locale, group or profile.
+// Location comes only from first-person statements, never from search locale, group or profile.
 export function declaredCountry(text: string) {
   const locations = new Set<string>();
   for (const match of text.matchAll(/(?:^|[.!?,\s])(?:i (?:live|reside) in|i(?: am|['’]m) (?:currently )?(?:living|based) in|vivo (?:en|em)|moro (?:em|no|na)|j['’]habite (?:en|au|aux)|ich (?:lebe|wohne) in|vivo in|я живу в|я мешкаю в|أعيش في|اسكن في|saya tinggal di|tôi sống ở)\s+([\p{L}\p{M}’' -]{2,55})/giu)) {
@@ -56,8 +55,7 @@ const directProfiles: Record<string, RegExp | undefined> = {
   "t.me": telegramUser,
   "telegram.me": telegramUser,
 };
-// Only a direct, stored public request can be a manual reply destination.
-// Do not follow search redirects or turn a search page into a contact.
+// Only a stored public request can be a manual reply target. Never follow search redirects.
 export function requestLink(ref?: string | null): string | null {
   if (!ref || ref.length > 1800 || /[\s\\]|%2e|\/\.{1,2}(?:\/|$)/i.test(ref)) return null;
   try {
@@ -91,7 +89,7 @@ export function safeProfile(ref: string) {
     return false;
   }
 }
-// Only contacts the person wrote into their own public request (or the post's author profile) are used.
+// Only contacts the person posted, or the post author's profile, are used.
 export function extract(text: string, authorUrl?: string): Contact[] {
   const out = new Map<string, Contact>();
   for (const m of text.matchAll(/(?:^|[\s(<])(?:https?:\/\/)?(?:wa\.me\/|(?:api\.)?whatsapp\.com\/send\?phone=)\+?(\d{7,15})(?=$|[\s)>,.!?&])/gi))
@@ -104,8 +102,7 @@ export function extract(text: string, authorUrl?: string): Contact[] {
       country: p.number.country ? region.of(p.number.country) : undefined,
     });
   }
-  // Validate the complete token. A valid suffix of a different address must
-  // never become a permission grant for that suffix.
+  // Validate the whole token so a valid suffix of another address never grants permission.
   for (const token of text.split(/[\s,;:()<>\[\]"،؛，：。！？、۔]+/u)) {
     if (!token.includes("@")) continue;
     const ref = token.toLowerCase().replace(/[.!?]$/, "");

@@ -119,8 +119,7 @@ export type Context = {
 };
 export type Draft = { subject: string; body: string };
 
-// Keep topic labels in their original grammatical form. Only a known template
-// focus can enter the question. Never interpolate the source post or author.
+// Only known template focus enters the question. Never interpolate the post or author.
 const topicQuestions: Record<string, (topic: string) => string> = {
   de: t => `Was fällt Ihnen beim Thema „${t}“ besonders schwer?`,
   it: t => `Pensando al tema «${t}», quale aspetto le risulta più difficile?`,
@@ -320,8 +319,7 @@ export function cloud(name: string, state: State, request = fetch): Provider {
           model,
           messages: [{ role: "user", content: prompt }],
           ...(structuredRank ? {
-            // GPT-OSS counts reasoning against the completion budget. A strict
-            // schema also keeps the response to the array the scheduler accepts.
+            // GPT-OSS counts reasoning against the completion budget. A strict schema keeps the reply to the array.
             reasoning_effort: "low", include_reasoning: false, max_completion_tokens: 1200,
             response_format: { type: "json_schema", json_schema: {
               name: "rank_phrases", strict: true,
@@ -393,8 +391,7 @@ function resetDelay(value: string | null) {
   const ms = value && /^(?:\d{10}|\d{13})$/.test(value)
     ? Number(value) * (value.length === 10 ? 1000 : 1) - Date.now()
     : delay(value);
-  // Preserve valid multi-day quota resets. Do not let malformed metadata
-  // produce a date that cannot be saved or rendered by the dashboard.
+  // Keep valid multi-day resets. Malformed metadata must not produce an unsavable date.
   return ms > 0 && new Date(Date.now()+ms).getUTCFullYear() <= 9999 ? ms : 0;
 }
 // Discovery and drafting share the same durable attempt accounting and provider waits.
@@ -456,8 +453,7 @@ export async function cloudCall<T>(
       const v: any = await res.json();
       const tokens =
         v?.usageMetadata?.totalTokenCount ?? v?.usage?.total_tokens;
-      // Malformed metadata must never break the usage insert and roll back
-      // the successful fallback draft.
+      // Malformed metadata must never roll back the successful fallback draft.
       if (Number.isSafeInteger(tokens) && tokens > 0 && tokens <= 100000)
         usage.tokens = tokens;
       const value = JSON.parse(

@@ -1,7 +1,6 @@
 import type { Parts } from "./writer.ts";
 
-// Use complete sentences in each language so that a label never needs
-// grammatical inflection or English word order to make a natural reply.
+// Full sentences per language so a label never needs inflection or English word order.
 function localized(
   hello: string, alt: string, intro: string, follow: string, more: string,
   cta: string, subject: string, interviews: string, presentations: string,

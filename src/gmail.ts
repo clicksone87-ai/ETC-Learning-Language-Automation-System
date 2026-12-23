@@ -67,8 +67,7 @@ type DraftMailbox = {
   append(path: string, raw: string, flags: string[]): Promise<unknown>;
   logout(): Promise<unknown>;
 };
-// The worker holds the draft row lock. If APPEND succeeded but its reply or
-// the database commit was lost, a retry can recognize the copy in Drafts.
+// If APPEND succeeded but the reply or commit was lost, a retry can find the copy in Drafts.
 export async function saveDraft(
   to: string,
   subject: string,

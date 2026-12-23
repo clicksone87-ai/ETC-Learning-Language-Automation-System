@@ -113,7 +113,7 @@ export function app() {
     await pool.query("select 1");
     res.json({ ok: true });
   });
-  // No login by owner request: access relies on the loopback-only port plus the host, origin and header checks below.
+  // No login by design: access relies on the loopback port plus the host, origin and header checks below.
   api.use("/api", express.json({ limit: "800kb" }), async (req, res, next) => {
     res.set("Cache-Control", "no-store");
     const host = req.headers.host || "";

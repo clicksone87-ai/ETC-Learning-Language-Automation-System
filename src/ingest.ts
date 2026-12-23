@@ -7,8 +7,7 @@ async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: s
   const original = x.text.slice(0, length);
   if (refusesContact(original)) return;
   const found = extract(original, x.authorUrl);
-  // Aggregated feed summaries can contain someone else's signature, contact or repost.
-  // Search results are the person's own post (owner decision 19 Dec 2026): use what they posted.
+  // Feed summaries can carry someone else's contact. Search results are the person's own post.
   const reviewOnly = ["forum", "community", "tutor", "rss"].includes(source);
   const posted = new Set(reviewOnly ? [] : extract(original).map((c) => c.ref));
   if (x.author)
@@ -161,7 +160,6 @@ export async function ingest(
           [id, x.translation],
         );
       if (c.demand && !c.peerPractice) await contacts(d, id, x, c.qualified && !!c.service, source, metrics?.original_lengths?.[sha(x.text)]);
-      // Delivered on commit; the dashboard live stream pushes it to open browsers.
       if (c.qualified) await d.query("select pg_notify('leads',$1)", [String(id)]);
     }
     const r = await one(
