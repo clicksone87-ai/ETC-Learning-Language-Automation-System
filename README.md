@@ -2,10 +2,10 @@
 
 # Global English Lead Intelligence
 
-**Evolving the Conversation** · a lead finder for English training
+**Evolving the Conversation** · lead finder for English training
 
-Finds people around the world who post that they want to learn English, prepare for IELTS or practise speaking.
-It collects the email, phone number or profile they shared, writes a reply, and waits for a person to approve it.
+Finds people who say they want to learn English.
+It reads their public post · keeps the contact they shared · writes a reply · waits for your approval.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-Node_24-3178C6?logo=typescript&logoColor=white)
 ![Vue](https://img.shields.io/badge/Vue-3-42B883?logo=vuedotjs&logoColor=white)
@@ -22,18 +22,20 @@ It collects the email, phone number or profile they shared, writes a reply, and 
 ## What it does
 
 > *"I want to speak English who can help me"*
+>
 > *"Looking for a serious speaking partner. Current level band 6"*
+>
 > *"please suggest some free and good websites for writing task 1 and task 2 feedback!"*
 
-These are real posts the system found. Every day, people post messages like these on Facebook groups, Reddit, X, forums and the open web. This system:
+These are real posts the system found. People write messages like these every day in Facebook groups and on Reddit and X. The system finds them and turns them into leads.
 
-| | |
+| Step | What happens |
 |---|---|
-| **Searches** | 39 sources in 40 languages, around the clock |
-| **Understands** | Separates real learners from tutors, academies, job ads and spam |
-| **Collects contacts** | Only what the person posted: email, WhatsApp number or profile |
-| **Drafts replies** | In the learner's language, with free AI or offline rules |
-| **Waits for you** | Nothing is sent until a person approves it |
+| **Search** | 39 sources in 40 languages run around the clock |
+| **Understand** | Real learners are kept. Tutors and academies and job ads are dropped |
+| **Collect** | Only the email or WhatsApp number or profile the person posted |
+| **Draft** | A reply in the learner's own language |
+| **Wait** | Nothing is sent until you approve it |
 
 **Customers only.** People selling English lessons are filtered out: academies, "admissions open" posts, tutor profiles and marketplace pages such as Superprof and Preply.
 
