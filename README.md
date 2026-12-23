@@ -37,7 +37,16 @@ These are real posts the system found. People write messages like these every da
 | **Draft** | A reply in the learner's own language |
 | **Wait** | Nothing is sent until you approve it |
 
-**Customers only.** People selling English lessons are filtered out: academies, "admissions open" posts, tutor profiles and marketplace pages such as Superprof and Preply.
+### Who counts as a lead
+
+Only people who want to learn. Anyone selling English lessons is filtered out.
+
+| Kept as a lead | Dropped |
+|---|---|
+| "Can anyone suggest how to improve my speaking?" | "Admissions open for our spoken English batch" |
+| "I need a partner to practise for IELTS" | Tutor profiles and teacher job ads |
+| "Which website checks my writing task 2?" | Marketplace pages such as Superprof and Preply |
+| A learner asking in Spanish or Vietnamese or Indonesian | Posts older than one week on social sites |
 
 ---
 
