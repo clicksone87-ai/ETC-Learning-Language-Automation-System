@@ -1,6 +1,5 @@
 use_default_settings: true
-# Use engines with week filters that returned results from this host.
-# The separate DuckDuckGo connector has its own schedule and cooldown.
+# Engines with week filters that return results from this host.
 engines:
   - name: google
     disabled: false

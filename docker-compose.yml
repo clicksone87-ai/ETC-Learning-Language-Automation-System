@@ -168,7 +168,7 @@ services:
       timeout: 6s
       retries: 6
   searxng:
-    # Self-hosted metasearch (Group B: searxng/searxng). Internal only, no published port.
+    # Self-hosted metasearch. Internal only, no published port.
     build: ./searxng
     image: etc-searxng:local
     environment:
@@ -178,7 +178,7 @@ services:
     restart: unless-stopped
     mem_limit: 384m
   scrapers:
-    # Owner-provided GitHub scrapers (see scrapers/Dockerfile for pinned commits). Internal only, no published port.
+    # Pinned scrapers (see scrapers/Dockerfile). Internal only, no published port.
     build: ./scrapers
     image: etc-scrapers:local
     environment:
@@ -209,5 +209,5 @@ services:
     command: ["/data/dataset.json","/data/model.json"]
 volumes:
   data:
-  # Facebook query-id cache for the scrapers (avoids a 3-minute rediscovery after each restart).
+  # Facebook query-id cache so restarts skip the 3-minute rediscovery.
   scraper-state:
