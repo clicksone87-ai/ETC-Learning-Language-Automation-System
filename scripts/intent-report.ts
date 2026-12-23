@@ -1,6 +1,4 @@
-// SYNTHETIC. Only initial and audit cases informed rule revisions.
-// Blind and independent sets were first scored at a9ef2df and d296911.
-// Keep intent separate from score thresholds, source age and contact permission.
+// SYNTHETIC. Scores intent only, separate from thresholds, age and contact permission.
 import { readFileSync } from "node:fs";
 import { classify } from "../src/intent.ts";
 import { holdout } from "../tests/intent-holdout.ts";

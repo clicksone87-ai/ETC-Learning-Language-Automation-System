@@ -1,5 +1,4 @@
-# User-session reporter. Rejoining a session keeps the original half-hour
-# cadence, without replaying missed notifications or waking the computer.
+# Half-hourly lead count notification. Missed ones are not replayed and the PC is never woken.
 param([Parameter(Mandatory=$true)][DateTimeOffset]$FirstReportAt)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot

@@ -1,4 +1,4 @@
-# Starts the local library using ETC's already-built application image.
+# Starts the local library from ETC's built application image.
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot)
 New-Item -ItemType Directory -Path ".work/catalogue" -Force | Out-Null

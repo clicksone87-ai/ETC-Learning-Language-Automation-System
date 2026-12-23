@@ -1,5 +1,4 @@
-// Read one 24-hour cohort from the existing local stack. No provider calls,
-// exports, contact details, post bodies or changes to the stored decisions.
+// Read-only 24-hour report from the local stack. No provider calls and no contact details.
 import { execFileSync } from "node:child_process";
 import { classify, type Item } from "../src/intent.ts";
 import { fresh, webEngines } from "../src/adapters.ts";
@@ -74,8 +73,7 @@ try {
   const replayFresh = freshUnique.filter(x => x.decision.qualified);
   const matched = replayFresh.filter(x => x.hasService);
   const datedMatched = matched.filter(x => x.published);
-  // Count records, never addresses or numbers. A search result may include
-  // text from another page. No hint changes permission or triggers a draft.
+  // Count records only, never addresses or numbers.
   const hints = freshUnique.flatMap(x => {
     if (x.removed || ["Suppressed","Not interested"].includes(x.stage)) return [];
     const types = new Set(extract(x.text).map(c => c.channel));
@@ -110,8 +108,7 @@ try {
     storedQualified: rows.filter(x => x.qualified).length, eligible: eligible.length,
     datedEligible: eligible.filter(x => x.published).length,
     contactable: eligible.filter(x => x.contactable).length,
-    // An older installation cannot distinguish a positive demand label from a
-    // service assignment. Report unknown for any window without full coverage.
+    // Older installs cannot tell demand labels from service assignment, so report unknown.
     reviewerConfirmed: confirmationAvailable
       ? eligible.filter(x => x.confirmed && Date.parse(x.confirmed) < end).length : null,
     freshUnique: freshUnique.length, replayAllFresh: replayFresh.length,

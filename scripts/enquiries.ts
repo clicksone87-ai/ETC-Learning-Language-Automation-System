@@ -1,5 +1,4 @@
-// Operator-only bridge for a trusted first-party export. Only the local API
-// can persist data, apply suppressions and queue a draft. No inbox access.
+// Operator bridge for a trusted first-party export. Only the local API writes data.
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { parse } from "csv-parse/sync";
@@ -20,8 +19,7 @@ export function prepareEnquiries(raw:string, synthetic=false) {
   if (!fields || JSON.stringify(fields)!==JSON.stringify(header) || data.length>200)
     throw Error("Unexpected header or more than 200 rows");
   const skipped={noPermission:0,expired:0,invalid:0,otherContacts:0,duplicate:0,conflicting:0};
-  // Examine the whole export before accepting a positive row. Conflicting
-  // versions of one response cannot be resolved from the order of a CSV.
+  // Read the whole export first. CSV order cannot resolve conflicting versions of one response.
   const rows=new Map<string,string>();
   const conflicts=new Set<string>();
   const refused=new Set<string>();

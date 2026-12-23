@@ -4,8 +4,7 @@ $container = Get-StackDatabaseContainer
 $runId = [guid]::NewGuid().ToString('N')
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $dir = New-Item -ItemType Directory -Path "backups/$stamp-$runId"
-# Keep private dumps out of permissions inherited from a shared Windows drive.
-# Protect only this new directory, before creating the first file.
+# Lock down the new directory before the first dump is written.
 if ($env:OS -eq 'Windows_NT') {
  $acl = Get-Acl -LiteralPath $dir.FullName
  $acl.SetAccessRuleProtection($true, $false)
@@ -39,7 +38,7 @@ foreach ($key in $sets.Keys) {
 }
 Get-ChildItem -LiteralPath $dir.FullName -Filter *.dump | Get-FileHash | Select-Object Hash,Path | Export-Csv -Path (Join-Path $dir.FullName hashes.csv) -NoTypeInformation
 Write-Output $dir.FullName
-# Optional offsite copy to the owner's private Cloudflare R2 bucket (10 GB free). Local copy stays either way.
+# Optional offsite copy to a private R2 bucket. The local copy stays either way.
 if (!$Offsite) { return }
 $r2 = @{}
 Get-Content .env.local | Where-Object { $_ -match '^(R2_\w+)=(.+)$' } | ForEach-Object { $r2[$Matches[1]] = $Matches[2] }

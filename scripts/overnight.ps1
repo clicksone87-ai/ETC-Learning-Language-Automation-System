@@ -1,4 +1,4 @@
-# Foreground helper for an explicitly requested session. An open terminal is unnecessary.
+# Keeps the PC awake for an explicitly requested session.
 param([Parameter(Mandatory=$true)][DateTimeOffset]$Until)
 $ErrorActionPreference = 'Stop'
 if ($Until -le [DateTimeOffset]::Now) { throw 'Choose a future end time.' }
