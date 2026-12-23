@@ -1,4 +1,4 @@
-# Owner-provided GitHub scrapers, pinned, behind one internal HTTP endpoint for the worker.
+# Pinned scrapers behind one internal HTTP endpoint for the worker.
 FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates libatomic1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt
@@ -11,8 +11,7 @@ RUN git clone -q https://github.com/omkarcloud/twitter-scraper tw && git -C tw c
 # x-scraper drives a real Chromium through Playwright.
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 RUN python -m playwright install --with-deps chromium
-# Keep the browser build cached. The legacy Facebook fallback needs pyppeteer's
-# urllib3 1.x, incompatible with the 2.x required by trafilatura's date parser.
+# The legacy Facebook fallback needs urllib3 1.x, which conflicts with trafilatura's 2.x.
 RUN python -m pip uninstall -y facebook-scraper requests-html pyppeteer \
  && python -m pip install --no-cache-dir trafilatura==2.0.0 lxml_html_clean==0.4.1 \
  && python -m pip check

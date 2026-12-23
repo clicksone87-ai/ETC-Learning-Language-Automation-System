@@ -63,14 +63,13 @@ def get_json(base, path, timeout=60, **params):
         return json.load(r)
 
 
-# --- deedy5/ddgs: DuckDuckGo, Bing, Brave and others, no key -------------------------------
+# DuckDuckGo and other engines through ddgs, no key.
 def duckduckgo(q, lang):
     from ddgs import DDGS
     from ddgs.exceptions import DDGSException
 
     # Named engines only: Brave does not resolve from this network.
-    # Mojeek in the pinned package ignores timelimit. A literal no-match
-    # response should not put the whole connector in a day-long cooldown.
+    # Mojeek ignores timelimit here. A literal no-match must not trigger a day-long cooldown.
     try:
         rows = DDGS().text(q, region="wt-wt", timelimit="w", max_results=25,
                            backend="duckduckgo, bing, google, yahoo")
@@ -83,18 +82,16 @@ def duckduckgo(q, lang):
             if not any(a in (r.get("href") or "") for a in ads)]
 
 
-# --- XD-MHLOO/facebook-gql-scraper: Facebook post search and groups --------------------------
+# Facebook post search and groups through facebook-gql-scraper.
 def fb_context():
     import facebook_gql_scraper as fgs
 
-    # The library discovers Facebook query ids once (about 3 minutes) and caches them in the state file,
-    # which lives on the scraper-state volume so restarts do not repeat it.
+    # Query ids take about 3 minutes to discover, so they are cached on the scraper-state volume.
     return fgs, fgs.FacebookContext(cookies_file=secret("FACEBOOK_COOKIES"), state_file="/state/facebook_state.json", quiet=True)
 
 
 def facebook_bridge(fetch):
-    # The SDK may raise during context startup, page iteration or lazy field reads.
-    # Return only a status. The worker owns retries and provider cooldowns.
+    # The SDK can raise anywhere. Return only a status and let the worker own retries.
     @wraps(fetch)
     def wrapped(q, lang):
         import facebook_gql_scraper as fgs
@@ -138,12 +135,12 @@ def fbsearch(q, lang):
     return [fb_post(p) for p in islice(found, 25)]
 
 
-# --- facebook groups: gql scraper first, kevinzg/facebook-scraper as fallback ---------------
+# Facebook groups: gql scraper first, facebook-scraper as fallback.
 @facebook_bridge
 def fbgroups(q, lang):
     out = []
     groups = [g.strip() for g in (env("FACEBOOK_GROUPS") or "").split(",") if g.strip()]
-    # 10 groups per run, the next 10 each hour: every group is read regularly without loading all at once.
+    # 10 groups per run in rotation so every group is read regularly.
     start = (int(time.time() // 3600) * 10) % max(len(groups), 1)
     fgs, ctx = fb_context()
     errors = 0
@@ -176,8 +173,7 @@ def fbgroups(q, lang):
 
 
 def group_results(batches):
-    # The response is capped at 50 rows. Interleave groups within each
-    # freshness tier so later groups get a chance even on a full page.
+    # Rows are capped at 50. Interleave groups within each freshness tier so later groups get a turn.
     import itertools
     now = time.time()
     def recent(row):
@@ -191,7 +187,7 @@ def group_results(batches):
             for r in group if r]
 
 
-# --- misterzaidxpy/reddipy: Reddit search with the reddit_session cookie ---------------------
+# Reddit search with the reddit_session cookie.
 def reddit(q, lang):
     from reddipy import Reddit
 
@@ -213,7 +209,7 @@ def reddit(q, lang):
     return out
 
 
-# --- proxidize/x-scraper: X search through a logged-in Chromium (no proxy, no OpenAI) --------
+# X search through a logged-in Chromium.
 x_lock = threading.Lock()
 
 
@@ -245,7 +241,7 @@ def x(q, lang):
     ]
 
 
-# --- omkarcloud/twitter-scraper and instagram-scraper, run locally ----------------------------
+# omkarcloud twitter and instagram scrapers, run locally.
 def tweets_of(data):
     rows = data.get("tweets") or data.get("results") or data.get("data") or []
     return [
@@ -263,8 +259,7 @@ def xcommunity(q, lang):
 
 
 def ig_published(value):
-    # The pinned parser turns taken_at into published_at (ISO UTC). Older
-    # payloads carry Unix seconds or milliseconds. Never infer from fetch time.
+    # taken_at becomes published_at. Older payloads use Unix seconds or ms. Never infer from fetch time.
     try:
         if isinstance(value, str):
             value = value.strip()
@@ -289,8 +284,7 @@ def ig_published(value):
 
 
 def ig_post_date(p):
-    # Details and list rows may use different generations of the same fields.
-    # An explicit invalid or future timestamp cannot be replaced by another.
+    # Details and list rows use different field generations. An explicit bad timestamp is never replaced.
     for key in ("published_at", "taken_at", "timestamp"):
         if p.get(key) not in (None, ""):
             return ig_published(p[key])
@@ -318,8 +312,7 @@ def ighashtags(q, lang):
     out = []
     candidates = []
     deadline = time.monotonic() + 145
-    # Two local requests at most, within the worker timeout. Propagate HTTP
-    # errors to the scheduler instead of retrying a throttled page here.
+    # Two local requests at most. HTTP errors go to the scheduler instead of retrying here.
     for _ in range(2):
         data = get_json(IG, "/hashtags/posts", **params)
         rows = data.get("posts") or data.get("results") or data.get("data") or []
@@ -328,8 +321,7 @@ def ighashtags(q, lang):
                 continue
             row = ig_post(p)
             out.append(row)
-            # The ranked endpoint often includes a null date. Follow only a
-            # public permalink with both identifiers, never a supplied URL.
+            # The ranked endpoint often has a null date. Follow only a public permalink, never a supplied URL.
             if (all(p.get(field) is None for field in ("published_at", "taken_at", "timestamp"))
                     and "published" not in row and p.get("id")
                     and p.get("link") == row.get("url") and row.get("url")
@@ -368,7 +360,7 @@ SOURCES = {"duckduckgo": duckduckgo, "fbsearch": fbsearch, "fbgroups": fbgroups,
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        # adbar/trafilatura: main text of a page the worker already fetched through its public-address guard.
+        # trafilatura: main text of a page the worker already fetched through its address guard.
         size = int(self.headers.get("Content-Length") or 0)
         if self.path != "/extract" or not 0 < size <= 2_000_000:
             return self.reply(404, {"error": "unknown"})
