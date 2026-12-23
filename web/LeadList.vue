@@ -66,8 +66,7 @@ const emptyHint = computed(() => {
   return channelHint.value || "No open leads have permission for this channel.";
 });
 let request = 0;
-// The channel lists include only permitted contacts. One page of open leads can
-// establish a permission issue, but only a complete page can prove absence.
+// One page can show a permission issue, but only a complete page can prove absence.
 async function explainEmpty(id: number, channel: Channel["channel"]) {
   const page = await list("leads").catch(() => null);
   if (!page || id !== request) return;

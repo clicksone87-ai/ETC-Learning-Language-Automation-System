@@ -84,7 +84,6 @@ svg {
   color: var(--dim);
 }
 
-/* Header */
 .top {
   position: sticky;
   top: 0;
@@ -209,7 +208,6 @@ main:focus {
   }
 }
 
-/* Overview */
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(335px, 1fr);
@@ -419,7 +417,6 @@ main:focus {
   color: var(--dim);
 }
 
-/* Lists */
 .head {
   display: flex;
   align-items: end;
@@ -638,7 +635,6 @@ main:focus {
   color: #ffd3d9;
 }
 
-/* Buttons */
 .btn,
 .ghost,
 .icon,
@@ -712,7 +708,6 @@ button:disabled {
   cursor: default;
 }
 
-/* Drawer */
 .shade {
   position: fixed;
   inset: 0;
