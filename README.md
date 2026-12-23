@@ -85,33 +85,48 @@ flowchart LR
 
 ## The dashboard
 
-Open **http://localhost:4317** after starting. There is no login: it only answers on this computer.
+Open **http://localhost:4317** after starting. There is no login because it only answers on this computer. New leads appear live without a refresh.
 
 | Tab | What you do there |
 |---|---|
-| **Overview** | Daily target (250), new leads today, countries and languages |
-| **Leads** | Read the original post, confirm it, assign a service, add a contact |
+| **Overview** | See the daily target of 250 and today's new leads by country and language |
+| **Leads** | Read the original post · confirm it · pick a service · add a contact |
 | **WhatsApp** | Approve a message and open it in WhatsApp with one click |
 | **Social DMs** | Copy an approved reply and open the original post or profile |
-| **Gmail drafts** | Approve emails; they are saved to Gmail Drafts for you to send |
-| **Contacted** | History of everyone you reached, with suppression kept |
-
-New leads appear live, without refreshing.
+| **Gmail drafts** | Approve an email and it is saved to Gmail Drafts for you to send |
+| **Contacted** | See everyone you reached. People who opted out stay blocked |
 
 ---
 
-## Quick start (Windows)
+## Quick start on Windows
 
-**You need:** Docker Desktop (Linux containers) and PowerShell.
+**You need** Docker Desktop with Linux containers and PowerShell.
 
-```powershell
-.\scripts\setup.ps1      # creates your private .env.local settings file
-.\scripts\start.ps1      # builds, migrates the database and starts everything
-```
+1. Create your private settings file.
+   ```powershell
+   .\scripts\setup.ps1
+   ```
+2. Export your Facebook cookies as JSON and save the file in the `secrets` folder. Put its file name in `FACEBOOK_COOKIES` in `.env.local`. Git ignores this folder.
+3. Turn on searching by setting `DISCOVERY_ENABLED=true` in `.env.local`.
+4. Build and start everything.
+   ```powershell
+   .\scripts\start.ps1
+   ```
+5. Open **http://localhost:4317**.
 
-Then open **http://localhost:4317**.
+Keep Docker Desktop running and stop the PC from sleeping. The containers restart on their own.
 
-To find leads continuously, set `DISCOVERY_ENABLED=true` in `.env.local`, keep Docker Desktop running and stop the PC from sleeping. Containers restart on their own.
+### Main settings in `.env.local`
+
+| Setting | What it controls |
+|---|---|
+| `DISCOVERY_ENABLED` | Turns lead searching on or off |
+| `FACEBOOK_COOKIES` and `FACEBOOK_GROUPS` | Your cookie file name and the groups to read |
+| `CONFIRMED_FREE_SOURCES` | The search services allowed to run. A service not listed here never runs |
+| `CONFIRMED_FREE_PROVIDERS` | The AI services allowed to write drafts |
+| `AI_PROVIDER_PRIORITY` | The order in which AI services are tried |
+| `APIFY_BUDGET_USD` | The monthly Apify limit. Default is 4.5 |
+| `GMAIL_USER` and `GMAIL_APP_PASSWORD` | Where approved emails are saved as drafts |
 
 ---
 
