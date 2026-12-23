@@ -1,7 +1,6 @@
 import { european } from "./europe.ts";
 
-// Short, native search terms also find replies and posts that omit the
-// synthetic first-person prefix. A contact keyword is never permission.
+// Short native terms also find posts without the first-person prefix. A contact keyword is never permission.
 const requests: Record<string, [string, string, string]> = {
   en: ["learn English", "looking for an English tutor", "English lessons"],
   es: ["quiero aprender inglés", "busco profesor de inglés", "clases de inglés"],
@@ -29,8 +28,7 @@ const requests: Record<string, [string, string, string]> = {
   id: ["ingin belajar bahasa Inggris", "cari guru bahasa Inggris", "kursus bahasa Inggris"],
 };
 
-// Search for the learner's own wording. Keep each phrase separate so a
-// provider never needs to understand Boolean operators or a list of exams.
+// One phrase per search so a provider never needs Boolean operators.
 const preparation: Record<string, string[]> = {
   en: [
     "looking for an IELTS tutor", "need help with IELTS writing", "looking for an IELTS speaking partner",
@@ -109,8 +107,7 @@ const preparation: Record<string, string[]> = {
   id: ["cari tutor IELTS", "butuh guru untuk persiapan TOEFL", "ingin latihan wawancara kerja dalam bahasa Inggris"],
 };
 
-// Short conversational wording for post search. Long exact sentences and
-// contact suffixes frequently miss the learner's own words on these routes.
+// Short wording for post search. Long exact sentences miss learners' own words.
 const practice: Record<string, string> = {
   en: "practice English", es: "practicar inglés", pt: "praticar inglês",
   fr: "pratiquer mon anglais", de: "Englisch üben", it: "praticare inglese",

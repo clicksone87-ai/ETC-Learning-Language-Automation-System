@@ -37,8 +37,7 @@ async function heartbeat(d: DB) {
 export async function dueQueries(d: DB) {
   return rows(
     d,
-    // In each six searches, two favor requested regions, one uses English
-    // across countries and three rotate worldwide. All stay subject to quotas.
+    // Of six searches two favour requested regions, one uses English across countries and three rotate worldwide.
     `with history as (
       select q.source, q.lang, max(r.created) last_attempt, count(*) attempts
       from discovery_runs r join discovery_queries q on q.id=r.query_id
@@ -301,8 +300,7 @@ export async function execute(get = safeGet) {
         : job.queue === "discovery"
           ? "Source request or format failed"
           : "Job failed";
-    // Local transport errors rotate to another phrase instead of retrying
-    // one broken query three times and then stopping the source for a day.
+    // Transport errors rotate to another phrase instead of stopping the source for a day.
     const localSearch = job.queue === "discovery" && job.source === "search" &&
       /^http:\/\/searxng:8080\/search$/.test(process.env.SEARX_URL ?? "") &&
       ["Source timeout","Local source unavailable","Search engines timed out","Invalid search response",
@@ -356,9 +354,7 @@ export async function execute(get = safeGet) {
   }
   return true;
 }
-// A source request can outlast the one-minute health check. Publish on a
-// separate connection while the batch runs, but never mask a stuck job
-// beyond the four-minute lease or start a backlog of heartbeat writes.
+// Requests can outlast the health check. Heartbeat on a separate connection but never past the lease.
 export async function runBatch(next: () => Promise<boolean> = execute) {
   let deadline = 0;
   let pending: Promise<void> | undefined;

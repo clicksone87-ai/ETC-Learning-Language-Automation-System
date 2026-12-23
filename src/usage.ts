@@ -1,8 +1,6 @@
 import { check, one, pool, tx, type DB } from "./db.ts";
 
-// Both the scheduler and the dashboard use this expression on source_configs f.
-// Only adjust the shipped 48-minute cadence. Leave custom schedules alone.
-// Keep at least 15 minutes between polls and never raise the monthly cap.
+// Shared by scheduler and dashboard. Only adjusts the default 48-minute cadence and never raises the cap.
 export function nextPollSQL() {
   const normal = "f.last_poll + make_interval(mins=>f.interval_min)";
   if (process.env.TAVILY_PACE_FREE !== "true") return normal;
@@ -15,8 +13,7 @@ export function nextPollSQL() {
     else ${normal} end`;
 }
 
-// Serialize readers and searches for one account before taking a fresh snapshot.
-// A call ceiling only bounds attempts. Free-only vendor controls are still required.
+// Serialize calls per account before taking a snapshot. Vendor free-only controls are still required.
 const shared = new Set(["jina", "contextdev", "crawl4ai", "firecrawl"]);
 async function capacity(d: DB, source: string, service: string) {
   const config = await one(d,
@@ -78,9 +75,7 @@ export function actorBudget(used: number, cap: number, run = 10) {
   return { cents, ceiling };
 }
 export async function reserveActor(used: number, cap: number, run = 10) {
-  // The reported balance can lag. Compare against our committed high-water
-  // mark in cents inside the upsert so two actors cannot both take the last run.
-  // `run` is the actor's own charge limit in cents, so cheap actors book less.
+  // Reported balance lags. Compare against our committed high-water mark so two actors cannot take the last run.
   const { cents, ceiling } = actorBudget(used, cap, run);
   check(await one(pool, `insert into api_usage(provider,month,calls)
     values('apify:cents',date_trunc('month',now()),$1::int+$3)

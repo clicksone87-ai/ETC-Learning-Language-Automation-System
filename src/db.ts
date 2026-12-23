@@ -9,8 +9,7 @@ const options = {
   connectionTimeoutMillis: 5000,
   statement_timeout: 15000,
 };
-// A draft request can hold the action lock while every other application
-// connection waits for it. Keep a single independent slot for its quota writes.
+// A draft request can hold the action lock, so keep a separate slot for its quota writes.
 export const pool = new pg.Pool(options);
 const ledger = new pg.Pool({ ...options, max: 1, allowExitOnIdle: true });
 for (const db of [pool, ledger]) db.on("error", () =>
@@ -85,8 +84,7 @@ export async function migrate() {
         ) on conflict do nothing`,
       [JSON.stringify(phrases)],
     );
-    // Leave disabled sources and suppressed languages alone. Each connector
-    // still uses its existing interval, account permission and quota.
+    // Skip disabled sources and suppressed languages. Intervals, permissions and quotas still apply.
     for (const [kind, terms] of [
       ["search", learnerQueries],
       ["tags", learnerTags],

@@ -30,7 +30,7 @@ export function ageLimit(source: string, url?: string) {
 export function fresh(source: string, x: Item, now = Date.now()) {
   const days = ageLimit(source, x.url);
   if (!days) return false;
-  // A past-week search stands in for a missing date, social posts included (owner decision 19 Dec 2026).
+  // A past-week search stands in for a missing date, social posts included.
   if (x.published === undefined)
     return weekFiltered.includes(source) || (days === WEB_DAYS && ["manual", "csv", "owned", "inbound"].includes(source));
   const t = Date.parse(x.published);

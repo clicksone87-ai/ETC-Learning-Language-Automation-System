@@ -1,5 +1,4 @@
-// Web extraction: reads the main text of a page when a search result's snippet is too short to judge.
-// Readers are tried in order; each has a monthly call cap below its free allowance (api_usage table).
+// Reads a page's main text when a search snippet is too short to judge. Readers stay under their free caps.
 import { confirmedFree, publicEndpoint, safeGet, webEngines } from "./adapters.ts";
 import { ProviderHttpError } from "./http.ts";
 import { reserveReader } from "./usage.ts";
@@ -56,7 +55,7 @@ export const readers: Reader[] = [
         .data?.content,
   },
   {
-    // browser=false costs 1 of the 10,000 monthly credits.
+    // 1 of 10,000 monthly credits.
     name: "scrapingant",
     key: "SCRAPINGANT_API_KEY",
     cap: 2000,
@@ -65,7 +64,7 @@ export const readers: Reader[] = [
         .markdown,
   },
   {
-    // Plain request (no JS, no anti-bot) costs 1 of the 1,000 monthly credits.
+    // 1 of 1,000 monthly credits.
     name: "scrapfly",
     key: "SCRAPFLY_API_KEY",
     cap: 600,
@@ -126,16 +125,14 @@ export async function readPage(d: DB, url: string, list = readers) {
       const text = (await r.read(url, signal))?.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
       if (!signal.aborted && text && text.length > 80) return text;
     } catch (error) {
-      // Only the guarded origin GET throws ProviderHttpError here. A refusal from the
-      // destination must not cause a second fetch through an external reader.
+      // A refusal from the destination must not trigger a second fetch through an external reader.
       if (error instanceof ProviderHttpError && [401, 402, 403, 407, 429, 451, 503].includes(error.status)) {
         const throttled = error.status === 429 || error.status === 503;
         if (!(error instanceof ReaderServiceError)) {
           pause(throttled ? hostKey : pageKey, error);
           return;
         }
-        // A reader's own API can be unavailable independently of the target.
-        // Shared search accounts also consult this deadline after a restart.
+        // A reader's API can be down while the target is up. Shared accounts read this deadline after restarts.
         const until = pause(r.name, error);
         if ((throttled || error.status === 402) && r.name !== "trafilatura")
           await d.query("update source_configs set retry_after=greatest(retry_after,$2::timestamptz) where source=$1", [r.name, until]);
@@ -144,7 +141,7 @@ export async function readPage(d: DB, url: string, list = readers) {
     }
   }
 }
-// Search engines return ~160-character snippets: read the page for the few that look relevant but are cut short.
+// Snippets are about 160 characters. Read the page for relevant ones that are cut short.
 export const engines = webEngines;
 const subjects = library.map(row => row[3].toLowerCase());
 export function learningTopic(text: string) {

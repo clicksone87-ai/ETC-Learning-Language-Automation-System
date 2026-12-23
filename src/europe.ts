@@ -1,5 +1,4 @@
-// Native requests and local cues for additional European languages. Keep the
-// subject, request and learning goal close. A country never selects a language.
+// Native requests for more European languages. A country never selects the language.
 type Language = {
   seed: [string, string, string, string, string, string, string];
   exam: string;

@@ -7,8 +7,7 @@ export const planners = ["gemini","groq","openrouter"] as const;
 type Planner = typeof planners[number];
 const languages = [...new Set(learnerQueries.map(x => x.lang))];
 
-// Keep each language with the same provider across UTC midnight. Only its
-// phrases rotate. Delayed retries must not repeat another provider's languages.
+// Keep each language on one provider across midnight. Only its phrases rotate.
 export function ballot(provider: Planner, day: number) {
   return languages.filter((_,i) => planners[i%planners.length] === provider).map(lang => {
     const options = learnerQueries.filter(x => x.lang === lang && !/gmail|whatsapp|https?:|@/i.test(x.phrase));
@@ -28,8 +27,7 @@ export function decodeVotes(data:unknown, rows:ReturnType<typeof ballot>) {
   return picks;
 }
 
-// A transient failure can retry on a later planning sweep, after any provider
-// deadline. An in-flight or interrupted attempt remains claimed for a full day.
+// Transient failures retry on a later sweep. An interrupted attempt stays claimed for a day.
 const eligible = `search_plans.attempted <= now() - case
   when search_plans.outcome in ('Timeout','Unavailable','HTTP 429','Invalid output')
     or search_plans.outcome like 'HTTP 5__' then interval '5 minutes'
@@ -38,7 +36,6 @@ const eligible = `search_plans.attempted <= now() - case
     select split_part(v,':',1) from unnest(search_plans.selected) with ordinality as s(v,i) order by i
   ) is distinct from $2::text[])`;
 
-// This task runs independently of the source loop. A busy writer takes priority.
 export async function rankBatch(name:Planner, request = fetch) {
   if (process.env.AI_QUERY_PLANNING !== "true" || process.env.DISCOVERY_ENABLED !== "true" ||
       !providerLimits() || !planners.includes(name)) return;

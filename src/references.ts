@@ -1,5 +1,4 @@
-// Explicit resource lookups only. These results are deliberately incompatible
-// with Item: neither an index capture nor a report is an enquiry or a post date.
+// Explicit resource lookups. Results are not Items: an index capture is not an enquiry or post date.
 import { safeGet } from "./adapters.ts";
 import { ProviderHttpError } from "./http.ts";
 import { canonical, library } from "./intent.ts";
@@ -26,9 +25,7 @@ function json(raw: string) {
   }
 }
 
-// Common Crawl has a URL index, not a keyword search. Look up one fixed
-// educational page and return its live URL only if the current index lists it.
-// Never accept a target host from the caller, follow a cdx-api link or load WARCs.
+// Common Crawl has no keyword search. Check one fixed page in the index and never load WARCs.
 const sites: [RegExp, string, string][] = [
   [/\bielts\b|雅思|ايلتس|آيلتس/i, "IELTS", "ielts.org/"],
   [/\btoefl\b|托福|토플/i, "TOEFL", "www.ets.org/toefl.html"],

@@ -1,7 +1,6 @@
 import { europeanRequest } from "./europe.ts";
 
-// Exam names alone occur frequently in job requirements, results and ads.
-// A learner must ask for preparation, instruction or practice near the exam.
+// Exam names alone appear in job ads and results. Require a request for preparation near the exam.
 const exam = /(?<![a-z0-9])(?:ielts|toefl|toeic|oet|pte(?!\s+ltd)|celpip|aptis|linguaskill|languagecert|duolingo english test|cambridge (?:english|first|advanced|proficiency|b2|c1|c2|fce|cae|cpe)|(?:b2|c1|c2) (?:de |di |da |do )?cambridge|b2 first|c1 advanced|c2 proficiency|(?:professional )?english (?:language |proficiency )?(?:exam|test)s?|(?:examen|exame|certificado|certificazione|esame) (?:de |di |d')?inglese?)(?![a-z0-9])|ايلتس|ایلتس|ستيب (?:ال)?انجليزي|اختبار (?:ال)?(?:لغة )?(?:ال)?انجليزي|توفل|雅思|托福|アイエルツ|トイック|아이엘츠|토플|토익|আইইএলটিএস/i;
 
 function normalize(text: string) {
@@ -16,8 +15,7 @@ export function mentionsEnglishExam(text: string) {
   return exam.test(normalize(text));
 }
 
-// Use the requester's words to choose the language, never the exam, place
-// name or query language. English exam names occur in every language here.
+// Pick the language from the requester's words, never the exam, place or query.
 const requests: [string, RegExp, RegExp][] = [
   ["es", /\b(?:necesito|necesitamos|busco|buscamos|estoy buscando|quiero|quisiera|me gustaria|me (?:pueden|podrian) recomendar|me recomiendan|alguien (?:me )?(?:recomienda|puede|conoce)|como (?:me )?puedo)\b/, /\b(?:profesora?|profe|tutora?|clases?|cursos?|companero|companera|ayuda|ayudarme|prepar\w*|practicar|estudiar|entrenar)\b/],
   ["pt", /\b(?:preciso|precisamos|procuro|procuramos|(?:es)?tou? (?:procurando|buscando)|quero|queria|gostaria|alguem (?:me )?(?:indica|recomenda|conhece|pode)|como (?:eu )?posso)\b/, /\b(?:professora?|prof|tutora?|aulas?|cursos?|parceir[oa]|ajuda|ajudar|prepar\w*|praticar|treinar|estudar)\b/],

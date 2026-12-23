@@ -2,9 +2,7 @@ import { norm } from "./intent.ts";
 import { templates } from "./writer.ts";
 import { romanTemplate } from "./locales.ts";
 
-// A small local concept vector for search. One coordinate per verified
-// topic, with approved labels shared across languages. A search phrase
-// can map to multiple topics. It never changes a lead or its qualification.
+// Local concept vector for search, one coordinate per topic. It never changes a lead.
 const topicTerms: Record<string, string[]> = {
   "Exam preparation": ["exam prep", "English exams", "preparación de exámenes", "preparação para exames", "preparazione esami", "التحضير للاختبارات"],
   Interviews: ["interview","interviews","job interview","job interviews","entrevista","entrevistas","entretien","colloquio","Vorstellungsgespräch","面试","面接","انٹرویو","مقابلة عمل","इंटरव्यू","собеседование"],
