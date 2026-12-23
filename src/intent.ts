@@ -313,8 +313,7 @@ const strip = (s: string) =>
     .replace(/ı/g, "i")
     .normalize("NFC");
 
-// A Latin spelling alone cannot reliably distinguish Hindi and Urdu. Prefer
-// distinctive vocabulary when present. Shared forms use hi and a Roman reply.
+// Latin script cannot tell Hindi from Urdu. Prefer distinctive words, else hi.
 const romanTarget = /\b(?:english|angre[sz]i|angraizi|angreji|inglish)\b/;
 export function romanLanguage(text: string): "hi" | "ur" | undefined {
   const t = strip(text);
@@ -322,8 +321,7 @@ export function romanLanguage(text: string): "hi" | "ur" | undefined {
   return /\b(?:mujhy|mujha[ey]|humain|ustaa?d|behtar|rahn[uoa]mai|rehnumai|taleem|darkar|chahye|angraizi|parha\w*|inshallah)\b/.test(t) ? "ur" : "hi";
 }
 
-// Anchor the language to the English subject. In a code-switched request the
-// subject may be the only English word. Keep original evidence untouched.
+// Anchor the language on the English subject. In code-switched text it may be the only English word.
 const subjects = library.filter(([id]) => !european.some(row => row.seed[0] === id)).map(([lang, , , word]) => ({ lang, word: strip(word) }));
 const mixedScripts: [RegExp, string, string][] = [
   [/\p{Script=Devanagari}/u, "hi", "अंग्रेजी"],
@@ -364,8 +362,7 @@ function language(text: string, original: string) {
 const intent =
   /\b(need(?:ing|s)?|looking for|searching for|seeking|want to|would like to|how (?:can|do) (?:i|we)|necesito|necesitamos|necesitaria|busco|buscamos|quiero|como puedo|preciso|procuro|quero|gostaria|je cherche|nous cherchons|besoin|je veux|je voudrais|ich suche|brauche|ich mochte|ich will|cerco|ho bisogno|voglio|ik zoek|ik wil|nodig|szukam|potrzebuje|chce|ariyorum|istiyorum|lazim|toi can|muon|butuh|ingin|mencari)\b|احتاج|ابحث|اريد|چاہیے|ضرورت|سیکھنا چاہ|چاہتا|چاہتی|चाहिए|चाहत|सीखना है|जरूरत|দরকার|চাই|வேண்டும்|தேவை|కావాలి|دنبال|میخواهم|می‌خواهم|نیاز|ищу|хочу|нуж|шукаю|потріб|我想|需要|想学|找|探して|学びたい|上達したい|必要|필요|배우고 싶|찾고|ต้องการ|อยาก/;
 
-// Match two independent signals in the same sentence. Limit the distance
-// between the learner asking for help and the English practice they name.
+// Both signals must sit close together in one sentence.
 const help: Record<string, [RegExp, RegExp]> = {
   en: [/\b(?:anyone(?: here)? (?:know|recommend|up for|to)|any suggestions for|does anyone want to|can (?:we|i) (?:get|request) (?:a quote|pricing|information) for|i['’]d like to (?:join|find)|who['’]d be up for|can anyone recommend|(?:can|could|would) (?:someone|anyone|you|somebody) (?:teach|help)|who can help|looking for someone to|is there anyone (?:who|to)|can i get help)\b/, /\b(?:english (?:tutor|teacher|classes|course|lessons?|practice|conversation|coach)|practi[cs](?:e|ing) (?:speaking |spoken |my )?english|(?:class|course).{0,30}learn english|teach me english|help me (?:with |to |(?:improve|speak|learn) )(?:my )?(?:spoken |business )?english)\b/],
   es: [/\b(?:alguien (?:conoce|quiere|sabe|puede|me recomienda)|quien (?:puede|quiere)|podrian recomendarme)\b/, /(?:clases?|profesor(?:a)?|curso|tutor(?:a)?) de ingles|practicar (?:mi )?ingles conmigo/],
@@ -427,12 +424,9 @@ const teacherListings =
 const teachingOffer =
   /\b(?:i|we)(?:['’]ll| will| can)? help (?:you|students|learners) (?:to )?(?:improve|learn|speak|master) (?:your )?(?:\w+ ){0,2}english\b/;
 
-// A request can concern an existing class, a purchase or a job. Ignore only
-// that sentence when looking for demand. Keep the full text for exclusions
-// and allow a separate request for a replacement teacher.
+// Ignore a sentence about an existing class, purchase or job, but still allow a request for a new teacher.
 const otherRequests = [
-  // Asking for a finished deck or its translation differs from practising
-  // a presentation. Keep any separate request for language coaching.
+  // A finished deck or its translation is not presentation practice.
   /\b(?:need|want|looking for|seeking) (?:(?:someone to |a person to |to )?(?:translate|design|write|create|make)|help (?:with )?(?:translating|designing|writing|creating|making)|(?:someone|a person) to deliver|(?:an? )?(?:translator|interpreter) for) (?:an? |the |my |our )?(?:english |powerpoint )?(?:presentations?|slides?|slide deck)\b/,
   /\b(?:need|want|looking for|seeking) (?:an? |the |my |our )?(?:(?:english |powerpoint )?(?:presentation|slides?|slide deck|presentation template) (?:in|translated into) english|english (?:presentation|powerpoint|slide deck) (?:for|about|on))\b/,
   // A different subject taught in English does not establish language demand.
@@ -452,9 +446,7 @@ function requestSentences(text: string) {
     otherRequests.some(pattern => pattern.test(sentence)) ? "" : sentence);
 }
 
-// Supplemental requests use the same normalized text as the shared rules.
-// Pair each request with an explicit English lesson or practice goal. A job
-// or workplace word by itself is insufficient for these additional verbs.
+// Pair each extra request verb with an explicit English lesson or practice goal. A job word alone is not enough.
 type LocalRule = {
   request: RegExp;
   objectFollows?: boolean;
@@ -584,7 +576,7 @@ function localRequest(text: string, rule?: LocalRule) {
         rule.objectFollows ? match.index + match[0].length : Math.max(0, match.index - 50),
         match.index + match[0].length + 50,
       );
-      // SYNTHETIC "¿Dónde puedo aprender inglés?" asks others, so it is an active search.
+      // "¿Dónde puedo aprender inglés?" asks others, so it is an active search.
       const lesson = rule.lesson?.test(window) ?? false;
       if (lesson || rule.practice?.test(window))
         return { matched: match[0], lesson: lesson || /[?？؟¿]/.test(sentence) };
@@ -592,9 +584,7 @@ function localRequest(text: string, rule?: LocalRule) {
   }
 }
 
-// SYNTHETIC "Could someone help me rehearse my presentation in English?"
-// Require the learner's own request immediately followed by a specific
-// practice goal. A translated slide deck or a job listing is not coaching.
+// "Could someone help me rehearse my presentation in English?" needs the request followed by a practice goal.
 type RehearsalRule = {
   ask: RegExp;
   interview: RegExp;
@@ -654,9 +644,7 @@ function rehearsalRequest(text: string, lang: string) {
     if (need) return { matched: ask[0].trim(), lesson: true, need };
   }
 }
-// SYNTHETIC "Busco alguien con quien practicar inglés" asks for a person
-// even without the words teacher, tutor or class. Require the language goal
-// in that same construction. A personal update by itself stays in review.
+// "Busco alguien con quien practicar inglés" asks for a person. The language goal must be in the same phrase.
 const directHelp: Record<string, RegExp | undefined> = {
   en: /(?:^|[.!?\n])\s*(?:(?:i|we) need help (?:with |(?:improving|learning|practi[cs]ing) )(?:my |our )?(?:spoken |business )?english|(?:someone )?please help me (?:learn|improve|practi[cs]e) (?:my )?(?:spoken )?english|(?:can|could|would) (?:anyone|someone|somebody) practi[cs]e (?:speaking )?english with me|i(?:['’]ve been|['’]m| am) trying to find (?:an? )?english (?:speaking |practice |conversation )partner)\b/,
   es: /\b(?:busco|necesito|estoy buscando|quisiera) (?:a )?(?:alguien|(?:un |una )?companer[oa]) (?:con quien|para) (?:practicar|hablar|conversar en) (?:mi )?ingles\b/,
@@ -665,9 +653,7 @@ const directHelp: Record<string, RegExp | undefined> = {
   ar: /(?:ابحث عن|احتاج|عايز|عاوز|محتاج|ابغى|بدي|بدور على) (?:شريك|شخص|احد|حد) (?:لممارسة|لاتدرب على|يساعدني في|يمارس معايا) (?:اللغة )?(?:ال)?انجليز/,
 };
 
-// SYNTHETIC "Qui veut pratiquer l'anglais avec moi ?" asks for a peer.
-// Keep the personal request and the English-learning goal in one question.
-// Invitations to practise together alone do not imply a tutoring request.
+// "Qui veut pratiquer l'anglais avec moi ?" asks for a peer. An invitation to practise alone is not tutoring.
 type Practice = { request: RegExp; goal: RegExp; peer?: RegExp };
 const practice: Record<string, Practice | undefined> = {
   en: {
@@ -736,19 +722,15 @@ function practiceRequest(text: string, lang: string) {
   }
 }
 
-// SYNTHETIC "Where can I learn English online?", "Any good IELTS coaching in
-// Lahore?" and "Preparing for PTE. Can anyone help me?" ask others where to
-// learn. The question and a goal naming English or an English exam must share
-// a sentence, or the goal must open the previous one. Titles, listicles, FAQ
-// answers and teachers asking about their students stay excluded.
+// "Where can I learn English online?" asks others. Question and English goal must share a sentence. Titles and FAQ answers stay out.
 const englishGoal = /\b(?:english|ielts|toefl|toeic|pte|oet|celpip|duolingo english test)\b/;
 const learningObject = /\b(?:learn\w*|improv\w*|practi[cs]\w*|speak\w*|talk\w*|prepar\w* for|preparation|study\w*|fluen\w*|pronunciation|grammar|tutors?|teachers?|coach\w*|class(?:es)?|courses?|lessons?|tuition|institutes?|academ\w+|cent(?:re|er)s?|apps?|books?|help (?:\w+ ){0,2}(?:with|in|for) (?:\w+ ){0,2}(?:english|ielts|toefl|toeic|pte|oet))\b/;
 const learnerAsk = /(?:^|[\s,])(?:(?:where|how) (?:can|could|do|should) (?:i|we|my \w+)|which (?:\w+ ){0,2}(?:apps?|books?|courses?|websites?|institutes?|academy|tutors?|teachers?|class(?:es)?|coaching|cent(?:re|er)s?)|what(?:['’]s| is) the best (?:way|app|book|course|place|site|website|institute)|(?:does |do )?any(?:one|body)(?: here)? (?:know|recommend|suggest|tried)|(?:can|could) (?:any(?:one|body)|someone|somebody|you) (?:recommend|suggest|help(?: me| my \w+)?)\b|any (?:good |recommendations? |suggestions? )?(?:\w+ )?(?:tutors?|teachers?|class(?:es)?|courses?|coaching|institutes?|academ\w+|cent(?:re|er)s?)|any (?:recommendations|suggestions)|(?:class(?:es)?|courses?|tutors?|coaching|teachers?) near me)/;
 const notLearnerQuestion = /\b(?:you|your|our|we offer|teaching|jobs?|hiring|students|pupils|lesson plans?|worksheets?|curriculum|translat\w*|results?|certificates?|my (?:\w+ )?(?:class(?:es)?|lessons?|course|tutor|teacher)|not (?:\w+ ){0,2}(?:english|ielts))\b|[|#»]|\benglish[- ]speaking (?!(?:partner|practice|class(?:es)?|courses?|tutors?|teachers?|skills?|club)\b)/;
 const answer = /\b(?:you (?:can|could|should|will|may|need|might)|our|we (?:offer|provide|teach))\b/;
-// SYNTHETIC "English tutor required for my 10 year old." names the learner.
+// "English tutor required for my 10 year old." names the learner.
 const forLearner = /(?:^|[.!?\n]\s*)(?:an? )?(?:(?:good|private|home|online|experienced|qualified|female|male|native) )*(?:spoken |business )?(?:english|ielts|toefl|toeic|pte|oet)(?: language| speaking)? (?:tutor|teacher|coach|trainer|tuition|classes|coaching)s? (?:needed|required)\b(?=[^.!?\n]{0,40}\bfor (?:me|myself|my|our (?:son|daughter|kids?|child|children)))/;
-// SYNTHETIC "I'm practising my English, please correct my mistakes." asks for help.
+// "I'm practising my English, please correct my mistakes." asks for help.
 const correction = /\b(?:correct|check|fix) my (?:\w+ )?(?:english|grammar|mistakes)\b|\bfeedback on my (?:\w+ )?english\b/;
 function learnerQuestion(text: string, lang: string) {
   if (lang !== "en" || /\b\d+ (?:best|top|free|ways|tips|easy|simple)\b|\btop \d+\b|\bno (?:paid )?(?:tutors?|teachers?|lessons?)\b|\bpeer only\b|\blanguage exchange\b/.test(text)) return;
@@ -766,13 +748,11 @@ function learnerQuestion(text: string, lang: string) {
   }
 }
 
-// A clear request to reply can make a stated learning goal active. This
-// recognizes words in a request, never grants permission for any channel.
+// A reply request can make a learning goal active. It never grants channel permission.
 const invitesReply = /(?:^|[.!?,;،؛؟。\n])\s*(?:please |por favor |you can )?(?:(?:contact|email|message|dm) me\b(?! (?:for|if|about|to)\b)|send me a (?:message|dm)\b|(?:escribeme|contactame|me chama|me chame|entre em contato comigo|scrivetemi|contattatemi)\b|(?:تواصل(?:وا)? معي|راسلني|راسلوني|كلمني)(?:\s|$))/;
 const selling = /\b(?:(?:contact|message|email|dm) me (?:to (?:book|join|register|enroll?|start learning)|for (?:my |our |more )?(?:classes|lessons|rates|pricing|details|offers|registration)|now)|(?:book|reserve) (?:your|a) (?:session|spot|class)|(?:give|teach|offer) (?:spoken |business )?english (?:classes|lessons)|(?:teacher|tutor)s? for our (?:school|academy|institute|centre|center))\b/;
 
-// Language-exchange titles specify each side. Requiring both roles avoids
-// interpreting an offer to teach English as a request to practise it.
+// Exchange titles name both sides. Requiring both stops an offer to teach being read as a request.
 const exchangeLanguages = new Set(library.map(row => row[1].toLowerCase()).concat("chinese"));
 function seeksEnglishExchange(text: string) {
   const offered = /\boffering\s*:\s*(?:native )?([a-z]+)\b/.exec(text)?.[1];
@@ -786,7 +766,7 @@ export function refusesContact(value: string) {
   return /\b(?:(?:do not|don['’]?t|never) (?:contact|message|email|call|text|dm) (?:me|us)|no (?:dms?|private messages?|calls?|emails?)|no me (?:contacten|escriban|llamen|contactes|escribas)|nao (?:me )?(?:contate|contacte|mande|ligue|envie)|non (?:contattatemi|scrivetemi|contattarmi|scrivermi)|ne me contactez pas|nicht kontaktieren)\b|لا (?:تتواصلوا معي|تراسلني|تراسلوني|تتصل بي)/u.test(text);
 }
 
-// Tutor marketplaces list teachers selling lessons, not learners asking (owner: direct customers only).
+// Tutor marketplaces list sellers, not learners.
 const sellerHost = /(^|\.)(?:superprof\.[a-z.]+|preply\.com|italki\.com|amazingtalker\.com|cambly\.com|verbling\.com|wyzant\.com|apprentus\.[a-z.]+|lingoda\.com|tutorhunt\.com|engoo\.[a-z.]+)$/i;
 export function sellerPage(url?: string) {
   try { return !!url && sellerHost.test(new URL(url).hostname); } catch { return false; }
@@ -799,13 +779,11 @@ export function classify(
   now = Date.now(),
   source = "",
 ) {
-  // "office@..." and "english" in a link are neither workplace needs
-  // nor language evidence. Keep the original text for contact extraction.
+  // "office@..." or "english" inside a link is not evidence. Contacts still use the original text.
   const words = x.text.replace(/(?:https?:\/\/|www\.)\S+|(?<![\p{L}\p{M}\d._+-])[\p{L}\p{M}\d._+-]*@[\p{L}\p{M}\d_.-]+/giu, " ");
   const exam = examRequest(words);
   const { lang: detected, text: t, roman } = language(strip(words).replace(/#(?=\p{L})/gu, ""), words);
-  // A score or completed exam cannot qualify the post on its own. Preserve
-  // an independent request for English help in another sentence.
+  // A score or finished exam alone cannot qualify. A separate request for help still can.
   const requests = requestSentences(!exam && mentionsEnglishExam(words)
     ? t.split(/[.!?。！？؟۔।;\n]/u).filter(sentence => !mentionsEnglishExam(sentence)).join(". ")
     : t);
@@ -823,8 +801,7 @@ export function classify(
   // Uses the full text so an exam named in the goal sentence still counts.
   const asked = !exchange ? learnerQuestion(requestSentences(t), lang) : undefined;
   const local = explicit ?? practiceAsk ?? rehearsal ?? asked;
-  // A learner describing why they enrolled and recommending the course
-  // is not requesting a tutor. Preserve a separate, present-tense request.
+  // A learner recommending a course they took is not asking. A separate present-tense request still counts.
   const courseReview = /\b(?:i|we) (?:joined|took|completed|enrolled in|signed up for) (?:this|the|an?) (?:online |english )?(?:course|class|program|programme)\b/.test(t) &&
     (/⭐{3,}/u.test(x.text) || /\b(?:highly recommend|would recommend|appreciate|i have gained|helped me|my experience|exceeded my expectations)\b/.test(t)) &&
     !/(?:^|[.!?\n]|\bbut\b)\s*(?:i(?:['’]m| am) (?:still |now )?(?:looking for|seeking)|i (?:still |now )?need|can anyone recommend) (?:an? |another |new |private |online |spoken |english ){0,5}(?:teacher|tutor|conversation partner|speaking partner)\b/.test(requests);
@@ -838,8 +815,7 @@ export function classify(
     // A learner asking where to sign up is distinct from an enrolment ad.
     negative.test(t.replace(/\bwhere (?:can|could|do) (?:i|we) (?:sign up for|enroll in)\b/g, "")) ||
     rule?.exclude.test(t) ||
-    // SYNTHETIC examples include tutor directories, translated example
-    // sentences and vacancies phrased in the first person.
+    // Covers tutor directories, translated example sentences and first-person vacancies.
     /(?:先生|講師|教師|教員|スクール|英語).{0,36}(?:募集|求人|給与|時給|正社員)|(?:求人|給与|時給|正社員).{0,36}(?:先生|講師|教師|英語)/.test(t) ||
     /\b(?:online english tutors for|(?:teacher|tutor) (?:who |that )?can help you|book (?:a |your )?(?:trial|first) lesson|find your (?:perfect |ideal )?(?:english )?tutor)\b/.test(t) ||
     (/\b(?:como |aprender ingles para|en ingles se)\b/.test(t) &&
@@ -866,21 +842,18 @@ export function classify(
       t,
     );
   const peerPractice = practiceAsk?.lesson === false;
-  // A learner organising a recurring practice routine is actively seeking
-  // practice. Neither a schedule nor urgency gives ETC permission to reply.
+  // A learner planning regular practice is seeking it. That never grants permission to reply.
   const regularPractice = peerPractice &&
     /\b(?:every (?:day|week|weekend|morning|evening)|daily|weekly|regularly|on (?:weekdays|weekends)|cada (?:dia|semana)|por las (?:mananas|tardes|noches)|todos los dias|todas as semanas|todos os dias|chaque (?:jour|semaine)|tous les jours|jeden tag|jede woche)\b|كل (?:يوم|اسبوع)|हर (?:दिन|हफ्ते)|毎日|毎週|每天|每周/u.test(requests);
   const peerOnly = peerPractice && !regularPractice;
-  // Owner decision 20 Dec 2026: in the English and IELTS groups the owner joined, a member asking
-  // for a speaking partner, feedback or exam help is a prospective customer. Academy ads are not.
+  // In the owner's English and IELTS groups a member asking for a partner, feedback or exam help is a customer.
   const groupLearner = source === "fbgroups" && !selling.test(t) &&
     /\b(?:speaking|practice|practise|conversation|study) partner|\bband (?:score )?\d|\bielts\b|\bpte\b|\btoefl\b|\boet\b|\bwriting task|\bspoken english\b|\bmy english\b|\benglish speaking\b/.test(t) &&
     /\?|\b(?:need|looking for|wanna|want|suggest|recommend|help|anyone|how (?:can|do|to)|please)\b/.test(t) &&
     !/\b(?:follow (?:us|me|for)|admissions? (?:are )?open|enrol+ now|join (?:our|now)|(?:message|massage|inbox) (?:me|us)|share,? like|limited seats|daily english lessons)\b|https?:\/\//.test(t + " " + x.text.toLowerCase());
   // "Work on my spoken English" does not establish a workplace need.
   const workContext = practiceAsk ? requests.replace(/\bwork on (?:my |our )?(?:spoken |conversational )?english\b/g, "") : requests;
-  // These terms refine the goal of a language lesson. They never supply
-  // the learning request itself, e.g. a translator preparing slides.
+  // These terms refine a lesson goal. They never make a request on their own.
   const lesson = !!local?.lesson || ask.test(requests);
   const presentationGoal = lesson &&
     /\b(?:prasentation(?:en)?|sunum(?:lar|um|larim|umuz|larimiz)?)\b|عرض تقديمي|प्रेजेंटेशन|प्रस्तुति|پریزنٹیشن|演讲|プレゼン/u.test(workContext);
@@ -889,8 +862,7 @@ export function classify(
       /serviciu|interviu|prace|pohovor|δουλεια|συνεντευξη|munka|allasinterju|jobb|arbejd|tyo|работа|интервю|posao|delo|sluzbo|feina|darb/.test(requests)) || /assessment|diagnostic|workshop/.test(requests));
   const learn =
     /learn|improv|speak|practi|fluenc|pronuncia|master|confidence|better|mejorar|aprender|melhorar|estudar|apprendre|ameliorer|lernen|migliorare|imparare|leren|naucz|تعلم|تحسين|सीख|سیکھ|শিখ|கற்க|నేర్చు|ogren|یاد|учить|улучш|вивч|学|배우|hoc|เรียน|belajar/;
-  // The request word must sit next to what is asked for, not anywhere in a long post.
-  // English verbs must also be the writer's own request ("I need", "we are looking for", or opening a sentence).
+  // The request word must be the writer's own and sit next to what is asked for.
   const signal = [...requests.matchAll(new RegExp(intent.source, "g"))].some((x) => {
     const en = /^(need(ing|s)?|looking for|searching for|seeking|want to|would like to)$/.test(x[0]);
     const before = requests.slice(Math.max(0, x.index - 20), x.index);
@@ -930,8 +902,7 @@ export function classify(
   const stale = age !== null && age > limit;
   const request = !!exam || !!local || (!!m && signal) || groupLearner;
   const demand = request && (lang !== "und" || groupLearner) && !blocked && !invalid && !missingDate && !stale;
-  // A team meeting describes the setting. The learner may still be one
-  // person, whereas "training for our team" identifies the group itself.
+  // A team meeting is a setting. "Training for our team" names the group as the learner.
   const team = /team|company|employees|staff|corporat|equipo|empresa|equipe/.test(
     requests.replace(/\bteam(?:['’]s)? meetings?\b/g, "meetings"),
   );
