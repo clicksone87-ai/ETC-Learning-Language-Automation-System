@@ -54,20 +54,20 @@ Only people who want to learn. Anyone selling English lessons is filtered out.
 
 ```mermaid
 flowchart LR
-  subgraph Find["Find"]
+  subgraph Find["1 · Find"]
     A1[Facebook groups<br/>and search]
-    A2[Google via SearXNG,<br/>SerpApi, Serper]
-    A3[Tavily, Exa, You,<br/>Firecrawl, Jina]
-    A4[Bluesky, Mastodon,<br/>Lemmy, HN, Stack Exchange]
-    A5[Apify: Facebook,<br/>LinkedIn, X, Instagram]
+    A2[Google through SearXNG<br/>SerpApi · Serper]
+    A3[Tavily · Exa · You<br/>Firecrawl · Jina]
+    A4[Bluesky · Mastodon<br/>Lemmy · Stack Exchange]
+    A5[Apify<br/>Facebook · LinkedIn · X]
   end
-  subgraph Judge["Judge"]
-    B1[Fresh?<br/>7 days social · 14 days web]
-    B2[Duplicate?]
-    B3[Learner or seller?<br/>40 languages]
+  subgraph Judge["2 · Judge"]
+    B1[Is it recent?]
+    B2[Is it new?]
+    B3[Learner or seller?]
   end
-  subgraph Act["Act"]
-    C1[Contact the person posted]
+  subgraph Act["3 · Act"]
+    C1[Keep the posted contact]
     C2[Draft in their language]
     C3[You approve]
   end
@@ -77,9 +77,9 @@ flowchart LR
   C3 --> D3[Reply on the post]
 ```
 
-1. **Find.** A scheduler picks the next search phrase for each source and respects every free quota.
-2. **Judge.** Each post must be recent and new, and it must ask for English help. Sellers, teachers and job ads are rejected.
-3. **Act.** If the person posted an email or number, a draft is written for it. Everything waits in the dashboard for your approval.
+1. **Find.** A scheduler picks the next search phrase for each source. It stays inside every free quota.
+2. **Judge.** A post must be recent and new and must ask for English help. Social posts can be up to 7 days old. Web pages can be up to 14 days old.
+3. **Act.** When the person posted an email or number a draft is written for it. Every draft waits in the dashboard for you.
 
 ---
 
