@@ -176,19 +176,5 @@ scrapers/   Python scraper sidecar
 migrations/ PostgreSQL schema, one numbered file per change
 scripts/    Windows operations, reports and test runners
 tests/      Node and Chromium tests, all with synthetic data
-docs/       Architecture, sources, privacy, testing and costs
 ```
 
----
-
-## Documentation
-
-| Topic | Read |
-|---|---|
-| Project status | [Status](docs/project-status.md) |
-| How it is built | [Architecture](docs/architecture.md) · [Sources](docs/source-connectors.md) · [AI routing](docs/ai-routing.md) |
-| Running it | [Deployment](docs/deployment.md) · [Lead operations](docs/lead-operations.md) · [Website enquiries](docs/learner-enquiries.md) |
-| Rules and safety | [Security](docs/security.md) · [Privacy and contact](docs/privacy-and-contactability.md) · [Costs](docs/cost-analysis.md) |
-| Quality | [Testing](docs/testing-report.md) · [Benchmarks](docs/benchmark-report.md) · [Requirements](docs/requirements-traceability.md) |
-| Services and wording | [Services](docs/company-knowledge.md) · [Draft rules](docs/rule-engine.md) |
-| Research | [Repository review](docs/repository-evaluation.md) · [Model evaluation](docs/model-evaluation.md) · [Model training](docs/model-training.md) |
