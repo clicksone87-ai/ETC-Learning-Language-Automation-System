@@ -132,16 +132,16 @@ Keep Docker Desktop running and stop the PC from sleeping. The containers restar
 
 ## Sources
 
-| Kind | Sources | Notes |
+| Kind | Sources | How it searches |
 |---|---|---|
-| **Facebook** | Your groups, Facebook search | Uses your own exported login cookies |
-| **Google results** | SearXNG (self-hosted), SerpApi, SearchApi, Serper, Firecrawl | Searches `site:facebook.com OR site:reddit.com OR site:x.com` posts |
-| **AI search** | Tavily, Exa, You.com, Jina, context.dev | Open-web results within the free tier |
-| **Open networks** | Bluesky, Mastodon, Lemmy, Hacker News, Stack Exchange | Free public APIs |
-| **Apify** | Facebook, LinkedIn, X and Instagram posts | Spending is spread evenly over the month's free credit |
-| **Your own data** | CSV import, manual URL, website enquiries | For leads you already have |
+| **Facebook** | Your groups · Facebook search | Uses your own exported cookies |
+| **Google results** | SearXNG · SerpApi · SearchApi · Serper · Firecrawl | Looks for posts on Facebook and Reddit and X |
+| **AI search** | Tavily · Exa · You.com · Jina · context.dev | Open web results inside the free tier |
+| **Open networks** | Bluesky · Mastodon · Lemmy · Hacker News · Stack Exchange | Free public APIs |
+| **Apify** | Facebook · LinkedIn · X · Instagram posts | Spending is spread over the month's free credit |
+| **Your own data** | CSV import · manual URL · website enquiries | For leads you already have |
 
-Every paid service must be listed in `CONFIRMED_FREE_SOURCES` before it runs, and each one stops at its free limit. YouTube is excluded.
+A paid service runs only when it is listed in `CONFIRMED_FREE_SOURCES`. Each one stops at its free limit. YouTube is not used.
 
 ---
 
@@ -149,21 +149,19 @@ Every paid service must be listed in `CONFIRMED_FREE_SOURCES` before it runs, an
 
 | Route | Used for |
 |---|---|
-| Gemini, Groq, OpenRouter (free tiers) | Natural replies in the learner's language |
-| Offline rule writer | Always available; used when AI is busy or not set up |
-
-Choose the order with `AI_PROVIDER_PRIORITY`. Only providers listed in `CONFIRMED_FREE_PROVIDERS` are used.
+| Gemini · Groq · OpenRouter free tiers | Natural replies in the learner's language |
+| Offline rule writer | Always ready. Used when AI is busy or not set up |
 
 ---
 
 ## Rules it always keeps
 
 - **Nothing is sent automatically.** You approve every message and send it yourself.
-- **Only contacts the person posted** are used, and each one records where it was found.
-- **Suppression wins.** Anyone removed or who asks not to be contacted is never contacted again.
-- **Fresh posts only:** 7 days for social posts and 14 days for web pages.
-- **Free tiers only.** Each service is capped at its free allowance.
-- **Private data stays local.** `.env.local`, cookies and the database are never committed.
+- **Only posted contacts.** Each contact records the post it came from.
+- **Opt-outs win.** A person who asked not to be contacted is never contacted again.
+- **Fresh posts only.** Up to 7 days for social posts and 14 days for web pages.
+- **Free tiers only.** Every service is capped at its free allowance.
+- **Private data stays local.** `.env.local` and cookies and the database are never committed.
 
 ---
 
