@@ -18,7 +18,7 @@ const required: Record<string, string[]> = {
   facebook: ["FACEBOOK_PAGE_TOKEN", "FACEBOOK_PAGE_ID", "META_GRAPH_VERSION"],
   instagram: ["INSTAGRAM_TOKEN", "INSTAGRAM_MEDIA_ID", "META_GRAPH_VERSION"],
   search: ["SEARX_URL"],
-  // Served by the scrapers container (the owner's GitHub repositories plus ddgs).
+  // Served by the scrapers container.
   duckduckgo: ["SCRAPERS_URL"],
   fbsearch: ["SCRAPERS_URL", "FACEBOOK_COOKIES"],
   fbgroups: ["SCRAPERS_URL", "FACEBOOK_GROUPS", "FACEBOOK_COOKIES"],
@@ -35,7 +35,7 @@ const required: Record<string, string[]> = {
   firecrawl: ["FIRECRAWL_API_KEY"],
   crawl4ai: ["CRAWL4AI_API_KEY"],
   contextdev: ["CONTEXT_DEV_API_KEY"],
-  // Apify Store actors, paid from the $5 monthly free credit (see apifyBudget).
+  // Apify Store actors paid from the monthly free credit.
   apifyfb: ["APIFY_TOKEN"],
   apifyli: ["APIFY_TOKEN"],
   apifyx: ["APIFY_TOKEN"],
@@ -63,8 +63,7 @@ export function meter(id: string) {
   return metered.has(id) ? id : undefined;
 }
 export function missing(id: string): string[] {
-  // The publisher retired this Store actor. Keep parsed history and other
-  // Apify connectors, but never schedule it or reserve requests for it.
+  // Retired by its publisher. Keep its history but never schedule it.
   if (id === "apifyx") return ["DISCONTINUED_ACTOR"];
   if (id === "google" && !meter(id)) return env.SEARX_URL ? [] : ["SEARX_URL"];
   if (metered.has(id) && !confirmedFree(id)) return ["CONFIRMED_FREE_SOURCES"];
@@ -190,8 +189,7 @@ async function post(url: string, init: { headers: Record<string, string>; body: 
   checkResponse(r);
   return (await r.json()) as any;
 }
-// Verify the shared account before accelerating basic searches. Local
-// reservations alone cannot see credits used by other applications.
+// Local reservations cannot see credits other apps used, so verify the account first.
 export async function tavilyAllowance(get = fetch) {
   const response = await get("https://api.tavily.com/usage", {
     headers: {Authorization:"Bearer " + env.TAVILY_API_KEY},
@@ -211,17 +209,13 @@ const actors: Record<string, string> = {
   apifyfb: "scraper_one~facebook-posts-search",
   apifyli: "harvestapi~linkedin-post-search",
   apifyx: "kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest",
-  // Keyword search on X's Latest tab, $0.28/1k results + $0.0002 start on FREE.
-  // Free plans get 1,000 results a month from it (source_configs caps 48 runs of 20).
+  // X Latest-tab keyword search. Free plans get 1,000 results a month.
   apifyxs: "getanyapi~twitter-search-scraper",
-  // Top public reels for a hashtag or keyword, $0.38/1k; reels older than the
-  // date filter are skipped server-side and never charged.
+  // Top public reels. Reels older than the date filter are never charged.
   apifyig: "socialscrapers~instagram-hashtag-scraper",
 };
 export const actorSources = Object.keys(actors);
-// FREE-tier list prices for 20 items, from each actor's Store pricing (19 Dec 2026).
-// `cost` is the expected charge used to rank yield; `limit` is passed to Apify
-// as maxTotalChargeUsd and is the most a run can spend.
+// `cost` ranks yield. `limit` is sent as maxTotalChargeUsd and caps one run.
 const actorCost: Record<string, { cost: number; limit: number }> = {
   apifyfb: { cost: 0.095, limit: 0.10 },
   apifyli: { cost: 0.04, limit: 0.05 },
@@ -229,10 +223,7 @@ const actorCost: Record<string, { cost: number; limit: number }> = {
   apifyxs: { cost: 0.006, limit: 0.01 },
   apifyig: { cost: 0.01, limit: 0.02 },
 };
-// Spend the cap evenly over Apify's usage cycle. With f the elapsed fraction
-// (plus one day of lead so a run can start on day one), a run may start only if
-// reported usage, its own maximum charge and the headroom kept for better-yielding
-// actors fit inside cap × f. By the cycle's last day the whole cap is available.
+// Spread the cap over the usage cycle: a run starts only if usage plus its charge fits in cap × elapsed fraction.
 export function apifyPace(used: number, charge: number, cap: number, start: number, end: number,
   now = Date.now(), headroom = 0) {
   const f = Math.min(1, Math.max(0, (now - start + DAY_MS) / (end - start)));
@@ -245,8 +236,7 @@ export function usageCycle(cycle: any, now = Date.now()) {
   const d = new Date(now);
   return { start: Date.UTC(d.getUTCFullYear(), d.getUTCMonth()), end: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1) };
 }
-// A run leaves room for one run of every configured actor that produced more
-// qualified results per dollar over 30 days. Unmeasured actors rank first.
+// Leave room for actors with better qualified-per-dollar yield. Unmeasured actors rank first.
 export function actorHeadroom(id: string, measured: { source: string; qualified: number; runs: number }[]) {
   const value = (s: string) => {
     const m = measured.find(r => r.source === s);
@@ -280,16 +270,14 @@ export function actorInput(id: string, q: Query, now = Date.now()) {
     default: return xActorInput(q);
   }
 }
-// X IDs are snowflakes: the creation time in ms is (id >> 22) + 1288834974657.
-// A supplied time that disagrees by more than ten minutes is not verifiable.
+// X IDs are snowflakes: ms = (id >> 22) + 1288834974657. A supplied time off by over ten minutes is rejected.
 function tweetTime(id: string, value: unknown) {
   const stated = publication(value);
   if (!stated || stated === "invalid") return stated;
   const minted = Number((BigInt(id) >> 22n) + 1288834974657n);
   return Math.abs(Date.parse(stated) - minted) <= 600_000 ? stated : undefined;
 }
-// Check the account again on every attempt. A plan change or a missing
-// field closes the route even when an old local opt-in is still present.
+// Recheck the plan on every attempt. A stale local opt-in must not keep the route open.
 export async function apifyBudget(get = fetch) {
   const read = async (path: string) => {
     const r = await get("https://api.apify.com/v2/users/me" + path, {
@@ -313,13 +301,11 @@ export async function apifyBudget(get = fetch) {
   actorBudget(used, cap);
   return { used, cap, cycle: usage?.monthlyUsageCycle };
 }
-// One search engine per hour in turn, all sharing SerpApi's 250 free searches a month.
-// Only engines that filter to the past week server-side (Bing and Yahoo results carry no date).
+// One engine per hour sharing SerpApi's free searches. Only engines with a server-side past-week filter.
 const serpEngines = ["google", "duckduckgo"];
 const socialSince = () => new Date(Date.now() - SOCIAL_DAYS * DAY_MS);
 const webSince = () => new Date(Date.now() - WEB_DAYS * DAY_MS);
-// Drop malformed dates. An invalid supplied date must never become a
-// missing one eligible for a search engine's week-filter exception.
+// An invalid date must not become a missing one that qualifies for the week-filter exception.
 function publication(value: unknown) {
   if (value == null || value === "") return;
   const s = String(value);
@@ -331,8 +317,7 @@ function publication(value: unknown) {
   return Number.isFinite(t) && t > 0 && t <= Date.now() ? new Date(t).toISOString() : "invalid";
 }
 
-// Only explicit publication times can broaden the window. A search
-// snippet, a crawl time or a last-modified date is not publication evidence.
+// Only explicit publication times count. Snippets and crawl or modified dates do not.
 function webPublication(r: any) {
   return publication(r.published_at ?? r.publishedDate ?? r.published_date ?? r.datePublished ??
     r.metadata?.published_at ?? r.metadata?.publishedDate ?? r.metadata?.datePublished ??
@@ -347,16 +332,12 @@ export function googleDate(s: unknown, now = Date.now()) {
   const t = /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(s.trim()) ? Date.parse(s) : NaN;
   return Number.isFinite(t) && t <= now ? new Date(t).toISOString() : undefined;
 }
-// Like the owner's event-leads system: search the platforms where people post their requests,
-// and leave out pages selling lessons. The classifier still rejects tutors and academies.
-// Live 19 Dec: learners' own requests came from Facebook groups, Reddit and X; Instagram and
-// LinkedIn results were academies and tutors. Tavily and Exa limited to social sites were the same.
+// Learners post their requests on Facebook, Reddit and X. Instagram and LinkedIn results were mostly sellers.
 export const socialSites = "(site:facebook.com OR site:reddit.com OR site:x.com)";
 const notSellers = '-"we offer" -"enroll now" -"join our" -"our courses" -"admissions open"';
 export const socialQuery = (phrase: string) => phrase + " " + socialSites + " " + notSellers;
 
-// Google results can also arrive via aggregators without an engine label.
-// Some SearXNG versions return relative links or the malformed http:///url.
+// Google results may arrive through aggregators or as relative or malformed http:///url links.
 function googleWrapper(link: string) {
   const url = URL.parse(link.trim().replace(/^(?:https?:\/\/)?\/(?=(?:url|goto)\/?(?:[?#]|$))/i,
     "https://google.com/"));
@@ -364,8 +345,7 @@ function googleWrapper(link: string) {
     return url;
 }
 
-// Only the adapter can supply an alternate link. The symbol cannot come from
-// provider JSON and is discarded by Object.entries before schema validation.
+// A symbol key, so provider JSON can never supply an alternate link.
 const alternateLink = Symbol("alternateLink");
 
 // Never visit a wrapper, decode an opaque token or use display text as a URL.
@@ -380,8 +360,7 @@ function searchLink(link: unknown, alternate?: unknown) {
   return (targets.length === 1 && direct(targets[0])) || direct(alternate);
 }
 
-// SearXNG's Google results carry opaque redirect tokens. Google answers its own /url
-// endpoint with a plain 302 to the post: read only that Location header, never follow it.
+// Google's /url answers with a 302 to the post. Read only the Location header and never follow it.
 export async function resolveGoogleLinks(data: any, get: typeof fetch = fetch) {
   if (!Array.isArray(data?.results)) return;
   const opaque = data.results.filter((r: any) => typeof r?.url === "string" && googleWrapper(r.url) && !searchLink(r.url, r.link));
@@ -396,8 +375,7 @@ export async function resolveGoogleLinks(data: any, get: typeof fetch = fetch) {
   }));
 }
 
-// A pinned or reordered hit is not a cursor. Keep only bounded hashes
-// of previously observed identifiers, including an old single-ID checkpoint.
+// Pinned or reordered hits are not a cursor. Keep bounded hashes of seen IDs.
 function ranked(items: Item[], previous?: string) {
   const key = (value: string) => sha(value).slice(0, 32);
   const seen = new Set(!previous ? [] : previous.startsWith("v2:")
@@ -469,15 +447,13 @@ export interface SourceAdapter {
   getMetrics(): { items: number; ms: number };
   shutdown(): void;
 }
-// Apify's X actor expects Unix seconds as text and uses the legacy ISO
-// code for Indonesian. Keep the query and evidence language unchanged.
+// The X actor wants Unix seconds as text and the legacy code for Indonesian.
 export function xActorInput(q: Query) {
   return {
     searchTerms: [q.phrase + " -filter:retweets"],
     maxItems: 20,
     queryType: "Latest",
-    // The actor does not accept Croatian or Serbian as filters. Keep
-    // the native query and omit its optional language field in that case.
+    // No Croatian or Serbian filter on this actor, so omit the language field.
     ...(["hr", "sr"].includes(q.lang) ? {} : { lang: q.lang === "id" ? "in" : q.lang }),
     since_time: String(Math.floor(+socialSince() / 1000)),
   };
@@ -491,8 +467,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
       const socialFeed = /^https:\/\/mastodon\.social\/tags\//i.test(env[id.toUpperCase() + "_URL"] ?? "");
       events = feedItems(data, { originalDatesOnly: socialFeed });
       if (socialFeed) {
-        // Keep only verifiable status permalinks. A federated server can use a
-        // completely different host from the feed, but its seven-day expiry must follow it.
+        // Keep only status permalinks. Federated hosts can differ from the feed but keep the seven-day limit.
         events = events.filter(row => /^https:\/\/[^/]+\/(?:@[^/]+|users\/[^/]+\/statuses)\/[0-9]+\/?(?:[?#]|$)/i.test(row.url))
           .map(row => ({...row, published:publication(row.published)}));
       }
@@ -533,8 +508,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           if (!Array.isArray(data?.results)) throw Error("Invalid search response");
           if (!data.results.length && data.unresponsive_engines?.length) {
             const errors = data.unresponsive_engines;
-            // Only known transient timeouts get local retry treatment. Preserve
-            // denials even if another engine timed out in the same request.
+            // Only known transient timeouts retry locally. Denials stay even if another engine timed out.
             if (Array.isArray(errors) && errors.every(e => Array.isArray(e) && e.length === 2 &&
                 typeof e[0] === "string" && !!e[0] && e[1] === "timeout"))
               throw Error("Search engines timed out");
@@ -543,8 +517,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
               throw Error("Search engine access restricted");
             throw Error("Search engines unavailable");
           }
-          // A single missing, invalid or future-dated hit must not discard usable siblings.
-          // Legacy Google responses may carry a title without a link. Keep that contract.
+          // One bad hit must not discard its siblings. Legacy Google hits may have a title without a link.
           events = data.results.filter((r: any) => (typeof r?.url === "string" && r.url) ||
             (typeof r?.link === "string" && r.link) ||
             (id === "google" && r?.url === undefined && typeof r?.title === "string")).map((r: any) => ({
@@ -775,8 +748,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         default:
           events = list(data);
       }
-    // Any search engine can relay another provider's navigation links.
-    // Recover the real host before applying publication limits or deduplication.
+    // Engines can relay other providers' redirect links. Recover the real host before limits and dedupe.
     if (webEngines.includes(id)) {
       events = events.flatMap(row => {
         if (!row || typeof row !== "object") return [];
@@ -1033,7 +1005,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "apifyig":
             await reserveActor(budget!.used, budget!.cap, Math.ceil(actorCost[id].limit * 100));
             base = "https://api.apify.com/v2/acts/" + actors[id] + "/run-sync-get-dataset-items";
-            // A run can never spend more than its limit (at most 10 cents), even if the actor misbehaves.
+            // Caps the run's spend even if the actor misbehaves.
             base += "?timeout=100&maxTotalChargeUsd=" + actorCost[id].limit;
             token(env.APIFY_TOKEN!);
             body = actorInput(id, q);
