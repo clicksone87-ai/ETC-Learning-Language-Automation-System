@@ -9,6 +9,7 @@ import ipaddr from "ipaddr.js";
 import { XMLParser } from "fast-xml-parser";
 import { parse } from "csv-parse/sync";
 import { canonical, sha, itemSchema, type Item } from "./intent.ts";
+import { emailAddress } from "./contacts.ts";
 import { actorBudget, reserveActor, reserveSearch, trialCalls } from "./usage.ts";
 import { check, pool, rows } from "./db.ts";
 
@@ -321,7 +322,13 @@ function publication(value: unknown) {
 function webPublication(r: any) {
   return publication(r.published_at ?? r.publishedDate ?? r.published_date ?? r.datePublished ??
     r.metadata?.published_at ?? r.metadata?.publishedDate ?? r.metadata?.datePublished ??
-    r.metadata?.["article:published_time"]) ?? googleDate(r.date);
+    r.metadata?.["article:published_time"]) ?? resultDate(r.date);
+}
+// An unparseable label is different from an absent date on a week-filtered search.
+function resultDate(value: unknown) {
+  if (value == null || value === "") return;
+  if (/^\d{4}-\d{2}-\d{2}(?:$|[T ])|^\d{10,13}$/.test(String(value))) return publication(value);
+  return googleDate(value) ?? "invalid";
 }
 // Google shows the post date on results as "3 days ago" or "Dec 15, 2026".
 const unitMs: Record<string, number> = { minute: 60_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000 };
@@ -329,13 +336,24 @@ export function googleDate(s: unknown, now = Date.now()) {
   if (typeof s !== "string") return;
   const m = s.trim().match(/^(\d{1,3}|an?) (minute|hour|day|week)s? ago$/i);
   if (m) return new Date(now - (/^\d/.test(m[1]) ? Number(m[1]) : 1) * unitMs[m[2].toLowerCase()]).toISOString();
-  const t = /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(s.trim()) ? Date.parse(s) : NaN;
-  return Number.isFinite(t) && t <= now ? new Date(t).toISOString() : undefined;
+  const date = s.trim().match(/^[A-Z][a-z]{2} (\d{1,2}), \d{4}$/);
+  if (!date) return;
+  const t = Date.parse(date[0] + " UTC");
+  return Number.isFinite(t) && t <= now && new Date(t).getUTCDate() === Number(date[1])
+    ? new Date(t).toISOString() : undefined;
 }
 // Learners post their requests on Facebook, Reddit and X. Instagram and LinkedIn results were mostly sellers.
 export const socialSites = "(site:facebook.com OR site:reddit.com OR site:x.com)";
 const notSellers = '-"we offer" -"enroll now" -"join our" -"our courses" -"admissions open"';
 export const socialQuery = (phrase: string) => phrase + " " + socialSites + " " + notSellers;
+// The scheduler alternates runs. Older queued searches have only phrase and date.
+export function webQuery(route: string, phrase: string, now = Date.now(), facebookGroups?: boolean) {
+  const target = facebookGroups ?? (parseInt(sha(phrase).slice(0, 8), 16) + Math.floor(now / DAY_MS)) % 2 === 0;
+  if (!target)
+    return ["search", "serpapi", "searchapi", "firecrawl"].includes(route) ? socialQuery(phrase) : phrase;
+  // Serper's free plan rejects site: and OR with HTTP 400.
+  return route === "serper" ? phrase + " facebook group" : phrase + " site:facebook.com/groups " + notSellers;
+}
 
 // Google results may arrive through aggregators or as relative or malformed http:///url links.
 function googleWrapper(link: string) {
@@ -358,6 +376,27 @@ function searchLink(link: unknown, alternate?: unknown) {
   };
   const targets = [...wrapper.searchParams.getAll("q"), ...wrapper.searchParams.getAll("url")];
   return (targets.length === 1 && direct(targets[0])) || direct(alternate);
+}
+
+// Mobile hosts, permalink paths and share parameters all name the same group post.
+export function groupPost(link: string): string {
+  if (typeof link !== "string" || !/^https?:\/\/[^/]/i.test(link) || /[\s\\]|%2e|\/\.{1,2}(?:\/|$)/i.test(link)) return link;
+  const u = URL.parse(link);
+  if (!u || u.username || u.password || u.port ||
+      !/^(?:(?:www|m|web|mbasic|touch|mobile)\.)?facebook\.com\.?$/i.test(u.hostname)) return link;
+  const path = u.pathname.match(/^\/groups\/([\w.-]{1,100})(?:\/(?:posts|permalink)\/([\w-]{1,80}))?\/?$/i);
+  if (!path) return link;
+  const multi = u.searchParams.getAll("multi_permalinks");
+  const post = path[2] ?? multi[0];
+  if (!post || !/^[\w-]{1,80}$/.test(post) || multi.length > 1 || multi.some(v => v !== post)) return link;
+  const normalized = new URL("https://www.facebook.com/groups/" + path[1] + "/posts/" + post + "/");
+  // Each comment or reply has a different author and can be a separate request.
+  for (const key of ["comment_id","reply_comment_id"]) {
+    const ids = u.searchParams.getAll(key);
+    if (ids.length > 1 || ids.some(id => !/^\d{1,40}$/.test(id))) return link;
+    if (ids.length) normalized.searchParams.set(key, ids[0]);
+  }
+  return normalized.href;
 }
 
 // Google's /url answers with a 302 to the post. Read only the Location header and never follow it.
@@ -409,7 +448,7 @@ function clean(v: any) {
     .replace(/\s+/g, " ")
     .trim();
 }
-export function feedItems(xml: string, options: { originalDatesOnly?: boolean; titleOnly?: boolean } = {}) {
+function feedEntries(xml: string) {
   check(!/<!DOCTYPE|<!ENTITY/i.test(xml), "Unsafe XML");
   const root = new XMLParser({
     ignoreAttributes: false,
@@ -418,8 +457,88 @@ export function feedItems(xml: string, options: { originalDatesOnly?: boolean; t
     maxNestedTags: 40,
   }).parse(xml);
   check(root.feed || root.rss?.channel, "Unrecognized feed");
-  return list(root.feed?.entry ?? root.rss?.channel?.item)
-    .slice(0, 50)
+  return list(root.feed?.entry ?? root.rss?.channel?.item).slice(0, 50);
+}
+// Quoted passages are someone else's words. Innermost first; an unclosed quote runs to the end.
+function unquoted(html: any) {
+  let s = String(html?.["#text"] ?? html ?? "");
+  for (let i = 0; i < 5; i++) s = s.replace(/<blockquote\b[^>]*>(?:(?!<blockquote\b)[\s\S])*?<\/blockquote>/gi, " ");
+  return s.replace(/<blockquote\b[\s\S]*$/i, " ");
+}
+// Unknown buyer codes stay unset.
+const alpha2: Record<string, string> = {
+  AUT: "AT", BEL: "BE", BGR: "BG", HRV: "HR", CYP: "CY", CZE: "CZ", DNK: "DK", EST: "EE", FIN: "FI", FRA: "FR",
+  DEU: "DE", GRC: "GR", HUN: "HU", IRL: "IE", ITA: "IT", LVA: "LV", LTU: "LT", LUX: "LU", MLT: "MT", NLD: "NL",
+  POL: "PL", PRT: "PT", ROU: "RO", SVK: "SK", SVN: "SI", ESP: "ES", SWE: "SE", NOR: "NO", ISL: "IS", LIE: "LI",
+  CHE: "CH", GBR: "GB", ALB: "AL", BIH: "BA", MKD: "MK", MNE: "ME", SRB: "RS", TUR: "TR", UKR: "UA", MDA: "MD",
+};
+const regionName = new Intl.DisplayNames(["en"], { type: "region" });
+// TED maps each text to languages. Prefer English, else the notice's own language.
+const localized = (v: any) => list(v?.eng ?? (v && typeof v === "object" && !Array.isArray(v) ? Object.values(v)[0] : v))
+  .filter(item => typeof item === "string").map(clean);
+
+function tenderDeadline(value: unknown): string | undefined {
+  const dates = list(value);
+  if (!dates.length || dates.some(day => typeof day !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(day) ||
+      !Number.isFinite(Date.parse(day)) || !Number.isFinite(Date.parse(day.slice(0,10))) ||
+      !new Date(day.slice(0,10)).toISOString().startsWith(day.slice(0,10)))) return;
+  // TED can combine lots with separate submission windows.
+  const earliest = dates.reduce((min, d) => Math.min(min, Date.parse(d)), Infinity);
+  if (earliest > Date.now()) return new Date(earliest).toISOString();
+}
+
+function tenderNotices(data: any) {
+  if (!Array.isArray(data?.notices) || data.timedOut) throw Error("Invalid source format");
+  return data.notices.flatMap((n: any) => {
+    // ACTIVE can also contain award, correction and planning notices.
+    if (!/^\d{1,10}-\d{4}$/.test(n?.["publication-number"]) ||
+        !/^(?:cn-(?:standard|social|desg|tran)|pin-cfc-(?:standard|social))$/.test(n["notice-type"])) return [];
+    const replyUntil = tenderDeadline(n.deadline);
+    const day = n["publication-date"];
+    if (!replyUntil || typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}(Z|[+-]\d{2}:\d{2})?$/.test(day)) return [];
+    const published = publication(day.slice(0,10) + "T00:00:00" + (day.slice(10) || "Z"));
+    if (!published || published === "invalid" || Date.parse(published) < +socialSince()) return [];
+    const code = list(n["buyer-country"])[0];
+    const country = typeof code === "string" && Object.hasOwn(alpha2,code) ? regionName.of(alpha2[code]) : undefined;
+    const buyer = localized(n["buyer-name"])[0] ?? "";
+    const addresses = [...new Set(list(n["buyer-email"]).filter(email => emailAddress.safeParse(email).success))];
+    const title = localized(n["notice-title"]).join(" ");
+    const description = localized(n["description-proc"]).join(" ") || localized(n["description-lot"]).join(" ");
+    if (!title && !description) return [];
+    return [{
+      text: [title, buyer, addresses.length === 1 && "Contact: " + addresses[0], description].filter(Boolean).join(". "),
+      url: "https://ted.europa.eu/en/notice/-/detail/" + n["publication-number"],
+      externalId: n["publication-number"], published, replyUntil,
+      buyerEmail: addresses.length === 1 ? addresses[0] : undefined,
+      author: buyer.slice(0,120), country, geoEvidence: country && "Buyer country stated in the TED notice: " + country,
+    }];
+  });
+}
+
+function stackQuestions(data: any) {
+  const questions = data?.items;
+  if (!Array.isArray(questions)) throw Error("Invalid source format");
+  return questions.flatMap((q: any) => {
+    if (!Number.isSafeInteger(q?.question_id) || q.question_id <= 0) return [];
+    const id = String(q.question_id);
+    const ownerUrl = q.owner?.link;
+    const path = typeof q.link === "string" && /^https:\/\/ell\.stackexchange\.com\/(?:questions|q)\/(\d+)(?:\/|$)/.exec(q.link);
+    const time = q.creation_date;
+    return [{
+      text: clean(q.title) + " " + clean(unquoted(q.body)),
+      url: path && path[1] === id ? q.link : "https://ell.stackexchange.com/q/" + id,
+      externalId: id,
+      published: Number.isSafeInteger(time) && time > 0 && time <= 8_640_000_000_000
+        ? new Date(time * 1000).toISOString() : undefined,
+      author: clean(q.owner?.display_name).slice(0,120),
+      authorUrl: typeof ownerUrl === "string" && /^https:\/\/ell\.stackexchange\.com\/users\/\d+(?:\/[^/?#]*)?$/.test(ownerUrl)
+        ? ownerUrl : undefined,
+    }];
+  });
+}
+export function feedItems(xml: string, options: { originalDatesOnly?: boolean; titleOnly?: boolean } = {}) {
+  return feedEntries(xml)
     .map((v) => ({
       text:
         options.titleOnly ? clean(v.title) :
@@ -432,10 +551,11 @@ export function feedItems(xml: string, options: { originalDatesOnly?: boolean; t
 export type Query = {
   phrase: string;
   lang: string;
+  facebookGroups?: boolean;
   market?: string;
   checkpoint?: string;
 };
-type Result = { items: Item[]; checkpoint?: string };
+type Result = { items: Item[]; checkpoint?: string; retryAt?: Date };
 export interface SourceAdapter {
   initialize(): void;
   validateConfiguration(): boolean;
@@ -490,7 +610,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           events = data.data.map((c: any) => ({
             text: c.text,
             externalId: c.id,
-            published: c.timestamp,
+            published: publication(c.timestamp),
           }));
           break;
         case "google":
@@ -646,14 +766,24 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           }));
           break;
         case "stackexchange":
-          events = data.items.map((q: any) => ({
-            text: clean(q.title) + " " + clean(q.body),
-            url: q.link,
-            externalId: String(q.question_id),
-            published: new Date(q.creation_date * 1000).toISOString(),
-            author: clean(q.owner?.display_name),
-            authorUrl: q.owner?.link,
-          }));
+          events = stackQuestions(data);
+          break;
+        case "wordreference":
+          // pubDate is the latest reply. It is the thread's own date only while nobody has replied.
+          events = feedEntries(data).flatMap((v: any) => {
+            const url = clean(v.link), externalId = clean(v.guid);
+            const id = /^https:\/\/forum\.wordreference\.com\/threads\/(?:[^/?#]+\.)?(\d+)\/?$/.exec(url)?.[1];
+            if (!id || externalId !== "urn:xenforo:thread:" + id) return [];
+            return [{
+              text: clean(v.title) + " " + clean(unquoted(v["content:encoded"])),
+              url, externalId,
+              published: clean(v["slash:comments"]) === "0" ? publication(clean(v.pubDate)) : undefined,
+              author: clean(v["dc:creator"]).slice(0, 120),
+            }];
+          });
+          break;
+        case "tenders":
+          events = tenderNotices(data);
           break;
         case "apifyfb":
           events = list(data).map((p: any) => ({
@@ -753,7 +883,8 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
       events = events.flatMap(row => {
         if (!row || typeof row !== "object") return [];
         const url = searchLink(row.url, row[alternateLink]);
-        return url === null ? [] : [{ ...row, url }];
+        if (id === "google" && row.url === undefined && row[alternateLink] === undefined) return [row];
+        return typeof url !== "string" ? [] : [{ ...row, url: groupPost(url) }];
       });
     }
     const items = events
@@ -797,17 +928,18 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
       const token = (s: string) => {
         headers.Authorization = "Bearer " + s;
       };
+      const webPhrase = (route: string) => webQuery(route, q.phrase, Date.now(), q.facebookGroups);
       const sidecar =
         scraped.includes(id) || (id === "reddit" && !!env.REDDIT_SESSION && !!env.SCRAPERS_URL);
       if (sidecar) {
         base = env.SCRAPERS_URL + "/search";
-        params = { source: id, q: q.phrase, lang: q.lang };
+        params = { source: id, q: id === "duckduckgo" ? webPhrase(id) : q.phrase, lang: q.lang };
       } else if (id === "google" && meter(id)) {
         if (meter(id) === "serper") {
           base = "https://google.serper.dev/search";
           headers["X-API-KEY"] = env.SERPER_API_KEY!;
           // Serper's free plan rejects site: operators with HTTP 400.
-          body = { q: q.phrase, tbs: "qdr:w", num: 20 };
+          body = { q: webPhrase("serper"), tbs: "qdr:w", num: 20 };
         } else {
           base = "https://app.scrapingbee.com/api/v1/store/google";
           params = { api_key: env.SCRAPINGBEE_API_KEY!, search: q.phrase, nb_results: "20" };
@@ -886,7 +1018,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "google":
           case "search":
             base = env.SEARX_URL!;
-            params = { q: id === "search" ? socialQuery(q.phrase) : q.phrase, language: q.lang, format: "json", time_range: "week" };
+            params = { q: webPhrase(id), language: q.lang, format: "json", time_range: "week" };
             if (id === "google") params.engines = "google";
             break;
           case "reddit":
@@ -940,14 +1072,14 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "serpapi": {
             const engine = serpEngines[Math.floor(Date.now() / 3600000) % serpEngines.length];
             base = "https://serpapi.com/search.json";
-            params = { engine, api_key: env.SERPAPI_API_KEY!, [engine === "yahoo" ? "p" : "q"]: socialQuery(q.phrase) };
+            params = { engine, api_key: env.SERPAPI_API_KEY!, [engine === "yahoo" ? "p" : "q"]: webPhrase(id) };
             if (engine === "google") params.tbs = "qdr:w";
             if (engine === "duckduckgo") params.df = "w";
             break;
           }
           case "searchapi":
             base = "https://www.searchapi.io/api/v1/search";
-            params = { engine: "google", q: socialQuery(q.phrase), time_period: "last_week", api_key: env.SEARCHAPI_API_KEY! };
+            params = { engine: "google", q: webPhrase(id), time_period: "last_week", api_key: env.SEARCHAPI_API_KEY! };
             break;
           case "you":
             base = "https://ydc-index.io/v1/search";
@@ -964,7 +1096,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "firecrawl":
             base = "https://api.firecrawl.dev/v2/search";
             token(env.FIRECRAWL_API_KEY!);
-            body = { query: socialQuery(q.phrase), limit: 10, tbs: "qdr:w" };
+            body = { query: webPhrase(id), limit: 10, tbs: "qdr:w" };
             break;
           case "crawl4ai":
             base = "https://api.crawl4ai.com/tools/search";
@@ -986,16 +1118,30 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
             };
             break;
           case "stackexchange":
-            // English Language Learners: the people asking are learners themselves.
-            base = "https://api.stackexchange.com/2.3/search/advanced";
+            // ELL questions rarely repeat an exact learner-search phrase.
+            base = "https://api.stackexchange.com/2.3/questions";
             params = {
-              q: q.phrase,
               site: "ell",
               order: "desc",
               sort: "creation",
               filter: "withbody",
-              pagesize: "25",
+              pagesize: "50",
               fromdate: String(Math.floor(+socialSince() / 1000)),
+            };
+            break;
+          case "wordreference":
+            base = "https://forum.wordreference.com/forums/english-only.6/index.rss";
+            break;
+          case "tenders":
+            base = "https://api.ted.europa.eu/v3/notices/search";
+            // CPV 80580000 is the provision of language courses.
+            body = {
+              query: "classification-cpv IN (80580000) AND publication-date>=" +
+                socialSince().toISOString().slice(0, 10).replaceAll("-", "") + " SORT BY publication-number DESC",
+              fields: ["publication-number", "notice-type", "notice-title", "publication-date", "buyer-name",
+                "buyer-email", "buyer-country", "description-proc", "description-lot", "deadline"],
+              scope: "ACTIVE",
+              limit: 50,
             };
             break;
           case "apifyfb":
@@ -1052,7 +1198,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
               : await this.fetch(url, headers);
       let data;
       try {
-        data = feeds.includes(id) ? raw : JSON.parse(raw);
+        data = feeds.includes(id) || id === "wordreference" ? raw : JSON.parse(raw);
       } catch {
         throw Error("Invalid source JSON");
       }
@@ -1065,7 +1211,8 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         next = data.result.length
           ? String(data.result.at(-1).update_id + 1)
           : q.checkpoint;
-      else if (webEngines.includes(id) || ["fbsearch", "fbgroups", "bluesky", "mastodon", "lemmy", "reddit", "apifyxs", "apifyig"].includes(id)) {
+      else if (webEngines.includes(id) || ["fbsearch", "fbgroups", "bluesky", "mastodon", "lemmy", "reddit", "apifyxs", "apifyig",
+          "stackexchange", "wordreference", "tenders"].includes(id)) {
         const page = ranked(items, q.checkpoint);
         items = page.unseen;
         next = page.checkpoint;
@@ -1079,6 +1226,13 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         if (index >= 0 && id !== "ighashtags") items = items.slice(0, index);
       }
       stats = { items: items.length, ms: Math.round(performance.now() - t) };
+      // Stack Exchange returns method-specific pauses with otherwise usable items.
+      if (id === "stackexchange") {
+        const backoff = Number.isSafeInteger(data.backoff) && data.backoff > 0 ? data.backoff : 0;
+        const wait = Math.max(backoff, data.quota_remaining === 0 ? 86_400 : 0);
+        if (wait > 0 && wait <= 2147483647)
+          return {items, checkpoint:next, retryAt:new Date(Date.now() + wait * 1000)};
+      }
       return { items, checkpoint: next };
     },
   };

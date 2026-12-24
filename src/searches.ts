@@ -148,6 +148,32 @@ const workplace: Record<string, string[]> = {
 };
 export const workplacePhrases = Object.values(workplace).flat();
 
+// Parents, small groups and employers ask on someone else's behalf. General learners ask for practice or exam help.
+const audiences: Record<string, string[]> = {
+  en: ["English tutor for my son", "English tutor for my daughter", "English classes for my child",
+    "English classes for a small group", "English training for our employees", "business English trainer for our team",
+    "need someone to practice English with", "how can I improve my spoken English", "need help with PTE speaking",
+    "OET writing help", "TOEFL speaking help", "Duolingo English Test help"],
+  es: ["busco profesor de inglés para mi hijo", "clases de inglés para mi hija", "clases de inglés para un grupo pequeño",
+    "capacitación de inglés para empleados"],
+  pt: ["procuro aula de inglês para criança", "professor de inglês para meu filho", "aulas de inglês para grupo pequeno",
+    "formação em inglês para colaboradores"],
+  fr: ["cours d’anglais pour mon fils", "prof d’anglais pour ma fille", "formation en anglais pour nos salariés"],
+  de: ["Englischnachhilfe für meine Tochter", "Englischnachhilfe für meinen Sohn", "Englischkurs für Mitarbeiter"],
+  it: ["insegnante di inglese per mio figlio", "corso di inglese per dipendenti"],
+  pl: ["korepetytor angielskiego dla dziecka", "angielski dla pracowników"],
+  ar: ["dars inglizi", "مدرس انجليزي لابني", "دورة انجليزي للموظفين"],
+  hi: ["बच्चे के लिए इंग्लिश ट्यूटर चाहिए", "बेटी के लिए इंग्लिश ट्यूशन"],
+  ur: ["انگریزی ٹیوٹر چاہیے بچے کے لیے", "بچوں کے لیے انگلش ٹیوشن"],
+  tr: ["çocuğum için İngilizce öğretmeni arıyorum", "çalışanlar için İngilizce eğitimi"],
+  ru: ["репетитор по английскому для ребенка", "английский для сотрудников"],
+  ko: ["아이 영어 과외 구해요", "직원 영어 교육"],
+  zh: ["英语家教 孩子", "企业英语培训"],
+  ja: ["子供 英会話 探しています", "社員 英語研修"],
+  vi: ["gia sư tiếng Anh cho con", "tiếng Anh cho nhân viên"],
+  id: ["les bahasa inggris anak", "kursus bahasa Inggris untuk karyawan"],
+};
+
 export const learnerQueries = Object.entries(requests).flatMap(([lang, [goal, tutor, lessons]]) =>
   [goal, tutor, tutor + " WhatsApp", tutor + " gmail.com", lessons + " online", ...preparation[lang]]
     .map(phrase => ({ lang, phrase }))).concat([
@@ -169,6 +195,8 @@ export const learnerQueries = Object.entries(requests).flatMap(([lang, [goal, tu
 for (const [lang, phrase] of Object.entries(practice))
   learnerQueries.push({ lang, phrase });
 for (const [lang, terms] of Object.entries(workplace))
+  for (const phrase of terms) learnerQueries.push({ lang, phrase });
+for (const [lang, terms] of Object.entries(audiences))
   for (const phrase of terms) learnerQueries.push({ lang, phrase });
 
 for (const { seed: [lang, , prefix, , tutor], exam } of european) {
