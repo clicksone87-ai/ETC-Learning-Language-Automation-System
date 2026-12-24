@@ -1,7 +1,7 @@
 // SYNTHETIC fixtures in each actor's dataset shape. No request leaves the process.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actorHeadroom, actorInput, adapter, apifyPace, fresh, usageCycle } from "../src/adapters.ts";
+import { actorHeadroom, actorInput, adapter, apifyPace, fresh, groupBatch, redditSince, subreddits, usageCycle } from "../src/adapters.ts";
 import { migrate, one, pool } from "../src/db.ts";
 
 const NOW = Date.UTC(2026, 11, 19, 12);
@@ -109,6 +109,65 @@ test("SYNTHETIC actor inputs filter to the social window server-side", t => {
     resultsLimit: 20, maxItems: 20, includeDetails: true, onlyPostsNewerThan: "2026-12-12T12:00:00.000Z" });
   assert.deepEqual(actorInput("apifyfb", q), { query: q.phrase, resultsCount: 20, searchType: "latest" });
   assert.deepEqual(actorInput("apifyli", q), { searchQueries: [q.phrase], maxPosts: 20, postedLimit: "week", sortBy: "date" });
+});
+
+test("SYNTHETIC Reddit and Facebook group batches never reach an arbitrary URL", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
+  assert.deepEqual(subreddits("IELTS TOEFL, PTE ../x r/evil https://evil.example"), ["IELTS", "TOEFL", "PTE"]);
+  const since = (ms: number) => new Date(ms).toISOString();
+  assert.equal(redditSince(undefined), since(NOW - DAY));
+  assert.equal(redditSince("t:" + since(NOW - 2 * HOUR)), since(NOW - 2 * HOUR));
+  // Stale, future and malformed checkpoints fall back to the last day.
+  for (const bad of ["t:" + since(NOW - 30 * DAY), "t:" + since(NOW + HOUR), "t:garbage", "t3_abc"])
+    assert.equal(redditSince(bad), since(NOW - DAY));
+  assert.deepEqual(actorInput("apifyrd", { phrase: "EnglishLearning IELTS", lang: "en" }), {
+    urls: ["https://www.reddit.com/r/EnglishLearning/new/", "https://www.reddit.com/r/IELTS/new/"],
+    sort: "new", maxPostsPerSource: 25, postedAfter: since(NOW - DAY),
+    includeComments: false, includeNsfw: false, deduplicatePosts: true });
+  // Batches of six wrap around the list; invalid entries are dropped.
+  const list = "1,2,3,4,5,6,7,8";
+  assert.deepEqual(groupBatch("groups 1", list), ["1", "2", "3", "4", "5", "6"]);
+  assert.deepEqual(groupBatch("groups 2", list), ["7", "8", "1", "2", "3", "4"]);
+  assert.deepEqual(groupBatch("groups 1", "a/b, ../x ,123, https://evil.example/x"), ["123"]);
+  assert.deepEqual(groupBatch("groups 0", list), []);
+  assert.deepEqual(groupBatch("groups 1", ""), []);
+  const restore = env({ FACEBOOK_GROUPS: "111111,222222" });
+  try {
+    assert.deepEqual(actorInput("apifyfg", { phrase: "groups 1", lang: "en" }), {
+      startUrls: [{ url: "https://www.facebook.com/groups/111111/" }, { url: "https://www.facebook.com/groups/222222/" }],
+      maxItems: 10, viewOption: "CHRONOLOGICAL", onlyPostsNewerThanHours: 72, monitoringMode: true,
+      compact: true, excludeEmptyFields: true });
+  } finally { restore(); }
+});
+
+test("SYNTHETIC Reddit and Facebook group rows keep links canonical and drop unsafe rows", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
+  const at = new Date(NOW - HOUR).toISOString();
+  const post = (over: object) => ({ type: "post", id: "syn006", subreddit: "EnglishLearning", title: "SYNTHETIC how do I",
+    selfText: "practise speaking English?", author: "synthetic_user", createdAt: at, isStickied: false, isNSFW: false, ...over });
+  const rd = adapter("apifyrd").normalize([post({}), post({ id: "syn007", author: "x" }), post({ id: "syn008", isStickied: true }),
+    post({ id: "syn009", isNSFW: true }), post({ id: "T3_BAD/../" }), post({ id: "syn010", subreddit: "../evil" }),
+    post({ id: "syn011", type: "comment" })]);
+  assert.deepEqual(rd.map(i => i.externalId), ["t3_syn006", "t3_syn007"]);
+  assert.equal(rd[0].url, "https://www.reddit.com/r/EnglishLearning/comments/syn006/");
+  assert.equal(rd[0].text, "SYNTHETIC how do I practise speaking English?");
+  assert.equal(rd[0].published, at);
+  assert.equal(rd[0].authorUrl, "https://www.reddit.com/user/synthetic_user");
+  // A name Reddit would not issue is kept out of the profile link.
+  assert.equal(rd[1].authorUrl, undefined);
+  const row = (over: object) => ({ id: "2000000000000042", text: "SYNTHETIC I need an English tutor",
+    url: "https://www.facebook.com/groups/100000000000001/permalink/2000000000000042/",
+    groupUrl: "https://www.facebook.com/groups/100000000000001/", time: at, author: "Synthetic", authorId: "300000000000001", ...over });
+  const fg = adapter("apifyfg").normalize([row({}), row({ id: "2000000000000043", groupUrl: undefined, authorId: "../x" }),
+    row({ id: "2000000000000044", groupUrl: "https://www.facebook.com/groups/100000000000001" }),
+    row({ id: "abc" }), row({ id: "2000000000000045", groupUrl: "https://evil.example/groups/1/", url: "https://evil.example/x" })]);
+  assert.deepEqual(fg.map(i => i.url), ["https://www.facebook.com/groups/100000000000001/posts/2000000000000042/",
+    "https://www.facebook.com/groups/100000000000001/posts/2000000000000043/",
+    "https://www.facebook.com/groups/100000000000001/posts/2000000000000044/"]);
+  assert.equal(fg[0].authorUrl, "https://www.facebook.com/profile.php?id=300000000000001");
+  assert.equal(fg[1].authorUrl, undefined);
+  assert.equal(fg[0].published, at);
+  assert.deepEqual(fg.map(i => fresh("apifyfg", i, NOW)), [true, true, true]);
 });
 
 test("SYNTHETIC pacing spreads the cap over the cycle and never exceeds it", () => {
