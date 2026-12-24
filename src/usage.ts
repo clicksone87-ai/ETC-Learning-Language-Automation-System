@@ -80,13 +80,15 @@ export function actorBudget(used: number, cap: number, run = 10) {
   check(cents + run <= ceiling, "Source quota exhausted");
   return { cents, ceiling };
 }
+// Reservations are run limits, so the mark only ever grew. Runs not yet billed are at most one per actor.
+const inFlight = 30;
 export async function reserveActor(used: number, cap: number, run = 10) {
   // Reported balance lags. Compare against our committed high-water mark so two actors cannot take the last run.
   const { cents, ceiling } = actorBudget(used, cap, run);
   check(await one(pool, `insert into api_usage(provider,month,calls)
     values('apify:cents',date_trunc('month',now()),$1::int+$3)
     on conflict(provider,month) do update
-      set calls=greatest(api_usage.calls,$1)+$3
-    where greatest(api_usage.calls,$1)+$3 <= $2 returning calls`,
-    [cents, ceiling, run]), "Source quota exhausted");
+      set calls=greatest(least(api_usage.calls,$1+$4),$1)+$3
+    where greatest(least(api_usage.calls,$1+$4),$1)+$3 <= $2 returning calls`,
+    [cents, ceiling, run, inFlight]), "Source quota exhausted");
 }
