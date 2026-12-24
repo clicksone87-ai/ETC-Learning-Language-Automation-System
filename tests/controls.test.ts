@@ -46,18 +46,25 @@ test("SYNTHETIC keys alone do not enable metered routes, reserve full charge", a
     process.env.SCRAPINGBEE_TRIAL_CALLS = value;
     assert.equal(meter("google"), ["1","66"].includes(value) ? "scrapingbee" : undefined);
   }
-  process.env.APIFY_BUDGET_USD = "99999";
+  process.env.APIFY_BUDGET_USD = "4.5";
   const free = {id:"FREE",tier:"FREE",monthlyBasePriceUsd:0,monthlyUsageCreditsUsd:5};
   const balance = (n: unknown, plan: unknown = free, limit: unknown = 5) =>
     async (url: string | URL | Request) => Response.json({data:String(url).endsWith("/limits")
       ? {current:{monthlyUsageUsd:n},limits:{maxMonthlyUsageUsd:limit}} : {plan}});
   for (const plan of [null, {}, {...free,id:"PAID"}, {...free, tier:"PAID"},
-    {...free,monthlyBasePriceUsd:1}, {...free,monthlyUsageCreditsUsd:1}])
+    {...free,monthlyBasePriceUsd:1}, {...free,monthlyUsageCreditsUsd:0}])
     await assert.rejects(apifyBudget(balance(0,plan)),/Free plan not verified/);
-  for (const limit of [null,0,"5",6])
+  for (const limit of [null,0,"5",-1])
     await assert.rejects(apifyBudget(balance(0,free,limit)),/Free plan not verified/);
+  // Under the default budget the free credit binds, whatever the account limit.
   await apifyBudget(balance(4.4));
+  await apifyBudget(balance(4.4,free,10));
   for (const used of [4.41, 5, -1, null, ""]) await assert.rejects(apifyBudget(balance(used)));
+  // A raised account limit admits spend up to APIFY_BUDGET_USD; a lower account limit still binds.
+  process.env.APIFY_BUDGET_USD = "9.5";
+  await apifyBudget(balance(9.4,free,10));
+  await assert.rejects(apifyBudget(balance(9.41,free,10)),/quota exhausted/);
+  await assert.rejects(apifyBudget(balance(4.95,free,5)),/quota exhausted/);
 });
 
 test("SYNTHETIC email grants never extract a suffix of another address", () => {
