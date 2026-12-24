@@ -8,7 +8,7 @@ import { ingest } from "../src/ingest.ts";
 import { sha } from "../src/intent.ts";
 import { action } from "../src/workflow.ts";
 import { readPage, reserveJina } from "../src/reader.ts";
-import { execute, runBatch } from "../src/worker.ts";
+import { execute, pipeline, runBatch, schedule } from "../src/worker.ts";
 import { dmLink, extract, requestLink, safeProfile } from "../src/contacts.ts";
 import { reserveActor, reserveReader, reserveSearch } from "../src/usage.ts";
 import { gmailReady } from "../src/gmail.ts";
@@ -147,6 +147,31 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     }), /SYNTHETIC failure/);
     assert.equal(await recent(), 1);
     assert.equal((await pool.query("select 1 from heartbeats where name='gmail-configured'")).rowCount, 0);
+  });
+  await t.test("SYNTHETIC extra lanes leave other queues alone and a held job keeps its lease", async () => {
+    const started = (await one(pool, "select now() t")).t;
+    const job = await tx((d) => enqueue(d, "maintenance", {}, "SYNTHETIC-lane-" + randomUUID(), 1000));
+    const state = async () => (await one(pool, "select state from worker_jobs where id=$1", [job.id])).state;
+    try {
+      await execute(async () => "{}", pipeline);
+      assert.equal(await state(), "ready");
+      await pool.query("update worker_jobs set state='running',lease=now()-interval '1 minute' where id=$1", [job.id]);
+      // A lane still working holds the row; only an abandoned job is handed back.
+      const held = await pool.connect();
+      try {
+        await held.query("begin");
+        await held.query("select 1 from worker_jobs where id=$1 for update", [job.id]);
+        await schedule();
+        assert.equal(await state(), "running");
+      } finally {
+        await held.query("rollback");
+        held.release();
+      }
+      await schedule();
+      assert.equal(await state(), "ready");
+    } finally {
+      await pool.query("delete from worker_jobs where id=$1 or (key like 'sweep:%' and created>=$2)", [job.id, started]);
+    }
   });
   process.env.CONFIRMED_FREE_PROVIDERS = "";
   process.env.CONFIRMED_FREE_SOURCES = "searchapi";
