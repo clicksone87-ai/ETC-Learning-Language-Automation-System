@@ -160,6 +160,7 @@ export async function generate(d: DB, payload: any) {
   );
   await d.query("update opportunities set stage='Drafted' where id=$1", [lead]);
   await audit(d, "Draft generated", row.id, "worker");
+  if (env.AUTO_APPROVE_DRAFTS === "true") await decide(d, row.id, lead, "Approved", draft.body);
   return row;
 }
 export async function train(d: DB, run: number) {
@@ -221,6 +222,18 @@ export async function approvedEmail(d: DB, draft: number) {
     join leads l on l.id=c.opportunity join valid_services k on k.id=l.service
     where c.id=$1 and c.status='Approved' and h.channel='Email' and h.allowed
     and l.qualified and l.contactable and not l.synthetic and l.contacted_at is null for update of c`, [draft]);
+}
+// Approved emails are queued for Gmail Drafts. Nothing is ever sent from here.
+async function decide(d: DB, draft: number, lead: number, decision: "Approved" | "Rejected", body: string) {
+  await d.query("insert into communication_reviews(draft,decision,correction) values($1,$2,$3)", [draft, decision, body]);
+  await d.query("update communication_drafts set status=$2 where id=$1", [draft, decision]);
+  await d.query("update opportunities set stage=$2 where id=$1", [lead, decision === "Approved" ? "Approved" : "Review"]);
+  if (decision === "Approved" && await approvedEmail(d, draft)) {
+    const ready = await mailboxConfigured(d);
+    await d.query("update communication_drafts set gmail_state=$2,gmail_error=null where id=$1",
+      [draft, ready ? "Queued" : "Not connected"]);
+    if (ready) await enqueue(d, "gmail", { draft }, "approved-gmail:" + draft, 3);
+  }
 }
 export async function action(d: DB, a: any) {
   const key = short.parse(a.action);
@@ -531,24 +544,7 @@ export async function action(d: DB, a: any) {
         [draft],
       );
       check(row, "Permission, service or draft changed");
-      await d.query(
-        "insert into communication_reviews(draft,decision,correction) values($1,$2,$3)",
-        [draft, decision, body],
-      );
-      await d.query("update communication_drafts set status=$2 where id=$1", [
-        draft,
-        decision,
-      ]);
-      await d.query("update opportunities set stage=$2 where id=$1", [
-        row.opportunity,
-        decision === "Approved" ? "Approved" : "Review",
-      ]);
-      if (decision === "Approved" && await approvedEmail(d, draft)) {
-        const ready = await mailboxConfigured(d);
-        await d.query("update communication_drafts set gmail_state=$2,gmail_error=null where id=$1",
-          [draft, ready ? "Queued" : "Not connected"]);
-        if (ready) await enqueue(d, "gmail", { draft }, "approved-gmail:" + draft, 3);
-      }
+      await decide(d, draft, row.opportunity, decision, body);
       ref = draft + " " + decision;
       break;
     }
