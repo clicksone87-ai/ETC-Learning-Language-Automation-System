@@ -81,6 +81,8 @@ export async function ingest(
     candidates = 0;
   const ids: number[] = [];
   await d.query("select pg_advisory_xact_lock(6123)");
+  // Whole texts over 92% alike keep at least 60% of their opening trigrams.
+  await d.query("set local pg_trgm.similarity_threshold = 0.6");
   for (const [i, x] of items.entries()) {
     const only = restrictedSource(x.url);
     if (only && only !== source) {
@@ -104,7 +106,7 @@ export async function ingest(
       (text.length > 65 &&
         (await one(
           d,
-          `select o.id,'Similar text' reason from duplicate_clusters c join opportunities o on o.cluster=c.id where normalized % $1 and similarity(normalized,$1)>.92 and o.synthetic=$2 order by similarity(normalized,$1) desc limit 1`,
+          `select o.id,'Similar text' reason from duplicate_clusters c join opportunities o on o.cluster=c.id where c.head % left($1,200) and similarity(c.normalized,$1)>.92 and o.synthetic=$2 order by similarity(c.normalized,$1) desc limit 1`,
           [text, x.synthetic],
         )));
     let id = match?.id;
