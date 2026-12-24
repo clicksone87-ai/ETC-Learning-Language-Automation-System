@@ -6,6 +6,17 @@ import { ingest } from "../src/ingest.ts";
 import { action, generate } from "../src/workflow.ts";
 import { reviewDestination } from "../src/contacts.ts";
 
+test("SYNTHETIC review checks the original request even with a legacy service label", () => {
+  const legacy = { source: "fbgroups", need: "Lessons" };
+  for (const body of [
+    "I need an English tutor for my niece.",
+    "I need an English teacher for my daughter. Email her at synthetic@fixture.invalid",
+    "I am 15 and want an English tutor.",
+  ]) assert.equal(reviewDestination({ ...legacy, body }), false);
+  assert.equal(reviewDestination({ ...legacy, body: "My daughter needs an English teacher. Please contact me." }), true);
+  assert.equal(reviewDestination({ ...legacy, body: "I am 30 and need an English tutor for work." }), true);
+});
+
 test("SYNTHETIC request identity, contact ownership, opt-outs and procurement deadlines", async (t) => {
   assert.equal(new URL(process.env.DATABASE_URL!).pathname, "/etc_test");
   t.after(() => pool.end());
