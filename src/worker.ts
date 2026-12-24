@@ -20,6 +20,7 @@ import { classify, itemSchema, norm, sha } from "./intent.ts";
 import { ProviderHttpError } from "./http.ts";
 import { actorSources, adapter, missing, safeGet, fresh } from "./adapters.ts";
 import { ingest } from "./ingest.ts";
+import { reviewable, secondOpinion } from "./review.ts";
 import { enrich } from "./reader.ts";
 import { train, generate, approvedEmail } from "./workflow.ts";
 import { gmailReady, saveDraft } from "./gmail.ts";
@@ -218,9 +219,13 @@ export async function execute(get = safeGet, queues?: string[]) {
           );
         } else if (job.queue === "classification") {
           const cfg = await settings(d);
-          const labels = items.map((x) =>
-            classify(x, false, cfg.min_score, cfg.weights, Date.now(), job.source),
-          );
+          const label = (x: (typeof items)[number], reviewed = false) =>
+            classify(x, false, cfg.min_score, cfg.weights, Date.now(), job.source, reviewed);
+          const labels = items.map((x) => label(x));
+          // Rules miss some phrasings and languages. A free model rereads the plausible rejections.
+          const doubtful = items.flatMap((x, i) => (reviewable(x.text, labels[i]) ? [i] : []));
+          for (const n of await secondOpinion(d, doubtful.map((i) => items[i].text)))
+            labels[doubtful[n]] = label(items[doubtful[n]], true);
           await d.query("update staging set labels=$2 where id=$1", [
             b.id,
             JSON.stringify(labels),
@@ -396,14 +401,14 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   await migrate();
+  // A stopped worker's jobs hold no row lock. Hand them back now rather than after their lease.
+  await pool.query(`update worker_jobs set state=case when attempts>=3 then 'dead' else 'ready' end, error='Worker restarted'
+    where id in (select id from worker_jobs where state='running' for update skip locked)`);
   console.log(JSON.stringify({ status: "worker started" }));
   if (process.env.AI_QUERY_PLANNING === "true" && process.env.DISCOVERY_ENABLED === "true") {
     void planSearches();
     setInterval(() => { void planSearches(); }, 30 * 60_000).unref();
   }
-  // A stopped worker's jobs hold no row lock. Hand them back now rather than after their lease.
-  await pool.query(`update worker_jobs set state=case when attempts>=3 then 'dead' else 'ready' end, error='Worker restarted'
-    where id in (select id from worker_jobs where state='running' for update skip locked)`);
   const forever = async (step: () => Promise<unknown>) => {
     while (true) {
       try {
