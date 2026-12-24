@@ -1207,10 +1207,12 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "apifyx":
           case "apifyxs":
           case "apifyig":
+          case "apifyrd":
+          case "apifyfg":
             await reserveActor(budget!.used, budget!.cap, Math.ceil(actorCost[id].limit * 100));
             base = "https://api.apify.com/v2/acts/" + actors[id] + "/run-sync-get-dataset-items";
-            // Caps the run's spend even if the actor misbehaves.
-            base += "?timeout=100&maxTotalChargeUsd=" + actorCost[id].limit;
+            // Caps the run's spend even if the actor misbehaves. Several groups need longer than one search.
+            base += "?timeout=" + (id === "apifyfg" ? 150 : 100) + "&maxTotalChargeUsd=" + actorCost[id].limit;
             token(env.APIFY_TOKEN!);
             body = actorInput(id, q);
             break;
@@ -1236,7 +1238,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
               await post(
                 base,
                 { headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) },
-                actors[id] ? 115000 : 30000,
+                actors[id] ? (id === "apifyfg" ? 165000 : 115000) : 30000,
               ),
             )
           : sidecar || (["search", "google"].includes(id) && url.hostname === "searxng")
