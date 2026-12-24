@@ -3,9 +3,12 @@ import fs from "node:fs";
 import { library, phrases } from "./intent.ts";
 import { learnerQueries, learnerTags } from "./searches.ts";
 import { templates } from "./writer.ts";
+// Each worker lane holds a connection through its request. Keep spare slots for heartbeats and page reads.
+const lanes = Math.min(8, Math.max(1, Math.trunc(Number(process.env.WORKER_LANES)) || 1));
+export const workerLanes = () => lanes;
 const options = {
   connectionString: process.env.DATABASE_URL,
-  max: 6,
+  max: 4 + 2 * lanes,
   connectionTimeoutMillis: 5000,
   statement_timeout: 15000,
 };
