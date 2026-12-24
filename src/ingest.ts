@@ -114,6 +114,8 @@ export async function ingest(
         );
       if (c.demand) candidates++;
       if (c.qualified) qualified++;
+      // Learners without a workplace angle still get a reply, offered general Professional English.
+      const service = c.service ?? (c.qualified ? "professional" : null);
       const cluster = await one(
         d,
         "insert into duplicate_clusters(digest,normalized) values($1,$2) returning id",
@@ -129,7 +131,7 @@ export async function ingest(
             c.lang,
             x.country || null,
             x.geoEvidence || null,
-            c.service,
+            service,
             c.qualified,
             c.qualified ? "Qualified" : c.demand ? "Review" : "Archived",
             x.synthetic,
@@ -159,7 +161,7 @@ export async function ingest(
           "insert into translations values($1,'en',$2,'Supplied')",
           [id, x.translation],
         );
-      if (c.demand && !c.peerPractice) await contacts(d, id, x, c.qualified && !!c.service, source, metrics?.original_lengths?.[sha(x.text)]);
+      if (c.demand && !c.peerPractice) await contacts(d, id, x, c.qualified && !!service, source, metrics?.original_lengths?.[sha(x.text)]);
       if (c.qualified) await d.query("select pg_notify('leads',$1)", [String(id)]);
     }
     const r = await one(
