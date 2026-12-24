@@ -888,6 +888,8 @@ export function classify(
   weights = [30, 20, 15, 15, 5, 5, 5, 5],
   now = Date.now(),
   source = "",
+  // A model's second reading found a request the rules missed. Every other check still applies.
+  reviewed = false,
 ) {
   // "office@..." or "english" inside a link is not evidence. Contacts still use the original text.
   const words = x.text.replace(/(?:https?:\/\/|www\.)\S+|(?<![\p{L}\p{M}\d._+-])[\p{L}\p{M}\d._+-]*@[\p{L}\p{M}\d_.-]+/giu, " ");
@@ -967,7 +969,7 @@ export function classify(
   const lesson = !!local?.lesson || ask.test(requests);
   const presentationGoal = lesson &&
     /\b(?:prasentation(?:en)?|sunum(?:lar|um|larim|umuz|larimiz)?)\b|عرض تقديمي|प्रेजेंटेशन|प्रस्तुति|پریزنٹیشن|演讲|プレゼン/u.test(workContext);
-  const active = venue || tender || !peerOnly && (regularPractice || !!exam || lesson || invitesReply.test(requests)),
+  const active = venue || tender || reviewed || !peerOnly && (regularPractice || !!exam || lesson || invitesReply.test(requests)),
     professional = !peerPractice && (!!rehearsal?.need || presentationGoal || (lesson && /ビジネス英語|\bstaff\b/.test(workContext)) || work.test(workContext) || (!!native &&
       /serviciu|interviu|prace|pohovor|δουλεια|συνεντευξη|munka|allasinterju|jobb|arbejd|tyo|работа|интервю|posao|delo|sluzbo|feina|darb/.test(requests)) || /assessment|diagnostic|workshop/.test(requests));
   const learn =
@@ -1011,7 +1013,8 @@ export function classify(
   const missingDate = !!source && age === null && !fresh(source, x, now);
   const closed = source === "tenders" && !(x.replyUntil && Date.parse(x.replyUntil) > now);
   const stale = age !== null && age > limit;
-  const request = !!exam || !!local || (!!m && signal) || venue || tender;
+  const ruled = !!exam || !!local || (!!m && signal) || venue || tender;
+  const request = ruled || reviewed;
   const demand = request && (lang !== "und" || venue || tender) && !blocked && !invalid && !missingDate && !stale && !closed;
   // A venue question with no request of its own: example sentences there are not the asker's workplace.
   const venueOnly = venue && !exam && !local && !(m && signal);
@@ -1094,6 +1097,7 @@ export function classify(
               : "No clear learning request",
       ]
     : labels.filter((_, i) => flags[i]);
+  if (demand && !ruled) reasons.push("Request confirmed on second review");
   if (demand && peerOnly) reasons.push("Peer practice only — review required");
   else if (demand && exchange) reasons.push("Language exchange — no service match");
   return {
