@@ -10,7 +10,7 @@ import { XMLParser } from "fast-xml-parser";
 import { parse } from "csv-parse/sync";
 import { canonical, sha, itemSchema, type Item } from "./intent.ts";
 import { emailAddress } from "./contacts.ts";
-import { actorBudget, reserveActor, reserveSearch, trialCalls } from "./usage.ts";
+import { actorBudget, apifyBudgetUsd, reserveActor, reserveSearch, trialCalls } from "./usage.ts";
 import { check, pool, rows } from "./db.ts";
 
 const env = process.env;
@@ -295,10 +295,10 @@ export async function apifyBudget(get = fetch) {
     "Free plan not verified");
   const usage = await read("/limits");
   const limit = usage?.limits?.maxMonthlyUsageUsd;
-  check(Number.isFinite(limit) && limit > 0 && limit <= plan.monthlyUsageCreditsUsd,
-    "Free plan not verified");
+  // The owner's Apify usage limit is the hard ceiling; APIFY_BUDGET_USD keeps a margin under it.
+  check(typeof limit === "number" && Number.isFinite(limit) && limit > 0, "Free plan not verified");
   const used = usage?.current?.monthlyUsageUsd;
-  const cap = Math.min(4.5, limit, Number(env.APIFY_BUDGET_USD || 4.5));
+  const cap = Math.min(limit, apifyBudgetUsd());
   actorBudget(used, cap);
   return { used, cap, cycle: usage?.monthlyUsageCycle };
 }
