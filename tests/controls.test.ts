@@ -169,6 +169,15 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
       }
       await schedule();
       assert.equal(await state(), "ready");
+      // A second ingest waits for the running one instead of queueing on its lock.
+      await pool.query("update worker_jobs set queue='dedup',state='running',lease=now()+interval '4 minutes' where id=$1", [job.id]);
+      const next = await tx((d) => enqueue(d, "dedup", {}, "SYNTHETIC-lane-" + randomUUID(), 1000));
+      try {
+        await execute(async () => "{}", pipeline);
+        assert.equal((await one(pool, "select state from worker_jobs where id=$1", [next.id])).state, "ready");
+      } finally {
+        await pool.query("delete from worker_jobs where id=$1", [next.id]);
+      }
     } finally {
       await pool.query("delete from worker_jobs where id=$1 or (key like 'sweep:%' and created>=$2)", [job.id, started]);
     }
