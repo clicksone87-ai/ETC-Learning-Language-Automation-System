@@ -124,7 +124,9 @@ export async function schedule() {
     }
   });
 }
-export async function execute(get = safeGet) {
+// Extra lanes take only lead pipeline jobs, so drafts, Gmail and training still run one at a time.
+export const pipeline = ["discovery", "normalization", "classification", "dedup"];
+export async function execute(get = safeGet, queues?: string[]) {
   const job = await one(
     pool,
     `update worker_jobs set attempts=attempts+1,lease=now()+interval '4 minutes',state='running' where id=(
@@ -132,7 +134,9 @@ export async function execute(get = safeGet) {
  and (w.queue<>'discovery' or not exists(select 1 from source_configs f
    where f.source=w.source and f.retry_after>now()))
  order by priority desc,run_at,id limit 1 for update skip locked) returning *`,
+ and ($1::text[] is null or w.queue=any($1::text[]))
   );
+    [queues ?? null],
   if (!job) return false;
   const start = performance.now();
   try {
