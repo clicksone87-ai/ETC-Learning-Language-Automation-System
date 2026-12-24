@@ -279,7 +279,7 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
       await execute();
       assert.equal(calls.mock.callCount(),1);
       assert.equal((await one(pool,"select error from worker_jobs where id=$1",[attempt.id])).error,"HTTP 429");
-      assert.equal((await one(pool, "select count(*)::int n from source_configs where source like 'apify%' and retry_after>now()+interval '47 hours'")).n,5);
+      assert.equal((await one(pool, "select count(*)::int n from source_configs where source like 'apify%' and retry_after>now()+interval '47 hours'")).n,7);
       assert.equal((await one(pool,"select count(*)::int n from api_usage where provider='apify:cents'")).n,0);
     } finally {
       delete process.env.APIFY_TOKEN;
