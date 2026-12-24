@@ -46,11 +46,13 @@ test("SYNTHETIC topic questions preserve general wording, custom copy and Roman-
   const context = { ...request, lang: "it", parts: templates.it, channel: "WhatsApp" };
   const custom = { ...templates.it, cta: "Quale orario preferisce?" };
   assert.ok(write({ ...context, parts: custom }).body.endsWith(custom.cta));
-  for (const need of ["Lessons", "General English", "Exam preparation", "SYNTHETIC source"]) {
+  for (const need of ["Lessons", "General English", "SYNTHETIC source"]) {
     const draft = write({ ...context, need });
     assert.ok(draft.body.endsWith(templates.it.cta));
     assert.doesNotMatch(draft.body, /SYNTHETIC source|Colloqui in inglese/);
   }
+  const exam = write({ ...context, need: "Exam preparation" });
+  assert.match(exam.body, /Per quale esame si sta preparando/);
   for (const lang of ["ur", "hi"]) {
     const draft = write({ ...context, lang, parts: romanTemplate, kind: "Follow-up", previous: true });
     assert.ok(draft.body.includes(romanTemplate.follow));

@@ -1,5 +1,5 @@
 import { ProviderHttpError } from "./http.ts";
-import { localizedTemplates, romanTemplate } from "./locales.ts";
+import { audiences, generalCopy, localizedTemplates, romanAudience, romanTemplate } from "./locales.ts";
 
 export type Parts = {
   hello: string;
@@ -165,15 +165,37 @@ function question(c: Context) {
   if (!needs.includes(c.need) || !topic) return p.cta;
   if (p === romanTemplate) return `“${topic}” mein aap ko sab se zyada mushkil kis baat mein hoti hai?`;
   // An editor's versioned call to action takes precedence over the default.
-  if (p.cta !== localizedTemplates[c.lang].cta) return p.cta;
+  if (p.cta !== localizedTemplates[c.lang]?.cta) return p.cta;
   return topicQuestions[c.lang]?.(topic) ?? p.cta;
 }
 
 export function write(c: Context, style = 0): Draft {
+  if (!Object.hasOwn(templates, c.lang)) c = { ...c, lang: "en", parts: templates.en };
+  const audience = c.parts === romanTemplate ? romanAudience : audiences[c.lang];
+  const general = generalCopy[c.lang] ?? c.parts;
+  const learner = c.need === "Child lessons" || c.service === "kids" ? audience.kids
+    : c.need === "Exam preparation" || c.service === "exams" ? audience.exams
+    : c.need === "English questions" ? { ...general, intro: audience.question }
+    : c.need === "Team training" ? { subject: c.parts.focus["Team training"], intro: audience.team, cta: question(c) || c.cta }
+    : c.need === "General English" || c.need === "Lessons" || c.service === "general" ? general
+    : undefined;
+  if (learner) {
+    const p = c.parts;
+    const {subject, cta} = learner;
+    const follow = c.kind === "Follow-up" && c.previous;
+    const intro = !follow ? learner.intro : localizedTemplates[c.lang] || p === romanTemplate
+      ? p.follow : p.follow + " " + subject + ".";
+    const greeting = style && !c.previous ? p.alt : p.hello;
+    const separator = ["zh", "ja"].includes(c.lang) ? "" : " ";
+    const body = c.channel === "Phone"
+      ? [follow ? intro : subject, audience.practice, cta].join("\n")
+      : [greeting + separator + intro, audience.practice, cta].join(c.channel === "Email" ? "\n\n" : separator);
+    return { subject: c.channel === "Email" ? subject : "", body };
+  }
   if (localizedTemplates[c.lang]) {
     const p = c.parts;
     const subject = p.focus[c.need] || p.subject;
-    const intro = c.kind === "Follow-up" && c.previous ? p.follow : c.service === "corporate" ? p.team : p.intro;
+    const intro = c.kind === "Follow-up" && c.previous ? p.follow : c.service === "corporate" ? audience.team : p.intro;
     const greeting = style && !c.previous ? p.alt : p.hello;
     const separator = ["zh", "ja"].includes(c.lang) ? "" : " ";
     const body = c.channel === "Phone" ? [subject, p.more, p.call].join("\n")
