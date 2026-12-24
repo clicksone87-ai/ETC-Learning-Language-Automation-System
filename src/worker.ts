@@ -135,6 +135,8 @@ export async function execute(get = safeGet, queues?: string[]) {
  and (w.queue<>'discovery' or not exists(select 1 from source_configs f
    where f.source=w.source and f.retry_after>now()))
  and ($1::text[] is null or w.queue=any($1::text[]))
+ -- Ingest holds one global lock. A second one would only queue on it and time out.
+ and (w.queue<>'dedup' or not exists(select 1 from worker_jobs j where j.state='running' and j.queue='dedup'))
  order by priority desc,run_at,id limit 1 for update skip locked) returning *`,
     [queues ?? null],
   );
