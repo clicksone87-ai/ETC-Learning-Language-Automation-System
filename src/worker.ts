@@ -401,6 +401,9 @@ if (
     void planSearches();
     setInterval(() => { void planSearches(); }, 30 * 60_000).unref();
   }
+  // A stopped worker's jobs hold no row lock. Hand them back now rather than after their lease.
+  await pool.query(`update worker_jobs set state=case when attempts>=3 then 'dead' else 'ready' end, error='Worker restarted'
+    where id in (select id from worker_jobs where state='running' for update skip locked)`);
   const forever = async (step: () => Promise<unknown>) => {
     while (true) {
       try {
