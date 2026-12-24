@@ -276,8 +276,29 @@ export function actorInput(id: string, q: Query, now = Date.now()) {
     // Details give the post's exact time; without them the row stays undated.
     case "apifyig": return { hashtags: [q.phrase], resultsLimit: 20, maxItems: 20, includeDetails: true,
       onlyPostsNewerThan: since.toISOString() };
+    case "apifyrd": return { urls: subreddits(q.phrase).map(s => "https://www.reddit.com/r/" + s + "/new/"),
+      sort: "new", maxPostsPerSource: 25, postedAfter: redditSince(q.checkpoint, now),
+      includeComments: false, includeNsfw: false, deduplicatePosts: true };
+    case "apifyfg": return { startUrls: groupBatch(q.phrase).map(g => ({ url: "https://www.facebook.com/groups/" + g + "/" })),
+      maxItems: 10, viewOption: "CHRONOLOGICAL", onlyPostsNewerThanHours: 72, monitoringMode: true,
+      compact: true, excludeEmptyFields: true };
     default: return xActorInput(q);
   }
+}
+// A query phrase names its subreddits; anything else could reach an arbitrary Reddit URL.
+export const subreddits = (phrase: string) => phrase.split(/[\s,]+/).filter(s => /^\w{2,21}$/.test(s));
+// Only posts after the newest one already bought, never older than a day on the first run.
+export function redditSince(checkpoint: string | undefined, now = Date.now()) {
+  const t = checkpoint?.startsWith("t:") ? Date.parse(checkpoint.slice(2)) : NaN;
+  return new Date(Number.isFinite(t) && t > now - SOCIAL_DAYS * DAY_MS && t < now ? t : now - DAY_MS).toISOString();
+}
+// "groups 3" is the third batch of six from FACEBOOK_GROUPS, wrapping around the list.
+export function groupBatch(phrase: string, list = env.FACEBOOK_GROUPS ?? "", size = 6) {
+  const groups = list.split(",").map(g => g.trim()).filter(g => /^[\w.-]{1,100}$/.test(g));
+  const n = Number(phrase.match(/\d+/)?.[0] ?? 1);
+  if (!groups.length || !Number.isSafeInteger(n) || n < 1) return [];
+  const start = ((n - 1) * size) % groups.length;
+  return Array.from({ length: Math.min(size, groups.length) }, (_, i) => groups[(start + i) % groups.length]);
 }
 // X IDs are snowflakes: ms = (id >> 22) + 1288834974657. A supplied time off by over ten minutes is rejected.
 function tweetTime(id: string, value: unknown) {
