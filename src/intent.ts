@@ -34,6 +34,8 @@ export const itemSchema = z
     country: z.string().max(90).optional(),
     geoEvidence: z.string().max(350).optional(),
     published: z.string().max(50).optional(),
+    replyUntil: z.iso.datetime({ offset: true }).optional(),
+    buyerEmail: z.email().max(254).optional(),
     translation: z.string().max(6000).optional(),
     author: z.string().max(120).optional(),
     authorUrl: z
@@ -414,7 +416,7 @@ const negative =
 const work =
   /\bwork(?:ing|place)?\b|office|career|job|business|corporat|profession|meeting|presentation|interview|leadership|colleague|client|team|employee|trabaj|laboral|negocio|reunion|presenta|entrevista|empres|equipo|trabalh|reuniao|equipe|travail(?!ler (?:mon |notre |l['’])anglais)|entretien|reunion|beruf|vorstellung|arbeit|riunioni|لشغل|انترفيو|lavoro|colloqui|werk|sollicit|\bprac(?:a|y|e|ow\w*)\b|rozmowe|عمل|مقابل|काम|इंटरव्यू|کام|انٹرویو|কাজ|ইন্টারভিউ|வேலை|நேர்காண|పని|ఇంటర్వ్యూ|is icin|mulakat|کار|مصاحبه|работ|собесед|робот|співбес|商务|工作|面试|面接|仕事|업무|면접|cong viec|phong van|ทำงาน|สัมภาษณ์|bekerja|wawancara/;
 const ask =
-  /teacher|tutor|trainer|coach|program|class|lesson|course|partner|training|workshop|profesor|professor|professeur|cours|clase|aula|lehrer|insegnante|docent|nauczyciel|مدرس|استاد|शिक्षक|শিক্ষক|ஆசிரியர்|ఉపాధ్యాయ|ogretmen|معلم|преподавател|вчител|培训|老师|先生|선생|giao vien|ครู|guru/;
+  /teacher|tutor|trainer|coach|program|class|lesson|course|partner|training|workshop|profesor|professor|professeur|cours|clase|aula|lehrer|nachhilfe|insegnante|docent|nauczyciel|مدرس|استاد|ٹیوٹر|ٹیچر|शिक्षक|ट्यूटर|टीचर|শিক্ষক|ஆசிரியர்|ఉపాధ్యాయ|ogretmen|معلم|преподавател|репетитор|вчител|培训|老师|家教|辅导|补习|補習|先生|선생|giao vien|ครู|guru/;
 // Keep negation near the request verb so "no experience" stays eligible.
 const negated =
   /\b(not looking for|no (?:busco|buscamos|necesitamos)|nao (?:procuro|quero)|pas besoin|(?:suche|brauche) kein\w*|non cerco|nie szukam)\b|لا (?:احتاج|اريد|ابحث)|ضرورت نہیں|نہیں چاہیے|नहीं चाहिए|जरूरत नहीं|не (?:ищу|нуж|хочу)|不(?:需要|想学)/;
@@ -729,7 +731,7 @@ const learnerAsk = /(?:^|[\s,])(?:(?:where|how) (?:can|could|do|should) (?:i|we|
 const notLearnerQuestion = /\b(?:you|your|our|we offer|teaching|jobs?|hiring|students|pupils|lesson plans?|worksheets?|curriculum|translat\w*|results?|certificates?|my (?:\w+ )?(?:class(?:es)?|lessons?|course|tutor|teacher)|not (?:\w+ ){0,2}(?:english|ielts))\b|[|#»]|\benglish[- ]speaking (?!(?:partner|practice|class(?:es)?|courses?|tutors?|teachers?|skills?|club)\b)/;
 const answer = /\b(?:you (?:can|could|should|will|may|need|might)|our|we (?:offer|provide|teach))\b/;
 // "English tutor required for my 10 year old." names the learner.
-const forLearner = /(?:^|[.!?\n]\s*)(?:an? )?(?:(?:good|private|home|online|experienced|qualified|female|male|native) )*(?:spoken |business )?(?:english|ielts|toefl|toeic|pte|oet)(?: language| speaking)? (?:tutor|teacher|coach|trainer|tuition|classes|coaching)s? (?:needed|required)\b(?=[^.!?\n]{0,40}\bfor (?:me|myself|my|our (?:son|daughter|kids?|child|children)))/;
+const forLearner = /(?:^|[.!?\n]\s*)(?:an? )?(?:[a-z]+ (?:and|&) )?(?:(?:good|private|home|online|experienced|qualified|female|male|native) )*(?:spoken |business )?(?:english|ielts|toefl|toeic|pte|oet)(?: language| speaking)? (?:tutor|teacher|coach|trainer|tuition|classes|coaching)s? (?:needed|required)\b(?=[^.!?\n]{0,40}\bfor (?:me|myself|my|our (?:son|daughter|kids?|child|children)))/;
 // "I'm practising my English, please correct my mistakes." asks for help.
 const correction = /\b(?:correct|check|fix) my (?:\w+ )?(?:english|grammar|mistakes)\b|\bfeedback on my (?:\w+ )?english\b/;
 function learnerQuestion(text: string, lang: string) {
@@ -771,6 +773,107 @@ const sellerHost = /(^|\.)(?:superprof\.[a-z.]+|preply\.com|italki\.com|amazingt
 export function sellerPage(url?: string) {
   try { return !!url && sellerHost.test(new URL(url).hostname); } catch { return false; }
 }
+
+// English text must name the child as the learner, so "while my kids are at school" stays an adult request.
+const kid = String.raw`(?:sons?|daughters?|child(?:ren)?|kids?|toddlers?|little (?:ones?|girls?|boys?)|nieces?|nephews?|grand(?:sons?|daughters?|child(?:ren)?|kids?)|twins|teens?|teenagers?)`;
+const young = String.raw`(?:[1-9]|1[0-7])[- ]?(?:(?:years?|yrs?)[- ]?olds?|y\/?o)`;
+const childEnglish = new RegExp(String.raw`\b(?:for|teach|tutor|help|coach) (?:my|our|a|an) (?:[\w-]+ ){0,3}?(?:${kid}|${young})\b|\b(?:my|our) (?:[\w-]+ ){0,3}?(?:${kid}|${young})(?:['’]s)? (?:needs?|wants?|requires?|is (?:looking|struggling|weak|preparing|starting|in)|struggles|has (?:trouble|difficulty)|would like|must)\b|\b${young}\b|\baged (?:[1-9]|1[0-7])\b|\b(?:kids|children|toddlers|teens|teenagers|young learners|preschoolers)(?:['’]s?)? (?:english |spoken english |phonics )?(?:class|lesson|tutor|tuition|course|teacher|program)|\b(?:class(?:es)?|lessons?|tutors?|tuition|courses?|teachers?|programs?|programmes?|english) for (?:kids|children|toddlers|teens|teenagers|young learners|preschoolers)\b|\b(?:in|for) (?:grade|class|std|standard|year) ?(?:[1-9]|1[0-2])\b|\b(?:[1-9]|1[0-2])(?:st|nd|rd|th) (?:grade|grader|class|std|standard)\b|\b(?:primary|elementary|middle|high|secondary|junior) school(?:er)? (?:student|pupil|kid|child|boy|girl|son|daughter)s?\b|\bi(?:['’]m| am) an? (?:\w+ )?(?:teen(?:ager)?|(?:high|middle|secondary|primary) school (?:student|pupil|girl|boy))\b|\b(?:kindergarten|preschool|nursery)\b`);
+// Other languages: a possessive or "for" with a child noun. Text is lower-cased with accents removed.
+const childOther = new RegExp([
+  String.raw`\b(?:mi|mis|nuestr[oa]s?|para) (?:[a-z]+ ){0,2}?(?:hij[oa]s?|nin[oa]s?|nene|nena|peques?|sobrin[oa]s?|niet[oa]s?|adolescentes?)\b`,
+  String.raw`\b(?:meu|minha|meus|minhas|noss[oa]s?|para|pra) (?:[a-z]+ ){0,2}?(?:filh[oa]s?|criancas?|sobrinh[oa]s?|net[oa]s?|adolescentes?)\b`,
+  String.raw`\b(?:mon|ma|mes|notre|nos|pour) (?:[a-z]+ ){0,2}?(?:fils|filles?|enfants?|neveux?|nieces?|petite?s?-(?:fils|filles?|enfants?)|ados?|adolescente?s?)\b`,
+  String.raw`\b(?:mein|meine[nmr]?|unser|unsere[nmr]?|fur) (?:[a-z]+ ){0,2}?(?:sohn|sohne|tochter|tochtern|kind|kinder|kindern|enkel\w*|nichte|neffen?)\b|\b(?:[1-9]|1[0-7])[- ]?jahrig\w*|\b(?:schuler(?:in)?|grundschul\w*|gymnasiast\w*)\b`,
+  String.raw`\b(?:mio|mia|miei|mie|nostr[oaie]|per) (?:[a-z]+ ){0,2}?(?:figli[oa]?|figlie|bambin[oaie]|nipot[ei]|adolescenti)\b`,
+  String.raw`\b(?:mijn|onze|ons|voor) (?:[a-z]+ ){0,2}?(?:zoon(?:tje)?|dochter(?:tje)?|kind(?:eren)?|neefje|nichtje)\b`,
+  String.raw`\b(?:syn|syna|synowi|synka|corka|corki|corce|coreczk\w*|dziecko|dziecka|dzieci|wnuk|wnuka|wnuczk\w*|synovi|dceru|dcera|dcery|dceri|dcerku|deti|ditete|vnuka|vnucku|sina|kceri?|kcerk[ui]|dijete|djete|djecu|djeci|dete|decu|hcer\w*|otroka?|otroke|sunui|sunaus|dukrai|dukters|vaikui|vaikams|meitai|bernam|berniem)\b`,
+  String.raw`\b(?:(?:kis)?fiam|(?:kis)?lanyom|gyerek(?:em|eim)|unokam|gimnazista|kozepiskolas|altalanos iskolas)\w*`,
+  String.raw`\b(?:fiul|fiica|copilul|copiii|copilului|baiatul|fetita|nepotul|nepoata) (?:meu|mea|mei|nostru|nostri)\b|\bpentru copii\b|\b(?:meu|meva|meus|meves|per al|per a la) (?:fill|filla|fills|filles)\b`,
+  String.raw`\b(?:min|mit|mine|mitt|vores|var|vart|vara|for|til) (?:\S+ ){0,2}?(?:son|søn|sønn|datter|dotter|barn|børn|barnebarn|barnbarn)\b|\b(?:[1-9]|1[0-7])-?ar(?:ig|ing)\w*|\b(?:poika|poikani|tytar\w*|tytto\w*|lapse(?:ni|lleni|lle)|lapsi|lapset|lasten|lapsille)\b`,
+  String.raw`\b(?:oglum|kizim|cocug|cocuk|yegenim|torunum)\w*|\b(?:con (?:toi|minh|trai|gai)|cho con|cho be|tre em)\b|\b(?:anak (?:saya|aku|kami|sy)|anakku|untuk anak|buat anak|putr[ai] (?:saya|kami))\b`,
+  String.raw`(?:γιο|γιος|κορη|κορης|παιδι\S*|ανιψ\S*|εγγον\S*) μου|για (?:τον |την |τα |το )?(?:γιο|κορη|παιδια|παιδι)`,
+  "сина|дъщеря|детето|децата|сын|сыну|сыночк|дочь|дочер|дочк|ребенк|ребенок|детей|детям|школьник|школьниц|подростк|внук|внучк|синові|доньк|доньці|дитин|дітей|дітям|школяр|онук",
+  "ابني|ابنتي|بنتي|ولدي|اولادي|طفلي|اطفال|ابنائي|بناتي|لابني|لابنتي|لبنتي|لولدي|لاولادي|لطفلي|لابنائي|لبناتي|ابنى|بیٹے|بیٹی|بیٹا|بچے|بچوں|بچی|بچہ|پسرم|دخترم|فرزندم|بچه‌ام|برای بچه|کودک",
+  "बेटे|बेटी|बेटा|बच्चे|बच्चों|बच्चा|बच्ची|ছেলে|বাচ্চা|সন্তান|\u09ae\u09c7\u09af\u09bc\u09c7|\u09ae\u09c7\u09df\u09c7|மகன்|மகள்|குழந்தை|కొడుకు|కూతురు|పిల్లల",
+  "孩子|儿子|女儿|兒子|女兒|小孩|宝宝|寶寶|小学|小學|初中|高中生|幼儿|幼兒|中学生|中學生|子供|子ども|こども|息子|娘|高校生|幼児|キッズ|아들|딸(?!기)|자녀|초등|중학생|고등학생|유치원|우리 아이|ลูก(?:ชาย|สาว|ของ)|ให้ลูก|เด็ก",
+].join("|"));
+const romanChild = /\b(?:bet[ae]|beti|bachay|bache|bachon|bachchon|bacche|bachi|bachiyon)\b/;
+// A parent may be looking for a tutor for an adult child.
+const adultChild = new RegExp(String.raw`\b(?:1[89]|[2-9]\d)[- ]?(?:years?|yrs?)[- ]?old (?:son|daughter|child|kid|nephew|niece)s?\b|\badult (?:sons?|daughters?|child(?:ren)?|kids)\b|\b(?:son|daughter|child|kid|nephew|niece)s?(?: is| who is|,)? (?:aged )?(?:1[89]|[2-9]\d)\b`);
+const youngAge = new RegExp(String.raw`\b${young}\b`);
+// A child can ask for themselves. Never infer an adult contact from an age alone.
+export function selfIdentifiedMinor(text: string) {
+  const t = strip(text).replace(/[٠-٩۰-۹०-९]/gu, d => String("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹०१२३४५६७८९".indexOf(d) % 10));
+  if (/(?:^|\bi\s+)[([]?\s*(?:1[0-7][mf]|[mf]1[0-7])\b|\b(?:i(?:['’]m| am)|im) (?:still )?(?:in (?:high|middle|secondary|primary) school|under (?:18|eighteen)|an? minor)\b/.test(t)) return true;
+  return /\b(?:i(?:['’]m| am)|im|my age is|i am aged|as a|i['’]m a|i am a) (?:only |just )?(?:(?:[1-9]|1[0-7])(?:\b(?! (?:months? (?:into|away)|years? (?:into|ago)))|[mf]\b)|(?:ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|teen(?:ager)?|minor)\b|(?:high|middle|secondary|primary) school (?:student|pupil|girl|boy)\b)|\bi(?:['’]m| am) in (?:grade|year|class) (?:[1-9]|1[0-2])\b/.test(t) ||
+    /\b(?:tengo|tenho|j['’]ai|ho|ich bin|mam) (?:[1-9]|1[0-7]) (?:anos|ans|anni|jahre|lat)\b|(?:عمري|عندي|میری عمر|मेरी उम्र) (?:[1-9]|1[0-7])\b|我(?:今年|才)?(?:[1-9]|1[0-7])[岁歲]|(?:^|\s)(?:[1-9]|1[0-7])歳です/u.test(t);
+}
+export function isGuardianRequest(text: string) {
+  if (selfIdentifiedMinor(text)) return false;
+  const t = strip(text);
+  if (!childLearner(t, !!romanLanguage(t)) ||
+      /\b(?:contact|text|email|call|dm|whatsapp|message) (?:my |our )?(?:him|her|them|sons?|daughters?|children|child|kids?)\b|\b(?:his|her|their|(?:son|daughter|child|kid)['’]s) (?:phone|mobile|number|email|whatsapp|contact)\b/.test(t)) return false;
+  return /\b(?:my|our) (?:(?:young|little|teenage|eldest|oldest|younger|older|only|twin) )?(?:sons?|daughters?|child(?:ren)?|kids?|twins|toddlers?|teen(?:ager)?s?)\b|\b(?:my|our) (?:[1-9]|1[0-7])[- ]?(?:(?:years?|yrs?)[- ]?old|y\/?o)\b/.test(t) ||
+    /\b(?:mi|mis|nuestr[oa]s?) hij[oa]s?\b|\b(?:meu|minha|meus|minhas) filh[oa]s?\b|\b(?:mon|ma|mes|notre|nos) (?:fils|filles?|enfants?)\b|\b(?:mein|meine[nmr]?|unser|unsere[nmr]?) (?:sohn|sohne|tochter|tochtern|kind|kinder|kindern)\b|\b(?:mio|mia|miei|mie) figli[oaie]?\b|\b(?:min|mit|vores) (?:\S+ ){0,2}?(?:søn|datter|barn|børn)\b|\b(?:kis)?(?:fiam|lanyom|gyerekem)\w*/.test(t) ||
+    /ابني|ابنتي|بنتي|ولدي|اولادي|طفلي|ابنائي|بناتي|(?:میرے|میری|میرا|اپن[ےی]) (?:بیٹ|بچ)|(?:मेरे|मेरी|मेरा|अपन[ेी]) (?:बेट|बच्च)|我(?:的|想给|想为|要给)?(?:孩子|女儿|儿子|女兒|兒子)/u.test(t);
+}
+function childLearner(text: string, roman: boolean) {
+  return (selfIdentifiedMinor(text) || childEnglish.test(text) || childOther.test(text) || roman && romanChild.test(text)) &&
+    !(adultChild.test(text) && !youngAge.test(text));
+}
+// "Mi hijo necesita clases de inglés" asks for the child in the third person, which the writer's request words miss.
+const thirdPersonNeed = /\b(?:needs?|wants?|requires?|necesita|necesitan|quiere|precisa|precisam|quer|a besoin|ont besoin|veut|braucht|brauchen|ha bisogno|hanno bisogno|vuole|potrzebuje|heeft|behover|trenger|har brug for|tarvitsee|potrebuje|treba|trebuie|ihtiyaci|istiyor|butuh|perlu|ingin|muon)\b|يحتاج|تحتاج|يريد|تريد|بحاجة|ضرورت|چاہیے|چاہتا|چاہتی|चाहिए|जरूरत|चाहता|चाहती|দরকার|需要|想学|要学|必要|필요|нужен|нужна|нужно|нуждается|хочет|потрібен|потрібна|потрібно|хоче|χρειαζεται|θελει/;
+const englishWords = [...new Set(library.map(row => strip(row[3])))].concat("انگلش", "इंग्लिश", "英文", "英会話");
+function childRequest(text: string) {
+  for (const sentence of text.split(/[.!?。！？؟۔।\n]/u)) {
+    const need = thirdPersonNeed.exec(sentence);
+    if (need && (childEnglish.test(sentence) || childOther.test(sentence)) &&
+        (/\b(?:learn|improve|practi[cs]e|help with|study) (?:spoken |his |her |their )?english\b|\b(?:spoken |business )?english (?:language |speaking )?(?:tutor|teacher|coach|training|lesson|class|course|help|tuition)|\b(?:tutor|teacher|lesson|class|course)s? (?:in|for) english\b/.test(sentence) ||
+          ask.test(sentence) && englishWords.some(word => word !== "english" && sentence.includes(word))))
+      return { matched: need[0], lesson: true };
+  }
+}
+
+// English-learning venues. ELL and WordReference askers are learners; the owner's groups also carry ads and quizzes.
+const venues = ["fbgroups", "stackexchange", "wordreference"];
+const venueAsk = /[?？؟¿]|\b(?:help|please|pls|plz|kindly|suggest\w*|recommend\w*|advi[cs]e|guide|any(?:one|body)|some(?:one|body)|how|what|which|where|when|why|wanna|want|need(?:ed|s)?|looking for|wanted|difference|meaning|correct|grammatical|usage|keu|kew|karo|janaben|bolben|dorkar|chai|cai|chahiye|madad|batayen|bataiye|kya|kaise|kivabe|kibhabe|kemon)\b|কেউ|জানাবেন|পরামর্শ|কিভাবে|কীভাবে|কোন|দরকার|সাহায্য|হেল্প|کوئی|مدد|کیسے|کون|کیا|کہاں|कोई|मदद|कैसे|कौन|क्या|ساعد|ممكن|كيف|ازاي|ياريت/;
+const venueTopic = /\benglish\b|ielts|toefl|tofel|\bpte\b|\boet\b|duolingo|cambridge|celpip|\bband\b|\bmocks?\b|british council|\bbc\b|\bidp\b|speaking|writing|listening|reading|grammar|vocabular|pronunc|\btenses?\b|sentence|meaning|spelling|\bwords?\b|partner|fluen|accent|essay|\bscores?\b|ইংরেজি|ইংলিশ|স্পিকিং|রাইটিং|লিসেনিং|রিডিং|গ্রামার|এক্সাম|انگریزی|انگلش|अंग्रेज|इंग्लिश|انجليز|توفل|ايلتس/;
+// A quiz or prompt addresses the audience; a learner asks for something, speaks for themself or asks the members.
+const learnerVoice = /\b(?:need(?:ed)?|wanted|looking for|seeking|wanna|please|pls|plz|kindly|suggest\w*|recommend\w*|help|advi[cs]e|guide me|i|i['’]m|im|i['’]ve|i['’]d|me|my|mine|myself|amr|amar|ami|amake|amk|amay|mujhe|mujhy|mera|meri|mere|any(?:one|body)|some(?:one|body)|guys|everyone|seniors?|experts?)\b|আমি|আমার|আমাকে|কেউ|অভিজ্ঞ|میں|میرا|میری|مجھے|मैं|मेरा|मेरी|मुझे|انا|عندي|اريد|احتاج/;
+const venueQuiz = /\b(?:quiz\w*|(?:grammar|vocabulary|english|spelling|word) challenge|(?:choose|pick|select|circle) the (?:correct|right|best) (?:option|answer|word|verb|form|preposition|article|spelling)|fill in the blanks? (?:with|using)|find (?:the )?(?:errors?|mistakes?) in (?:the|this|these|each) (?:sentences?|following)|spot the|which (?:word|sentence|option|spelling) (?:is|demonstrates|shows)|correct (?:option|spelling)|test your|guess the|(?:share|write|drop|comment) your answers?|answer (?:in the comments|below)|let['’]?s (?:see|try|check)|can you (?:spot|find|guess|solve|make|identify|choose)|do you know the meaning|how many (?:words|animals)|what(?:['’]s| is) your (?:answer|favou?rite))\b|(?:^|\s)a[).] [\s\S]{1,120}?\sb[).]\s/;
+const venuePromo = /\b(?:follow (?:us|me|for|our)|admissions? (?:are )?open|enrol+(?:ment)?s? (?:now|open|ongoing|is)|join (?:our|now|us|today|my (?:class|course|batch|session|channel|page))|(?:message|massage|inbox|dm|whatsapp|call|text) (?:me|us) (?:for|to (?:know|get|join|book|enrol+|register)|now)|(?:message|massage|inbox|whatsapp|call|text|contact) us|share,? like|limited seats|daily english lessons|batch(?:es)? (?:start|open)\w*|crash course|free (?:live |demo |trial )?(?:class(?:es)?|sessions?|masterclass|webinar|demo|consultation|seminar)|masterclass|webinar|register (?:now|today|here)|registration (?:open|ongoing|is open)|comment ["“]?[a-z]+["”]? (?:to|for|and|below)|link in (?:the )?(?:comments?|bio)|joining link|watch (?:the |full |this |my |our )?video|my (?:students|batch|channel|page|academy|institute)|our (?:students|classes|courses?|academy|institute|page|channel|centre|center|batch)|students? (?:wanted|ke liye)|ready to take your|boost your|(?:i|we) (?:offer|teach|provide)|helped me (?:pass|score|get|achieve|reach)|testimonials?|seats? (?:left|available)|book (?:your|now)|contact now)\b|ভর্তি চলছে|ইনবক্স করুন|ইনবক্সে|নতুন ব্যাচ|ব্যাচে|সীমিত সিট|ভিডিওটি|পুরো ভিডিও|শিক্ষার্থীদের|داخلے جاری|داخلہ جاری|ایڈمیشن|ہماری اکیڈمی|ہمارے ادارے|رابطہ کریں|हमारे बैच|हमारी क्लास|जुड़िए|दाखिला शुरू|एडमिशन|احجز|سجل الان|انضم الينا|للتسجيل/;
+const venueTeacher = /\b(?:my (?:students|pupils)|i(?:['’]m| am) an? (?:english |esl |efl )?(?:teacher|tutor)|as an? (?:english |esl |efl )?(?:teacher|tutor)|lesson plans?|worksheets?|curriculum|i teach)\b/;
+// Q&A posts can omit the word English, but still need a language question.
+const languageQuestion = /\b(?:grammar|grammatical\w*|idiom\w*|phrase|linguistic\w*|expression|usage|mean(?:s|ing)?|words?|say|saying|punctuation|verbs?|clauses?|passage|dialogue|idiomatic|sounds? (?:right|natural|wrong)|(?:is|are|seem|seems|considered|grammatically|sounds?|this|it) (?:correct|acceptable)|correct (?:my |this |the )?(?:english|text|sentence|spelling|grammar|this)|spelling|tenses?|commas?|synonym\w*|pronouns?|prepositions?|determiners?|participle|conditional|adjective|definite article|infinitive|plural|singular|apostrophe|semicolon|hyphen|subject|auxiliary|adverb|syntax|passive voice|noun|etymology|past perfect|present perfect|conjugat\w*|vocabular\w*|pronounc\w*|pronunciation|sentences?|native speakers?)\b|(?:["“'‘][^"”’'\n]{1,75}["”’']|\b(?:difference between|use of)\b).{0,95}(?:\bor\b|\band\b|\bvs\b|[?？؟])|(?:how|why|can|should|would|when|where)\b.{0,60}(?:use|write|read|pronounce|say|understand) (?:the (?:words?|phrase|expression)|this (?:text|phrase|expression)|a |an |the )?["'‘“]/;
+const venueIrrelevant = /\b(?:jobs?(?! interviews?)|(?:buy|sell)(?:ing)?|trading|certificate\w*|visa|immigration|test (?:dates?|cent(?:er|re)s?|fees?)|band descriptors?|score report|reschedul\w*|refund|(?:ielts|toefl|pte) (?:results?|scores?)(?: a| is| are| come| out)|admissions?|scholarships?|english (?:muffin|tea|breakfast|bulldog|football|keyboard|settings|menu)|(?:maths?|piano|swimming|guitar|music) (?:tutor|lessons?|classes|teachers?)|(?:french|german|spanish|italian|arabic|portuguese|japanese|mandarin|russian|chinese) (?:grammar|pronunciation|spelling|tutor|classes|lessons|words?|language|translation)|translate|translator|translation|(?:english|ielts) answers?|leaked|test takers?|proxy|fake|no exam|dm me for|become (?:a |an )?(?:english |esl )?(?:teacher|tutor))\b/;
+const requestsTraining = /\b(?:(?:we(?:['’]re| are)? (?:an? )?(?:(?:small |study )?group of )?(?:\d+|two|three|four|five|six|several|a few) (?:friends|people|students|learners|colleagues)|(?:i['’]m|i am|im) (?:1?\d|thirteen|fourteen|fifteen|sixteen|seventeen)(?: years? old)?)\s*,? (?:and )?(?:need|want|(?:am |are )?looking for|seek(?:ing)?)|(?:our (?:company|organisation|organization|business|team|hr(?: team)?|department|office|staff|employees)|(?:we|i) (?:at|in|from) (?:our |the )?(?:company|office|hr|department)) (?:needs?|wants?|is looking for|requires?|is seeking|would like)|please recommend)\b[^.!?\n]{0,55}\b(?:english (?:language )?(?:classes|lessons|tuition|training|coaching|tutors?|teachers?|courses?)|(?:classes|lessons|training|coaching) (?:in|for) (?:business )?english)\b/;
+const teamSubjects = /\b(?:teams?|company|companies|employees?|staff|corporat\w*|new hires?|equipo|empresa|equipe|funcionarios?|empleados?|colaboradores|salaries|personnel|mitarbeiter\w*|dipendenti|pracownik\w*)\b|موظفين|للموظفين|员工|企業|企业|직원|社員|сотрудник/u;
+// Hashtag runs and styled Unicode headlines are page promotions, not member questions.
+const venuePromotion = (source: string, t: string, original: string) => venues.includes(source) &&
+  (selling.test(t) || venueTeacher.test(t) || venuePromo.test(t) || venueIrrelevant.test(t) || /https?:\/\/|www\./i.test(original) || (original.match(/#\p{L}/gu)?.length ?? 0) > 1 || /[\u{1d400}-\u{1d7ff}]/u.test(original));
+function venueLearner(source: string, t: string, original: string) {
+  if (!venues.includes(source) || !venueAsk.test(t) || venuePromotion(source, t, original)) return false;
+  if (source !== "fbgroups") return languageQuestion.test(t) || /\b(?:english|ielts|toefl|pte|oet|speaking|listening|vocabulary|fluency|accent)\b/.test(t);
+  return venueTopic.test(t) && learnerVoice.test(t) && !venueQuiz.test(t) &&
+    !/\b(?:anyone|who) (?:got|passed|scored)|\b(?:scored|achieved|got) (?:an? |overall )?(?:band )?\d/.test(t);
+}
+
+// Notices name English as the training subject. A submission language or another subject taught in English is not.
+const tenderEnglish = new RegExp([
+  String.raw`\benglish (?:language )?(?:training|courses?|classes|lessons|tuition|teaching|instruction|learning|programmes?|programs?)\b|\benglish for (?:specific|academic|business|professional) purposes\b`,
+  String.raw`\b(?:training|courses?|classes|lessons|tuition|teaching|instruction) (?:in|of|for) (?:the )?english language\b|\blanguage (?:training|courses?|classes|lessons|tuition|teaching|instruction|learning) (?:including |in |for |covering |of |subjects?[:, ]+)(?:[a-z]+(?:,| and) ){0,4}english\b(?! (?:speakers?|teachers?|tutors?|translat\w*))|\benglish as a (?:foreign|second|additional) language\b|\b(?:esol|efl|tefl)\b`,
+  String.raw`\b(?:cursos?|clases|formacion|ensenanza|capacitacion|aprendizaje|formacao|aulas|ensino|treinamento|capacitacao|cours|formations?|enseignement|apprentissage|corsi|corso|lezioni|formazione|insegnamento|cursuri|curs|formare|formacio)(?: linguistique| linguistica| intensiv[aeo]s?| de idiomas| de lenguas| de langues?| di lingua| di lingue)? (?:de |del |d['’]|de l['’]|en |em |da |di |della |in |per |a l['’])?(?:(?:idioma|lengua|lingua|langue|limba|llengua) )?(?:ingles[ae]?|anglais[e]?|inglese|englez\w*|angles[ae]?)\b`,
+  String.raw`\benglisch\w*(?:kurs|unterricht|training|schulung|lehrgang)\w*|\bsprach\w* (?:englisch|english)\b|\benglische\w* sprach\w*`,
+  String.raw`\b(?:kurs\w*|szkoleni\w*|lekcj\w*|zajec\w*|nauk\w*|lektorat\w*|nauczani\w*|vyuk\w*|vyucb\w*|skoleni\w*|tecaj\w*|ucenj\w*|nastav\w*|poduk\w*|tanfolyam\w*|kepzes\w*|oktatas\w*) (?:z |w zakresie |iz )?(?:jezyka |jazyka |jezika |jazyk\w* )?(?:angielski\w*|anglick\w*|anglictin\w*|englesk\w*|anglesk\w*|anglescin\w*|angol\w*)\b|\bangol ?(?:nyelv\w* ?)?(?:tanfolyam|kepzes|oktatas|ora)\w*`,
+  String.raw`\b(?:cursus\w*|lessen|training\w*|opleiding\w*|onderwijs|taaltraining\w*|taalcursus\w*) (?:in het |voor )?engels\b|\bengelse taal\w*|\bengelse? (?:les(?:sen)?|cursus\w*)\b|\bengelsk\w*(?:undervisning|kurs|utbildning|traning|uddannelse|opplaering)\w*|\b(?:kurs\w*|undervisning|utbildning|uddannelse|opplaering) i engelsk\w*`,
+  String.raw`\benglannin (?:kielen )?(?:kurssi|koulutu|opetu|kielikoulutu)\w*|\banglu (?:kalbos|valodas) (?:kurs|mokym|pamok|apmacib|nodarb)\w*|\binglise keele (?:kursus|koolitus|ope)\w*`,
+  String.raw`(?:μαθηματ|εκπαιδευσ|καταρτισ|διδασκαλ|σεμιναρ)\S* (?:της )?(?:αγγλικης γλωσσας|αγγλικων)|(?:курс|обучени)\S* по английски`,
+].join("|"));
+// Calls for bids must concern English instruction, not award notices or submission language.
+const tenderAside = /\b(?:submi\w*|languages? (?:of|in which)|tender(?:ing)? language|excluding|except|other than|ausser|sauf|excepto|salvo|tranne|oprocz)\b/;
+const closedTender = /\b(?:planned tender|award notice|contract award(?:ed|s)?|awarded to|contract conclusion|contracts? (?:ha(?:s|ve) been )?signed|cancel(?:led|ed|lation)|unsuccessful procedure|completed contract|expired tender|closed tender|prior information notice|adjudicacion|attribution du marche|avis d['’]attribution|bekanntmachung vergebener auftrage|awarded|recruitment|recruiting|job|vacanc(?:y|ies)|for teachers of english)\b/;
+const tenderRequest = (t: string) => !closedTender.test(t) &&
+  t.split(/[.;\n|]/).some(clause => !tenderAside.test(clause) && tenderEnglish.test(clause));
 export function classify(
   x: Item,
   trusted = false,
@@ -800,13 +903,18 @@ export function classify(
   const rehearsal = !exam && !exchange ? rehearsalRequest(requests, lang) : undefined;
   // Uses the full text so an exam named in the goal sentence still counts.
   const asked = !exchange ? learnerQuestion(requestSentences(t), lang) : undefined;
-  const local = explicit ?? practiceAsk ?? rehearsal ?? asked;
+  const training = lang === "en" && requestsTraining.exec(requests);
+  const local = explicit ?? practiceAsk ?? rehearsal ?? asked ?? childRequest(requests) ??
+    (training ? { matched: training[0], lesson: true } : undefined);
   // A learner recommending a course they took is not asking. A separate present-tense request still counts.
   const courseReview = /\b(?:i|we) (?:joined|took|completed|enrolled in|signed up for) (?:this|the|an?) (?:online |english )?(?:course|class|program|programme)\b/.test(t) &&
     (/⭐{3,}/u.test(x.text) || /\b(?:highly recommend|would recommend|appreciate|i have gained|helped me|my experience|exceeded my expectations)\b/.test(t)) &&
     !/(?:^|[.!?\n]|\bbut\b)\s*(?:i(?:['’]m| am) (?:still |now )?(?:looking for|seeking)|i (?:still |now )?need|can anyone recommend) (?:an? |another |new |private |online |spoken |english ){0,5}(?:teacher|tutor|conversation partner|speaking partner)\b/.test(requests);
-  const blocked =
-    courseReview || sellerPage(x.url) ||
+  const venue = venueLearner(source, t, x.text);
+  const tender = source === "tenders" && tenderRequest(t);
+  // Specialized sources still respect the common seller and refusal checks.
+  const blocked = source === "tenders" && !tender ||
+    venuePromotion(source, t, x.text) || courseReview || sellerPage(x.url) ||
     /https?:\/\/.*https?:\/\//i.test(x.text) ||
     selling.test(t) ||
     /\b(?:quiero (?:ser|convertirme en) (?:un |una )?profesor[a]? de ingles|quero (?:ser|me tornar) (?:um |uma )?professor[a]? de ingles|voglio (?:diventare|essere) (?:un |una )?insegnante (?:di inglese|d['’]inglese)|(?:want|hope) to become an english (?:teacher|tutor))\b/.test(t) ||
@@ -846,18 +954,13 @@ export function classify(
   const regularPractice = peerPractice &&
     /\b(?:every (?:day|week|weekend|morning|evening)|daily|weekly|regularly|on (?:weekdays|weekends)|cada (?:dia|semana)|por las (?:mananas|tardes|noches)|todos los dias|todas as semanas|todos os dias|chaque (?:jour|semaine)|tous les jours|jeden tag|jede woche)\b|كل (?:يوم|اسبوع)|हर (?:दिन|हफ्ते)|毎日|毎週|每天|每周/u.test(requests);
   const peerOnly = peerPractice && !regularPractice;
-  // In the owner's English and IELTS groups a member asking for a partner, feedback or exam help is a customer.
-  const groupLearner = source === "fbgroups" && !selling.test(t) &&
-    /\b(?:speaking|practice|practise|conversation|study) partner|\bband (?:score )?\d|\bielts\b|\bpte\b|\btoefl\b|\boet\b|\bwriting task|\bspoken english\b|\bmy english\b|\benglish speaking\b/.test(t) &&
-    /\?|\b(?:need|looking for|wanna|want|suggest|recommend|help|anyone|how (?:can|do|to)|please)\b/.test(t) &&
-    !/\b(?:follow (?:us|me|for)|admissions? (?:are )?open|enrol+ now|join (?:our|now)|(?:message|massage|inbox) (?:me|us)|share,? like|limited seats|daily english lessons)\b|https?:\/\//.test(t + " " + x.text.toLowerCase());
   // "Work on my spoken English" does not establish a workplace need.
   const workContext = practiceAsk ? requests.replace(/\bwork on (?:my |our )?(?:spoken |conversational )?english\b/g, "") : requests;
   // These terms refine a lesson goal. They never make a request on their own.
   const lesson = !!local?.lesson || ask.test(requests);
   const presentationGoal = lesson &&
     /\b(?:prasentation(?:en)?|sunum(?:lar|um|larim|umuz|larimiz)?)\b|عرض تقديمي|प्रेजेंटेशन|प्रस्तुति|پریزنٹیشن|演讲|プレゼン/u.test(workContext);
-  const active = groupLearner || !peerOnly && (regularPractice || !!exam || lesson || invitesReply.test(requests)),
+  const active = venue || tender || !peerOnly && (regularPractice || !!exam || lesson || invitesReply.test(requests)),
     professional = !peerPractice && (!!rehearsal?.need || presentationGoal || (lesson && /ビジネス英語|\bstaff\b/.test(workContext)) || work.test(workContext) || (!!native &&
       /serviciu|interviu|prace|pohovor|δουλεια|συνεντευξη|munka|allasinterju|jobb|arbejd|tyo|работа|интервю|posao|delo|sluzbo|feina|darb/.test(requests)) || /assessment|diagnostic|workshop/.test(requests));
   const learn =
@@ -886,7 +989,7 @@ export function classify(
     // Match the subject requested. A Japanese team requesting English coaching stays eligible.
     if (
       en &&
-      /^(?:need|looking for|searching for|seeking) (?:a |an )?(?:native )?(?:japanese|korean|spanish|german|french|chinese) (?:language )?(?:teacher|tutor)s?\b/.test(w) &&
+      /^(?:needs?|looking for|searching for|seeking) (?:a |an )?(?:native )?(?:japanese|korean|spanish|german|french|chinese|arabic|portuguese|maths?|piano|music|guitar|swimming) (?:language )?(?:teachers?|tutors?|class(?:es)?|lessons?|courses?)\b/.test(w) &&
       !/\b(?:improve|learn|practice|teach me) (?:my |our )?english\b/.test(w)
     )
       return false;
@@ -899,14 +1002,21 @@ export function classify(
   // The adapter enforces stricter source-specific limits before classification.
   const invalid = !limit || (age !== null && (!Number.isFinite(age) || age < 0));
   const missingDate = !!source && age === null && !fresh(source, x, now);
+  const closed = source === "tenders" && !(x.replyUntil && Date.parse(x.replyUntil) > now);
   const stale = age !== null && age > limit;
-  const request = !!exam || !!local || (!!m && signal) || groupLearner;
-  const demand = request && (lang !== "und" || groupLearner) && !blocked && !invalid && !missingDate && !stale;
+  const request = !!exam || !!local || (!!m && signal) || venue || tender;
+  const demand = request && (lang !== "und" || venue || tender) && !blocked && !invalid && !missingDate && !stale && !closed;
+  // A venue question with no request of its own: example sentences there are not the asker's workplace.
+  const venueOnly = venue && !exam && !local && !(m && signal);
+  const child = !tender && childLearner(t, !!roman);
   // A team meeting is a setting. "Training for our team" names the group as the learner.
-  const team = /team|company|employees|staff|corporat|equipo|empresa|equipe/.test(
+  const team = teamSubjects.test(
     requests.replace(/\bteam(?:['’]s)? meetings?\b/g, "meetings"),
   );
-  const need = exam ? "Exam preparation" : rehearsal?.need ?? (/interview|entrevista|entretien|colloquio|interviu|pohovor|συνεντευξη|allasinterju|jobbintervju|jobsamtale|tyohaastattelu|интервю|razgovor za|darbo pokalbi|intervij|مقابلة عمل|انترفيو|面试|面接|انٹرویو/.test(requests)
+  const need = child ? "Child lessons" : tender ? "Team training"
+    : exam || venueOnly && (mentionsEnglishExam(words) || source === "fbgroups" && /ielts|toefl|tofel|\bband (?:score )?\d|\bmocks?\b/.test(t)) ? "Exam preparation"
+    : venueOnly ? (lesson ? "Lessons" : "English questions")
+    : rehearsal?.need ?? (/interview|entrevista|entretien|colloquio|interviu|pohovor|συνεντευξη|allasinterju|jobbintervju|jobsamtale|tyohaastattelu|интервю|razgovor za|darbo pokalbi|intervij|مقابلة عمل|انترفيو|面试|面接|انٹرویو/.test(requests)
     ? "Interviews"
     : presentationGoal || /presentation|presenta/.test(requests)
       ? "Presentations"
@@ -919,9 +1029,14 @@ export function classify(
             : active
               ? "Lessons"
               : "General English");
+  // Every learner gets an offer. Exchanges and unreviewed peer practice are not a commercial fit.
   const service =
-    !demand || !professional || exchange
+    !demand || exchange || peerOnly && !venue
       ? null
+      : child ? "kids"
+      : tender ? "corporate"
+      : need === "Exam preparation" ? "exams"
+      : venueOnly || !professional ? (team && !venueOnly ? "corporate" : "general")
       : /assessment|diagnostic/.test(requests)
         ? "assessment"
         : /workshop|taller/.test(requests)
@@ -937,7 +1052,7 @@ export function classify(
     !!service,
     age !== null && !invalid && !stale,
     /urgent|asap|next week|tomorrow|urgente|manana|amanha/.test(requests),
-    professional,
+    professional && !venueOnly,
     trusted,
     !!x.country && !!x.geoEvidence,
   ];
@@ -962,6 +1077,7 @@ export function classify(
     ? [
         blocked
           ? "Promotion, unrelated need or unsafe content"
+          : closed ? "Tender deadline reached"
           : missingDate
             ? "Publication date required"
             : invalid
@@ -972,19 +1088,19 @@ export function classify(
       ]
     : labels.filter((_, i) => flags[i]);
   if (demand && peerOnly) reasons.push("Peer practice only — review required");
-  else if (demand && !service) reasons.push("No verified workplace fit yet");
+  else if (demand && exchange) reasons.push("Language exchange — no service match");
   return {
-    // Short group posts are often too short to detect; the owner's groups are English-learning groups.
-    lang: lang === "und" && groupLearner ? "en" : lang,
+    // Short venue posts are often too short to detect. A tender keeps its notice language.
+    lang: lang === "und" && (venue || tender) ? (tender && european.find(row => t.includes(strip(row.seed[3])))?.seed[0]) || "en" : lang,
     need,
     service,
     score,
-    qualified: demand && (!peerOnly || groupLearner) && score >= threshold,
+    qualified: demand && (!peerOnly || venue) && score >= threshold,
     peerOnly,
-    peerPractice,
+    peerPractice: peerPractice || exchange,
     demand,
     reasons,
-    matched: exam?.matched ?? local?.matched ?? m?.[0] ?? "",
+    matched: exam?.matched ?? local?.matched ?? m?.[0] ?? (tender ? tenderEnglish.exec(t)?.[0] : venue ? venueAsk.exec(t)?.[0] : "") ?? "",
     confidence: score / 100,
     breakdown,
   };

@@ -5,7 +5,7 @@ export const SOCIAL_DAYS = 7;
 export const WEB_DAYS = 14;
 export const social = [
   "bluesky", "mastodon", "lemmy", "reddit", "x", "xcommunity", "apifyx", "apifyxs", "apifyig", "apifyli", "apifyfb", "fbsearch",
-  "fbgroups", "ighashtags", "instagram", "facebook", "threads", "telegram", "hackernews", "stackexchange",
+  "fbgroups", "ighashtags", "instagram", "facebook", "threads", "telegram", "hackernews", "stackexchange", "wordreference",
 ];
 // Only verified week filters can substitute for a missing web date.
 const weekFiltered = ["google", "search", "duckduckgo", "serpapi", "searchapi", "tavily", "firecrawl"];

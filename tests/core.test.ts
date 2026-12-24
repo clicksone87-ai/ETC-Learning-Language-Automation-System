@@ -127,8 +127,8 @@ test("negative intent, unknown and stale evidence", () => {
   );
 });
 test("score weights and service boundary", () => {
-  assert.equal(detect("I need to practice my English").service, null);
-  assert.equal(detect("I need to learn English").service, null);
+  assert.equal(detect("I need to practice my English").service, "general");
+  assert.equal(detect("I need to learn English").service, "general");
   const x = classify(
     {
       synthetic: true,

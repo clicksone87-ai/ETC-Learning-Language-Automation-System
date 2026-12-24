@@ -23,7 +23,7 @@ test("SYNTHETIC explicit personal requests for English help need no workplace as
     assert.equal(result.lang, lang, text);
     assert.equal(result.demand, true, text);
     assert.ok(result.matched, text);
-    assert.equal(result.service, null, text);
+    assert.equal(result.service, "general", text);
     assert.equal(classifyPost(text, 8).demand, false, text);
   }
   const workplace = classifyPost("Can someone work on my spoken English for client meetings?");
@@ -57,13 +57,13 @@ test("SYNTHETIC joint practice alone does not qualify peers for a service or imp
   }
 });
 
-test("SYNTHETIC a recurring practice request can be active without a verified service",()=>{
+test("SYNTHETIC a recurring practice request can match general English and still require peer review",()=>{
   for(const text of ["Does anybody want to practise English with me every morning?",
     "Alguém quer treinar inglês comigo todos os dias?"]){
     const result=classifyPost(text);
     assert.equal(result.qualified,true,text);
     assert.equal(result.peerPractice,true,text);
-    assert.equal(result.service,null,text);
+    assert.equal(result.service,"general",text);
   }
 });
 

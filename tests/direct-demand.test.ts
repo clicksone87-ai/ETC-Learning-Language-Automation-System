@@ -29,7 +29,7 @@ test("SYNTHETIC explicit learner questions and regional conversation requests", 
     const result = request(text);
     assert.equal(result.lang, lang, text);
     assert.equal(result.qualified, true, text);
-    assert.equal(result.service, null, text);
+    assert.equal(result.service, /IELTS/.test(text) ? "exams" : "general", text);
   }
 });
 
@@ -42,6 +42,8 @@ test("SYNTHETIC paired exchange titles identify the language sought without prom
     const result = request(text);
     assert.equal(result.qualified, true, text);
     assert.equal(result.service, null, text);
+    assert.equal(result.peerPractice, true, text);
+    assert.equal(result.breakdown["Service match"], 0, text);
   }
   for (const text of [
     "Offering: English (native) | Seeking: Portuguese",
@@ -59,10 +61,12 @@ test("SYNTHETIC a reply invitation supports an explicit learning goal without cr
     ["Voglio parlare inglese.", "Scrivetemi."],
     ["أريد تعلم الإنجليزية.", "تواصل معي"],
   ]) {
-    assert.equal(request(goal).qualified, false, goal);
+    assert.equal(request(goal).qualified, true, goal);
+    assert.equal(request(goal).breakdown["Actively seeking help"], 0, goal);
     const result = request(goal + " " + invitation);
     assert.equal(result.qualified, true, goal);
-    assert.equal(result.service, null, goal);
+    assert.equal(result.service, "general", goal);
+    assert.ok(result.breakdown["Actively seeking help"] > 0, goal);
     assert.equal(request(invitation).demand, false, invitation);
   }
   assert.equal(request("I want to learn English. Please don't contact me.").qualified, false);
@@ -72,8 +76,8 @@ test("SYNTHETIC contact tokens and URLs cannot supply intent, a language or prof
   for (const suffix of ["office@fixture.invalid", "teacher@fixture.invalid", "@interview", "https://fixture.invalid/teacher"]) {
     const text = "I want to learn English. " + suffix;
     const result = request(text);
-    assert.equal(result.qualified, false, text);
-    assert.equal(result.service, null, text);
+    assert.equal(result.qualified, request("I want to learn English.").qualified, text);
+    assert.equal(result.service, "general", text);
     assert.equal(result.score, request("I want to learn English.").score, text);
   }
   assert.equal(request("I need a tutor. Contact me at english@fixture.invalid").demand, false);

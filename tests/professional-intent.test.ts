@@ -131,7 +131,7 @@ test("SYNTHETIC coaching rules reject unrelated tasks, peers, quotes, pitches an
 test("SYNTHETIC English tutor recommendations alone do not establish workplace fit", () => {
   const result = classify({ synthetic: true, text: "هل يعرف أحد مدرس لغة إنجليزية للمبتدئين؟" });
   assert.equal(result.qualified, true);
-  assert.equal(result.service, null);
+  assert.equal(result.service, "general");
 });
 
 test("SYNTHETIC coaching retains source age boundaries, unknown dates and existing thresholds", () => {

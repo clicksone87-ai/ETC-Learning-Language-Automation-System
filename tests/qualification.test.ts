@@ -77,7 +77,7 @@ test("SYNTHETIC practice requests alone carry no workplace service match", () =>
   ]) {
     const result = classify({ synthetic: true, text });
     assert.equal(result.demand, true, text);
-    assert.equal(result.service, null, text);
+    assert.equal(result.service, "general", text);
   }
   const text = "Qui peut m’aider à travailler mon anglais pour le travail ?";
   assert.equal(classify({ synthetic: true, text }).service, "professional");
@@ -358,7 +358,7 @@ test("SYNTHETIC social requests for lessons or a practice partner across all 24 
     const result = classify({ text, synthetic: true });
     assert.equal(result.lang, lang, text);
     assert.ok(result.qualified && result.matched, text);
-    assert.equal(result.service, null, text);
+    assert.equal(result.service, "general", text);
   }
 });
 
@@ -404,7 +404,7 @@ test("SYNTHETIC explicit help requests qualify without turning personal updates 
     const result = classify({ text, synthetic: true });
     assert.ok(result.qualified, text);
     assert.ok(result.reasons.includes("Actively seeking help"), text);
-    assert.equal(result.service, null, text);
+    assert.equal(result.service, "general", text);
   }
   for (const text of [
     "I want to learn English.", "Quiero aprender inglés.", "Mujhe English seekhni hai.",
