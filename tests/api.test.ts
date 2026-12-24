@@ -228,9 +228,15 @@ test("PostgreSQL migrations, origin-guarded API, CRM, quota jobs and restart rec
   );
   // SYNTHETIC single feed must not wait on the generic phrase default.
   await pool.query("update discovery_queries q set interval_min=360,next_run=f.last_poll+interval '6 hours' from source_configs f where q.source=f.source and q.id=$1", [q.id]);
-  await schedule();
+  // Only the RSS GET is mocked. Do not schedule other providers (including POST APIs).
+  const deferred = await pool.query("update sources set enabled=false where enabled and id<>'rss' returning id");
+  try {
+    await schedule();
+  } finally {
+    await pool.query("update sources set enabled=true where id=any($1::text[])", [deferred.rows.map(r => r.id)]);
+  }
   assert.equal((await one(pool,"select q.next_run=f.last_poll+interval '30 minutes' ok from discovery_queries q join source_configs f using(source) where q.id=$1",[q.id])).ok,true);
-  // No-key sources (Mastodon, Lemmy, public Bluesky) are scheduled too and run first by priority.
+  // Drain a bounded number of steps, including maintenance and RSS normalization.
   for (let i = 0; i < 12; i++)
     await execute(
       async () =>
