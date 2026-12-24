@@ -42,6 +42,8 @@ const required: Record<string, string[]> = {
   apifyx: ["APIFY_TOKEN"],
   apifyxs: ["APIFY_TOKEN"],
   apifyig: ["APIFY_TOKEN"],
+  apifyrd: ["APIFY_TOKEN"],
+  apifyfg: ["APIFY_TOKEN", "FACEBOOK_GROUPS"],
   threads: ["THREADS_TOKEN"],
   telegram: ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"],
   inbound: ["INBOUND_TOKEN"],
@@ -52,7 +54,7 @@ const anyOf: Record<string, string[][]> = {
   reddit: [["SCRAPERS_URL", "REDDIT_SESSION"], ["REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET"]],
 };
 const scraped = ["duckduckgo", "fbsearch", "fbgroups", "x", "xcommunity", "ighashtags"];
-const metered = new Set(["tavily", "exa", "serpapi", "searchapi", "you", "jina", "firecrawl", "crawl4ai", "contextdev", "apifyfb", "apifyli", "apifyx", "apifyxs", "apifyig"]);
+const metered = new Set(["tavily", "exa", "serpapi", "searchapi", "you", "jina", "firecrawl", "crawl4ai", "contextdev", "apifyfb", "apifyli", "apifyx", "apifyxs", "apifyig", "apifyrd", "apifyfg"]);
 export function confirmedFree(service: string) {
   return !!env.CONFIRMED_FREE_SOURCES?.split(",").map((name) => name.trim()).includes(service);
 }
@@ -214,6 +216,10 @@ const actors: Record<string, string> = {
   apifyxs: "getanyapi~twitter-search-scraper",
   // Top public reels. Reels older than the date filter are never charged.
   apifyig: "socialscrapers~instagram-hashtag-scraper",
+  // Newest posts in English-learner subreddits, about $0.001 a post. Reddit blocks this network directly.
+  apifyrd: "automation-lab~reddit-scraper",
+  // Public posts in the owner's Facebook groups without a login; monitoring mode never returns a post twice.
+  apifyfg: "memo23~facebook-public-group-posts-scraper",
 };
 export const actorSources = Object.keys(actors);
 // `cost` ranks yield. `limit` is sent as maxTotalChargeUsd and caps one run.
@@ -223,6 +229,8 @@ const actorCost: Record<string, { cost: number; limit: number }> = {
   apifyx: { cost: 0.003, limit: 0.10 },
   apifyxs: { cost: 0.006, limit: 0.01 },
   apifyig: { cost: 0.01, limit: 0.02 },
+  apifyrd: { cost: 0.04, limit: 0.08 },
+  apifyfg: { cost: 0.06, limit: 0.10 },
 };
 // Spread the cap over the usage cycle: a run starts only if usage plus its charge fits in cap × elapsed fraction.
 export function apifyPace(used: number, charge: number, cap: number, start: number, end: number,
