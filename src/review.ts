@@ -49,7 +49,8 @@ export async function secondOpinion(d: DB, texts: string[], request = fetch) {
       if (!state) continue;
       const p = cloud(name, state, request);
       if (!p.rank || !p.health()) continue;
-      const picks = await cloudCall(p, () => p.rank!(prompt(posts)), (v) => decodePicks(v, posts.length), record, reserve);
+      // No lock is held here, so a slow batch can take longer than a planner call.
+      const picks = await cloudCall(p, () => p.rank!(prompt(posts), 15000), (v) => decodePicks(v, posts.length), record, reserve);
       if (!picks) continue;
       for (const i of picks) picked.add(start + i);
       break;
