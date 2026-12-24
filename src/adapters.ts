@@ -1271,7 +1271,12 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         next = data.result.length
           ? String(data.result.at(-1).update_id + 1)
           : q.checkpoint;
-      else if (webEngines.includes(id) || ["fbsearch", "fbgroups", "bluesky", "mastodon", "lemmy", "reddit", "apifyxs", "apifyig",
+      else if (id === "apifyrd") {
+        const since = Date.parse(redditSince(q.checkpoint));
+        items = items.filter((x) => !!x.published && Date.parse(x.published) > since);
+        const newest = items.reduce((t, x) => Math.max(t, Date.parse(x.published!)), 0);
+        next = newest ? "t:" + new Date(newest).toISOString() : q.checkpoint;
+      } else if (webEngines.includes(id) || ["fbsearch", "fbgroups", "bluesky", "mastodon", "lemmy", "reddit", "apifyxs", "apifyig", "apifyfg",
           "stackexchange", "wordreference", "tenders"].includes(id)) {
         const page = ranked(items, q.checkpoint);
         items = page.unseen;
