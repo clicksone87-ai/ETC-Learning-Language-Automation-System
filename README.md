@@ -5,7 +5,7 @@
 **Evolving the Conversation** · lead finder for English training
 
 Finds people who say they want to learn English.
-It reads their public post · keeps the contact they shared · writes a reply · waits for your approval.
+It checks recent public requests, records available contact evidence and prepares replies for a person to send.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-Node_24-3178C6?logo=typescript&logoColor=white)
 ![Vue](https://img.shields.io/badge/Vue-3-42B883?logo=vuedotjs&logoColor=white)
@@ -27,19 +27,19 @@ It reads their public post · keeps the contact they shared · writes a reply ·
 >
 > *"please suggest some free and good websites for writing task 1 and task 2 feedback!"*
 
-These are real posts the system found. People write messages like these every day in Facebook groups and on Reddit and X. The system finds them and turns them into leads.
+These examples illustrate learner interest. A match still needs review before it counts as a confirmed buyer.
 
 | Step | What happens |
 |---|---|
-| **Search** | 39 sources in 40 languages run around the clock |
-| **Understand** | Real learners are kept. Tutors and academies and job ads are dropped |
-| **Collect** | Only the email or WhatsApp number or profile the person posted |
-| **Draft** | AI writes a reply in the learner's own language and emails go straight to Gmail Drafts |
+| **Search** | The scheduler rotates searches across 40 languages while the host is awake. Availability depends on access, quotas and provider health. |
+| **Understand** | Match learner, guardian and team requests while filtering offers, recruitment and unrelated subjects |
+| **Collect** | Keep contact evidence separate from consent. A profile alone requires review. |
+| **Draft** | Prepare a localized reply for an eligible channel. Approved email goes to Gmail Drafts when connected. |
 | **Wait** | Nothing is sent. You open Gmail and press Send yourself |
 
 ### Who counts as a lead
 
-Only people who want to learn. Anyone selling English lessons is filtered out.
+The classifier looks for a request for lessons, practice, exam preparation or help with an English question. A parent may ask for a child, and a team may request training. Peer exchange and grammar questions can indicate interest without demonstrating purchase intent.
 
 | Kept as a lead | Dropped |
 |---|---|
@@ -69,7 +69,7 @@ flowchart LR
   subgraph Act["3 · Act"]
     C1[Keep the posted contact]
     C2[Draft in their language]
-    C3[You approve]
+    C3[Check permission and approval]
   end
   A1 & A2 & A3 & A4 & A5 --> B1 --> B2 --> B3 --> C1 --> C2 --> C3
   C3 --> D1[Gmail draft]
@@ -77,9 +77,9 @@ flowchart LR
   C3 --> D3[Reply on the post]
 ```
 
-1. **Find.** A scheduler picks the next search phrase for each source. It stays inside every free quota.
-2. **Judge.** A post must be recent and new and must ask for English help. Social posts can be up to 7 days old. Web pages can be up to 14 days old.
-3. **Act.** When the person posted an email or number a draft is written for it. Every draft waits in the dashboard for you.
+1. **Find** eligible queries using configured free allowances and provider cooldowns. Capped search routes recalculate their pace after downtime.
+2. **Judge** each request against the freshness and duplicate rules. Social posts expire after 7 days, web pages after 14. Certain searches filtered to the past week may retain undated results for 7 days from discovery. An invalid or future date fails the check.
+3. **Prepare** a draft only for an eligible channel and service. With `AUTO_APPROVE_DRAFTS=true`, eligible drafts can be approved automatically. Otherwise review them in the dashboard. Sending stays manual in either mode.
 
 ---
 
@@ -93,7 +93,7 @@ Open **http://localhost:4317** after starting. There is no login because it only
 | **Leads** | Read the original post · confirm it · pick a service · add a contact |
 | **WhatsApp** | Approve a message and open it in WhatsApp with one click |
 | **Social DMs** | Copy an approved reply and open the original post or profile |
-| **Gmail drafts** | See every email the system saved to your Gmail Drafts |
+| **Gmail drafts** | Review eligible email contacts and check whether each draft reached Gmail |
 | **Contacted** | See everyone you reached. People who opted out stay blocked |
 
 ---
@@ -122,7 +122,7 @@ Keep Docker Desktop running and stop the PC from sleeping. The containers restar
 |---|---|
 | `DISCOVERY_ENABLED` | Turns lead searching on or off |
 | `FACEBOOK_COOKIES` and `FACEBOOK_GROUPS` | Your cookie file name and the groups to read |
-| `CONFIRMED_FREE_SOURCES` | The search services allowed to run. A service not listed here never runs |
+| `CONFIRMED_FREE_SOURCES` | Allowlist for search providers that need free-tier confirmation. Public feeds have separate access settings. |
 | `CONFIRMED_FREE_PROVIDERS` | The AI services allowed to write drafts |
 | `AI_PROVIDER_PRIORITY` | The order in which AI services are tried |
 | `APIFY_BUDGET_USD` | The monthly Apify limit. Default is 4.5 |
@@ -138,11 +138,14 @@ Keep Docker Desktop running and stop the PC from sleeping. The containers restar
 | **Facebook** | Your groups · Facebook search | Uses your own exported cookies |
 | **Google results** | SearXNG · SerpApi · SearchApi · Serper · Firecrawl | Looks for posts on Facebook and Reddit and X |
 | **AI search** | Tavily · Exa · You.com · Jina · context.dev | Open web results inside the free tier |
-| **Open networks** | Bluesky · Mastodon · Lemmy · Hacker News · Stack Exchange | Free public APIs |
+| **Open networks** | Bluesky · Mastodon · Lemmy · Hacker News · Stack Exchange | Read public feeds, including recent English Language Learners questions. Observe API backoff. |
+| **Procurement** | Tenders Electronic Daily (TED) | Look back 7 days for open competitions. Keep English training requests up to 14 days from publication or the earliest submission deadline, whichever comes first. |
 | **Apify** | Facebook · LinkedIn · X · Instagram posts | Spending is spread over the month's free credit |
 | **Your own data** | CSV import · manual URL · website enquiries | For leads you already have |
 
-A paid service runs only when it is listed in `CONFIRMED_FREE_SOURCES`. Each one stops at its free limit. YouTube is not used.
+Supported web engines alternate broader searches with Facebook group searches. A direct Facebook session is separate from search engine results. WordReference stays disabled. YouTube is excluded.
+
+Treat forum questions and tender notices as leads for review. Use only the stated submission channel. A single identifiable TED buyer email can be reviewed, and email addresses embedded in tender prose do not receive permission.
 
 ---
 
@@ -157,11 +160,11 @@ A paid service runs only when it is listed in `CONFIRMED_FREE_SOURCES`. Each one
 
 ## Rules it always keeps
 
-- **Nothing is sent automatically.** Drafts are approved on their own but you always press Send yourself.
-- **Only posted contacts.** Each contact records the post it came from.
-- **Opt-outs win.** A person who asked not to be contacted is never contacted again.
+- **Manual sending.** Gmail saves drafts. WhatsApp and social replies open for review.
+- **Contact review.** Keep permission evidence for each channel. For child lessons, verify the adult parent or guardian and their permission. A minor’s own post cannot authorize a draft.
+- **Opt-outs.** Suppressed contacts stay blocked, including recognized aliases of the same profile. A grant on one request does not grant permission on another.
 - **Fresh posts only.** Up to 7 days for social posts and 14 days for web pages.
-- **Free tiers only.** Every service is capped at its free allowance.
+- **Free tiers only.** Configure free allowances and check the provider account before enabling a route. Keep paid usage disabled at the provider.
 - **Private data stays local.** `.env.local` and cookies and the database are never committed.
 
 ---

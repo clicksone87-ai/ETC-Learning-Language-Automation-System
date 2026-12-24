@@ -42,14 +42,14 @@ select json_build_object(
     from discovery_runs d where ${window} group by source order by source
   ) r),
   'leads',(select json_agg(l) from (
-    select o.source,e.body as text,e.url,e.published,o.country,o.geo_evidence as "geoEvidence",
+    select o.source,e.body as text,e.url,e.published,to_jsonb(e)->>'reply_until' as "replyUntil",o.country,o.geo_evidence as "geoEvidence",
       exists(select 1 from classifications c where c.opportunity=o.id and c.intent='Demand') demand,
       o.qualified,to_jsonb(o)->>'demand_confirmed_at' as confirmed,o.stage,o.removed_at is not null removed,
       exists(select 1 from channels h where h.opportunity=o.id and h.allowed) contactable,
       exists(select 1 from channels h where h.opportunity=o.id and h.allowed
          and h.evidence <> 'Posted publicly by the person in this request') policy_permission
     from (select * from opportunities where ${window}) o
-    join lateral (select body,url,published from raw_events where opportunity=o.id order by id limit 1) e on true
+    join lateral (select * from raw_events where opportunity=o.id order by id limit 1) e on true
   ) l)
 );
 rollback;`;
@@ -62,7 +62,8 @@ try {
   const rows: Observation[] = leads ?? [];
   const freshUnique = rows.flatMap(x => {
     const item = { ...x, synthetic: false, published: x.published ?? undefined };
-    if (!fresh(x.source, item, end)) return [];
+    if (!fresh(x.source, item, end) ||
+        (x.source === "tenders" && !(x.replyUntil && Date.parse(x.replyUntil) > end))) return [];
     const decision = classify(item, ["inbound", "owned"].includes(x.source),
       config.min_score, config.weights, end, x.source);
     return [{ ...x, decision, hasService: !!decision.service && services.includes(decision.service) }];
