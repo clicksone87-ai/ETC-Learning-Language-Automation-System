@@ -8,6 +8,7 @@ import {
   settings,
   check,
   audit,
+  workerLanes,
   type DB,
 } from "./db.ts";
 import { nextPollSQL } from "./usage.ts";
@@ -133,10 +134,10 @@ export async function execute(get = safeGet, queues?: string[]) {
  select id from worker_jobs w where state='ready' and run_at<=now() and not (select value::boolean from settings where key='paused') and not exists(select 1 from worker_jobs j where j.state='running' and j.source=w.source)
  and (w.queue<>'discovery' or not exists(select 1 from source_configs f
    where f.source=w.source and f.retry_after>now()))
- order by priority desc,run_at,id limit 1 for update skip locked) returning *`,
  and ($1::text[] is null or w.queue=any($1::text[]))
-  );
+ order by priority desc,run_at,id limit 1 for update skip locked) returning *`,
     [queues ?? null],
+  );
   if (!job) return false;
   const start = performance.now();
   try {
@@ -398,13 +399,20 @@ if (
     void planSearches();
     setInterval(() => { void planSearches(); }, 30 * 60_000).unref();
   }
-  while (true) {
-    try {
-      await schedule();
-      await runBatch();
-    } catch {
-      console.error(JSON.stringify({ error: "Worker cycle failed" }));
+  const forever = async (step: () => Promise<unknown>) => {
+    while (true) {
+      try {
+        await step();
+      } catch {
+        console.error(JSON.stringify({ error: "Worker cycle failed" }));
+      }
+      await delay(5000);
     }
-    await delay(5000);
-  }
+  };
+  // Scheduling runs beside the lanes so one slow source cannot hold up the others.
+  await Promise.all([
+    forever(schedule),
+    ...Array.from({ length: workerLanes() }, (_, n) =>
+      forever(() => runBatch(n ? () => execute(safeGet, pipeline) : execute))),
+  ]);
 }
