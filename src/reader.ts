@@ -1,5 +1,6 @@
 // Reads a page's main text when a search snippet is too short to judge. Readers stay under their free caps.
 import { confirmedFree, publicEndpoint, safeGet, webEngines } from "./adapters.ts";
+import { restrictedSource } from "./contacts.ts";
 import { ProviderHttpError } from "./http.ts";
 import { reserveReader } from "./usage.ts";
 export { reserveJina } from "./usage.ts";
@@ -102,7 +103,7 @@ export async function readPage(d: DB, url: string, list = readers) {
   let hostKey: string, pageKey: string;
   try {
     const target = new URL(canonical(url)!);
-    if (target.protocol !== "https:") return;
+    if (target.protocol !== "https:" || restrictedSource(target.href)) return;
     // Never disclose a query string, fragment or credentials to a reader.
     target.search = "";
     target.hash = "";
@@ -151,7 +152,7 @@ export function learningTopic(text: string) {
 export async function enrich(d: DB, source: string, items: Item[], read = readPage) {
   if (!engines.includes(source)) return items;
   const short = items
-    .filter((x) => (!x.synthetic || read !== readPage) && x.url?.startsWith("https://") && x.text.length < 400 && learningTopic(x.text))
+    .filter((x) => !restrictedSource(x.url) && (!x.synthetic || read !== readPage) && x.url?.startsWith("https://") && x.text.length < 400 && learningTopic(x.text))
     .slice(0, 3);
   // Coalesce only identical links within this batch. Distinct query IDs can identify different posts.
   const pages = new Map<string, ReturnType<typeof readPage>>();

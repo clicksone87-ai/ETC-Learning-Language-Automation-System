@@ -23,7 +23,7 @@ test("SYNTHETIC learner email is drafted and approved without a reviewer", async
       text: "SYNTHETIC. I want to improve my spoken English. Can anyone help me? Email me at " + tag + "@fixture.invalid",
     }]);
     const o = await one(d, "select service,qualified from opportunities where id=$1", [lead]);
-    assert.deepEqual(o, { service: "professional", qualified: true });
+    assert.deepEqual(o, { service: "general", qualified: true });
     const channel = await one(d, "select id from channels where opportunity=$1 and allowed and channel='Email'", [lead]);
     assert.ok(await one(d, "select 1 from worker_jobs where queue='writing' and key=$1", ["auto:" + channel.id]));
     const draft = await generate(d, { lead, channelId: channel.id, kind: "Medium" });

@@ -1,14 +1,15 @@
 import { check, one, settings, enqueue, type DB } from "./db.ts";
 import { canonical, classify, norm, refusesContact, sha, type Item } from "./intent.ts";
-import { extract, declaredCountry } from "./contacts.ts";
-import { fresh } from "./adapters.ts";
-// Profiles and search snippets are references for review, not permission.
-async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: string, length?: number) {
+import { extract, declaredCountry, restrictedSource, reviewDestination } from "./contacts.ts";
+import { fresh, groupPost } from "./adapters.ts";
+// Author profiles alone cannot authorize a message.
+async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: string, child: boolean, length?: number) {
   const original = x.text.slice(0, length);
   if (refusesContact(original)) return;
-  const found = extract(original, x.authorUrl);
-  // Feed summaries can carry someone else's contact. Search results are the person's own post.
-  const reviewOnly = ["forum", "community", "tutor", "rss"].includes(source);
+  const found = source === "tenders" ? extract(x.buyerEmail ?? "").filter(c => c.channel === "Email") :
+    extract(original, x.authorUrl);
+  // Forum references and procurement addresses require individual review.
+  const reviewOnly = child || ["forum", "community", "tutor", "rss", "wordreference", "stackexchange", "tenders"].includes(source);
   const posted = new Set(reviewOnly ? [] : extract(original).map((c) => c.ref));
   if (x.author)
     await d.query("update opportunities set author=$2 where id=$1", [
@@ -81,18 +82,23 @@ export async function ingest(
   const ids: number[] = [];
   await d.query("select pg_advisory_xact_lock(6123)");
   for (const [i, x] of items.entries()) {
-    if (!fresh(source, x)) {
+    const only = restrictedSource(x.url);
+    if (only && only !== source) {
+      if (queryId != null) continue;
+      check(false, "Use the dedicated source for this request");
+    }
+    if (!fresh(source, x) || (source === "tenders" && !(x.replyUntil && Date.parse(x.replyUntil) > Date.now()))) {
       if (queryId != null) continue;
       check(false, "Publication time is outside the permitted window or missing");
     }
     const text = norm(x.text),
-      url = canonical(x.url),
+      url = canonical(x.url && groupPost(x.url)),
       hash = sha((x.synthetic ? "synthetic:" : "") + text);
     check(text.length >= 2, "Text requires words");
     const match =
       (await one(
         d,
-        `select o.id,case when r.source=$1 and r.external_id=$2 then 'Source identifier' when r.url=$3 then 'Canonical URL' else 'Exact text' end reason from raw_events r join opportunities o on o.id=r.opportunity where ((r.source=$1 and r.external_id=$2) or (r.url=$3 and ($2::text is null or r.external_id is null or r.source<>$1)) or r.digest=$4) and o.synthetic=$5 order by (r.external_id=$2 and r.source=$1) desc nulls last,(r.url=$3) desc nulls last limit 1`,
+        `select o.id,case when r.source=$1 and r.external_id=$2 then 'Source identifier' when r.url=$3 or facebook_group_key(r.url)=facebook_group_key($3) then 'Canonical URL' else 'Exact text' end reason from raw_events r join opportunities o on o.id=r.opportunity where ((r.source=$1 and r.external_id=$2) or ((r.url=$3 or facebook_group_key(r.url)=facebook_group_key($3)) and ($2::text is null or r.external_id is null or r.source<>$1)) or r.digest=$4) and o.synthetic=$5 order by (r.external_id=$2 and r.source=$1) desc nulls last,(r.url=$3) desc nulls last limit 1`,
         [source, x.externalId || null, url, hash, x.synthetic],
       )) ??
       (text.length > 65 &&
@@ -114,8 +120,7 @@ export async function ingest(
         );
       if (c.demand) candidates++;
       if (c.qualified) qualified++;
-      // Learners without a workplace angle still get a reply, offered general Professional English.
-      const service = c.service ?? (c.qualified ? "professional" : null);
+      const service = c.service ?? (c.qualified && !c.peerPractice ? "general" : null);
       const cluster = await one(
         d,
         "insert into duplicate_clusters(digest,normalized) values($1,$2) returning id",
@@ -161,12 +166,16 @@ export async function ingest(
           "insert into translations values($1,'en',$2,'Supplied')",
           [id, x.translation],
         );
-      if (c.demand && !c.peerPractice) await contacts(d, id, x, c.qualified && !!service, source, metrics?.original_lengths?.[sha(x.text)]);
+      const originalLength = metrics?.original_lengths?.[sha(x.text)];
+      const original = x.text.slice(0, originalLength);
+      const adultRequest = reviewDestination({source, body: original, need: c.need, url});
+      if (c.demand && !c.peerPractice && adultRequest)
+        await contacts(d, id, x, c.qualified && !!service, source, c.need === "Child lessons", originalLength);
       if (c.qualified) await d.query("select pg_notify('leads',$1)", [String(id)]);
     }
     const r = await one(
       d,
-      "insert into raw_events(run,source,external_id,url,body,digest,published,opportunity) values($1,$2,$3,$4,$5,$6,$7,$8) returning id",
+      "insert into raw_events(run,source,external_id,url,body,digest,published,opportunity,reply_until) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id",
       [
         run.id,
         source,
@@ -176,6 +185,7 @@ export async function ingest(
         hash,
         x.published || null,
         id,
+        source === "tenders" ? x.replyUntil : null,
       ],
     );
     await d.query("insert into opportunity_evidence values($1,$2,$3)", [

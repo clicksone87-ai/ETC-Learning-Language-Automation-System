@@ -1,6 +1,25 @@
 import { z } from "zod";
-import { canonical } from "./intent.ts";
+import { canonical, isGuardianRequest, refusesContact, selfIdentifiedMinor } from "./intent.ts";
+
 import { findPhoneNumbersInText, getCountries } from "libphonenumber-js";
+
+// Search engines may return the same resource as a more restrictive connector.
+export function restrictedSource(url?: string | null) {
+  if (!url) return;
+  try {
+    const host = new URL(url).hostname.replace(/\.$/, "");
+    if (/(^|\.)wordreference\.com$/.test(host)) return "wordreference";
+    if (/(^|\.)ted\.europa\.eu$/.test(host)) return "tenders";
+    if (/(^|\.)ell\.stackexchange\.com$/.test(host)) return "stackexchange";
+  } catch { /* Invalid links are checked again before opening. */ }
+}
+
+export function reviewDestination(r: {source: string; body: string; need?: string | null; url?: string | null}) {
+  const only = restrictedSource(r.url);
+  return r.source !== "wordreference" && (!only || only === r.source) &&
+    !refusesContact(r.body) && !selfIdentifiedMinor(r.body) &&
+    (r.need !== "Child lessons" || isGuardianRequest(r.body));
+}
 export const emailAddress = z.email().max(254);
 export type Contact = {
   channel: "WhatsApp" | "Email" | "Social";

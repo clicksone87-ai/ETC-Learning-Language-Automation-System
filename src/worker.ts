@@ -108,7 +108,7 @@ export async function schedule() {
       await enqueue(
         d,
         "discovery",
-        { query: q.id },
+        { query: q.id, facebookGroups: Number(q.total) % 2 === 0 },
         "discover:" + q.id + ":" + q.next_run.getTime(),
         q.priority,
         q.source,
@@ -142,17 +142,27 @@ export async function execute(get = safeGet) {
         job.id, job.attempts,
       ]))) return;
       if (job.queue === "discovery") {
-        const q = await one(
+        let q = await one(
           d,
           "select q.* from discovery_queries q join sources s on q.source=s.id join source_credentials_metadata c on c.source=s.id where q.id=$1 and q.enabled and s.enabled and c.authorized for share",
           [job.payload.query],
         );
+        // Preserve a phrase job queued before ELL switched to a single feed.
+        if (!q && job.source === "stackexchange") q = await one(d, `select q.* from discovery_queries q
+          join sources s on s.id=q.source join source_credentials_metadata c on c.source=q.source
+          join discovery_queries old on old.id=$1 and old.source=q.source and old.phrase<>''
+          where q.source='stackexchange' and q.phrase='' and q.lang='und' and q.enabled
+            and s.enabled and s.kind='feed' and c.authorized for share`, [job.payload.query]);
         check(q && process.env.DISCOVERY_ENABLED === "true", "Disabled");
         check(q.source === job.source && !missing(job.source).length, "Disabled");
         const a = adapter(job.source, get);
         a.initialize();
         try {
-          const found = await a.discover(q);
+          const found = await a.discover({ ...q, facebookGroups: job.payload.facebookGroups });
+          if (found.retryAt) await d.query(
+            "update source_configs set retry_after=greatest(retry_after,$2::timestamptz) where source=$1",
+            [job.source, found.retryAt],
+          );
           const { checkpoint } = found;
           const items = found.items.filter((x) => fresh(job.source, x));
           const lengths = items.map((x) => x.text.length);
@@ -180,7 +190,7 @@ export async function execute(get = safeGet) {
       ) {
         const b = await one(
           d,
-          "select b.* from staging b join discovery_queries q on q.id=b.query_id join sources s on s.id=q.source join source_credentials_metadata c on c.source=s.id where b.id=$1 and q.enabled and s.enabled and c.authorized for update of b",
+          "select b.* from staging b join discovery_queries q on q.id=b.query_id join sources s on s.id=q.source join source_credentials_metadata c on c.source=s.id where b.id=$1 and (q.enabled or (q.source='stackexchange' and q.phrase<>'' and exists(select 1 from discovery_queries n where n.source=q.source and n.lang='und' and n.phrase='' and n.enabled))) and s.enabled and c.authorized for update of b",
           [job.payload.batch],
         );
         check(b && process.env.DISCOVERY_ENABLED === "true", "Disabled");

@@ -1,4 +1,4 @@
-import { emailAddress, requestLink, safeProfile } from "./contacts.ts";
+import { emailAddress, requestLink, reviewDestination, safeProfile } from "./contacts.ts";
 import { z } from "zod";
 import { romanTemplate } from "./locales.ts";
 import { sha, itemSchema, refusesContact, romanLanguage } from "./intent.ts";
@@ -111,6 +111,7 @@ export async function generate(d: DB, payload: any) {
     l,
     "A genuine request, active service and a contact for this channel are required",
   );
+  check(reviewDestination(l), "Contact unavailable");
   const previous = !!(await one(
     d,
     "select 1 from communication_events where opportunity=$1 and kind in ('Contacted','Replied')",
@@ -118,7 +119,12 @@ export async function generate(d: DB, payload: any) {
   ));
   check(kind !== "Follow-up" || previous, "A prior conversation is required");
   const roman = (l.lang === "hi" || l.lang === "ur") && romanLanguage(l.body);
-  const ctx: Context = { ...l, parts: roman && l.version === 1 ? romanTemplate : l.parts, kind, previous };
+  // The writer needs only the classified goal and approved copy, never raw learner evidence.
+  const ctx: Context = {
+    lang: l.lang, need: l.need, service: l.service, channel: l.channel,
+    wording: l.wording, cta: l.cta, parts: roman && l.version === 1 ? romanTemplate : l.parts,
+    kind, previous,
+  };
   await d.query("select pg_advisory_xact_lock(6111)");
   const list = (await providers(d)).map((s) => cloud(s.id, s));
   const model =
@@ -216,15 +222,27 @@ export const dataset = (d: DB, n: number) =>
   );
 // One approval and permission check for retries, saving and logging. Locked while Drafts is checked.
 export async function approvedEmail(d: DB, draft: number) {
-  return one(d, `select c.subject,r.correction as body,h.contact_ref,c.gmail_state
+  const email = await one(d, `select c.subject,r.correction as body,h.contact_ref,c.gmail_state,l.source,l.body request_body,l.need,l.url
     from communication_drafts c join communication_reviews r on r.draft=c.id and r.decision='Approved'
     join channels h on h.id=c.channel_id and h.opportunity=c.opportunity
     join leads l on l.id=c.opportunity join valid_services k on k.id=l.service
     where c.id=$1 and c.status='Approved' and h.channel='Email' and h.allowed
     and l.qualified and l.contactable and not l.synthetic and l.contacted_at is null for update of c`, [draft]);
+  if (!email || !reviewDestination({ ...email, body: email.request_body })) return;
+  return { subject: email.subject, body: email.body, contact_ref: email.contact_ref, gmail_state: email.gmail_state };
 }
 // Approved emails are queued for Gmail Drafts. Nothing is ever sent from here.
 async function decide(d: DB, draft: number, lead: number, decision: "Approved" | "Rejected", body: string) {
+  // A writer may have waited for a provider while permission or a deadline changed.
+  if (decision === "Approved") {
+    const current = await one(d, `select l.source,l.body,l.need,l.url from communication_drafts c
+      join channels h on h.id=c.channel_id and h.opportunity=c.opportunity and h.allowed
+      join leads l on l.id=c.opportunity and l.qualified and l.contactable
+      join valid_services k on k.id=l.service
+      where c.id=$1 and c.opportunity=$2 and c.status='Pending' for update of c`, [draft, lead]);
+    check(current && reviewDestination(current),
+      "Permission, service or draft changed");
+  }
   await d.query("insert into communication_reviews(draft,decision,correction) values($1,$2,$3)", [draft, decision, body]);
   await d.query("update communication_drafts set status=$2 where id=$1", [draft, decision]);
   await d.query("update opportunities set stage=$2 where id=$1", [lead, decision === "Approved" ? "Approved" : "Review"]);
@@ -333,11 +351,12 @@ export async function action(d: DB, a: any) {
       }
       const allowed = await one(
         d,
-        "select o.id,l.qualified,k.id service,l.url,l.body,o.contacted_at from opportunities o join leads l on l.id=o.id left join valid_services k on k.id=l.service where o.id=$1 and l.active_evidence for update of o",
+        "select o.id,l.qualified,k.id service,l.url,l.body,l.source,l.need,o.contacted_at from opportunities o join leads l on l.id=o.id left join valid_services k on k.id=l.service where o.id=$1 and l.active_evidence for update of o",
         [lead],
       );
       check(allowed, "This record is closed");
       check(!refusesContact(allowed.body), "The request declines contact");
+      check(reviewDestination(allowed), "Contact unavailable");
       if (adding || expectedChannel || type === "Platform reply") {
         check(allowed.qualified && !allowed.contacted_at, "Only open learner requests can be contacted");
       }
@@ -552,10 +571,10 @@ export async function action(d: DB, a: any) {
       const draft = id.parse(a.id);
       const row = await one(
         d,
-        "select c.* from communication_drafts c join channels h on h.id=c.channel_id join leads l on l.id=c.opportunity join valid_services k on k.id=l.service where c.id=$1 and c.status='Approved' and h.allowed and l.contactable and l.qualified and not l.synthetic for update of c",
+        "select c.opportunity,l.source,l.body,l.need,l.url from communication_drafts c join channels h on h.id=c.channel_id join leads l on l.id=c.opportunity join valid_services k on k.id=l.service where c.id=$1 and c.status='Approved' and h.allowed and l.contactable and l.qualified and not l.synthetic for update of c",
         [draft],
       );
-      check(row, "Only approved, permitted, real messages can be logged");
+      check(row && reviewDestination(row), "Only approved, permitted, real messages can be logged");
       await d.query(
         "update communication_drafts set status='Logged' where id=$1",
         [draft],
@@ -758,6 +777,7 @@ export async function action(d: DB, a: any) {
         on = z.boolean().parse(a.on);
       const record = await one(d, "select * from leads where id=$1 and qualified", [lead]);
       check(record && !!record.contacted_at !== on, "Lead unavailable or state unchanged");
+      if (on) check(reviewDestination(record), "Contact unavailable");
       if (on && !(record.synthetic && new URL(env.DATABASE_URL!).pathname === "/etc_test"))
         check(!record.synthetic && await one(d, `select 1 from communication_drafts c
           join channels h on h.id=c.channel_id and h.allowed
