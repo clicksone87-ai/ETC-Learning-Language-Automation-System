@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { canonical, isGuardianRequest, refusesContact, selfIdentifiedMinor } from "./intent.ts";
+import { canonical, mentionsChildLearner, isGuardianRequest, refusesContact, selfIdentifiedMinor } from "./intent.ts";
 
 import { findPhoneNumbersInText, getCountries } from "libphonenumber-js";
 
@@ -18,7 +18,7 @@ export function reviewDestination(r: {source: string; body: string; need?: strin
   const only = restrictedSource(r.url);
   return r.source !== "wordreference" && (!only || only === r.source) &&
     !refusesContact(r.body) && !selfIdentifiedMinor(r.body) &&
-    (r.need !== "Child lessons" || isGuardianRequest(r.body));
+    ((r.need !== "Child lessons" && !mentionsChildLearner(r.body)) || isGuardianRequest(r.body));
 }
 export const emailAddress = z.email().max(254);
 export type Contact = {
