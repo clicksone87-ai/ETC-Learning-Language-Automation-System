@@ -66,9 +66,14 @@ export async function reserveReader(d: DB, name: string, cap: number): Promise<b
     where api_usage.calls<$2 returning calls`, [name, cap]);
   return !!row && row.calls <= cap;
 }
+// Owner-set Apify spend for one usage cycle. Unset keeps the free-credit default.
+export function apifyBudgetUsd() {
+  const v = Number(process.env.APIFY_BUDGET_USD || 4.5);
+  return Number.isFinite(v) && v > 0 ? v : 4.5;
+}
 export function actorBudget(used: number, cap: number, run = 10) {
   // Normalize binary floating point noise at exact cent boundaries.
-  check(Number.isFinite(used) && used >= 0 && Number.isFinite(cap) && cap <= 4.5
+  check(Number.isFinite(used) && used >= 0 && Number.isFinite(cap) && cap <= apifyBudgetUsd()
     && Number.isInteger(run) && run >= 1 && run <= 10, "Source quota exhausted");
   const cents = Math.ceil(Number((used * 100).toFixed(10)));
   const ceiling = Math.floor(Number((cap * 100).toFixed(10)));
