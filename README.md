@@ -34,8 +34,8 @@ These are real posts the system found. People write messages like these every da
 | **Search** | 39 sources in 40 languages run around the clock |
 | **Understand** | Real learners are kept. Tutors and academies and job ads are dropped |
 | **Collect** | Only the email or WhatsApp number or profile the person posted |
-| **Draft** | A reply in the learner's own language |
-| **Wait** | Nothing is sent until you approve it |
+| **Draft** | AI writes a reply in the learner's own language and emails go straight to Gmail Drafts |
+| **Wait** | Nothing is sent. You open Gmail and press Send yourself |
 
 ### Who counts as a lead
 
@@ -93,7 +93,7 @@ Open **http://localhost:4317** after starting. There is no login because it only
 | **Leads** | Read the original post · confirm it · pick a service · add a contact |
 | **WhatsApp** | Approve a message and open it in WhatsApp with one click |
 | **Social DMs** | Copy an approved reply and open the original post or profile |
-| **Gmail drafts** | Approve an email and it is saved to Gmail Drafts for you to send |
+| **Gmail drafts** | See every email the system saved to your Gmail Drafts |
 | **Contacted** | See everyone you reached. People who opted out stay blocked |
 
 ---
@@ -126,7 +126,8 @@ Keep Docker Desktop running and stop the PC from sleeping. The containers restar
 | `CONFIRMED_FREE_PROVIDERS` | The AI services allowed to write drafts |
 | `AI_PROVIDER_PRIORITY` | The order in which AI services are tried |
 | `APIFY_BUDGET_USD` | The monthly Apify limit. Default is 4.5 |
-| `GMAIL_USER` and `GMAIL_APP_PASSWORD` | Where approved emails are saved as drafts |
+| `GMAIL_USER` and `GMAIL_APP_PASSWORD` | The Gmail account that receives the drafts |
+| `AUTO_APPROVE_DRAFTS` | Approves AI drafts on their own so emails reach Gmail Drafts without a click |
 
 ---
 
@@ -156,7 +157,7 @@ A paid service runs only when it is listed in `CONFIRMED_FREE_SOURCES`. Each one
 
 ## Rules it always keeps
 
-- **Nothing is sent automatically.** You approve every message and send it yourself.
+- **Nothing is sent automatically.** Drafts are approved on their own but you always press Send yourself.
 - **Only posted contacts.** Each contact records the post it came from.
 - **Opt-outs win.** A person who asked not to be contacted is never contacted again.
 - **Fresh posts only.** Up to 7 days for social posts and 14 days for web pages.
