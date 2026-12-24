@@ -808,6 +808,11 @@ export function selfIdentifiedMinor(text: string) {
   return /\b(?:i(?:['’]m| am)|im|my age is|i am aged|as a|i['’]m a|i am a) (?:only |just )?(?:(?:[1-9]|1[0-7])(?:\b(?! (?:months? (?:into|away)|years? (?:into|ago)))|[mf]\b)|(?:ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|teen(?:ager)?|minor)\b|(?:high|middle|secondary|primary) school (?:student|pupil|girl|boy)\b)|\bi(?:['’]m| am) in (?:grade|year|class) (?:[1-9]|1[0-2])\b/.test(t) ||
     /\b(?:tengo|tenho|j['’]ai|ho|ich bin|mam) (?:[1-9]|1[0-7]) (?:anos|ans|anni|jahre|lat)\b|(?:عمري|عندي|میری عمر|मेरी उम्र) (?:[1-9]|1[0-7])\b|我(?:今年|才)?(?:[1-9]|1[0-7])[岁歲]|(?:^|\s)(?:[1-9]|1[0-7])歳です/u.test(t);
 }
+// Older evidence can predate the Child lessons label.
+export function mentionsChildLearner(text: string) {
+  const t = strip(text);
+  return childLearner(t, !!romanLanguage(t));
+}
 export function isGuardianRequest(text: string) {
   if (selfIdentifiedMinor(text)) return false;
   const t = strip(text);
