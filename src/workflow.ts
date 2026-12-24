@@ -279,7 +279,7 @@ export async function action(d: DB, a: any) {
         .object({
           enabled: z.boolean(),
           authorized: z.boolean(),
-          interval: z.number().int().min(15).max(43200),
+          interval: z.number().int().min(1).max(43200),
         })
         .parse(a);
       check(!enabled || authorized, "Confirm source permission");
@@ -307,7 +307,7 @@ export async function action(d: DB, a: any) {
           phrase: short,
           lang: short,
           market: short,
-          interval: z.number().int().min(15).max(43200),
+          interval: z.number().int().min(1).max(43200),
         })
         .parse(a);
       check(
