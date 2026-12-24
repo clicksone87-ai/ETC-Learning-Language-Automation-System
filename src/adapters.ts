@@ -866,6 +866,35 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
             };
           });
           break;
+        case "apifyrd":
+          events = list(data).filter((p: any) => p?.type === "post" && typeof p.id === "string" && /^[a-z0-9]{3,12}$/.test(p.id) &&
+            typeof p.subreddit === "string" && /^\w{2,21}$/.test(p.subreddit) && p.isStickied !== true && p.isNSFW !== true).map((p: any) => {
+            const author = typeof p.author === "string" && /^[\w-]{3,20}$/.test(p.author) ? p.author : undefined;
+            return {
+              text: clean(p.title) + " " + clean(p.selfText),
+              url: "https://www.reddit.com/r/" + p.subreddit + "/comments/" + p.id + "/",
+              externalId: "t3_" + p.id,
+              published: publication(p.createdAt),
+              author,
+              authorUrl: author ? "https://www.reddit.com/user/" + author : undefined,
+            };
+          });
+          break;
+        case "apifyfg":
+          events = list(data).filter((p: any) => typeof p?.id === "string" && /^\d{5,25}$/.test(p.id) &&
+            typeof p.text === "string").map((p: any) => {
+            const group = [p.groupUrl, p.url].map((u) =>
+              String(u ?? "").match(/^https:\/\/www\.facebook\.com\/groups\/([\w.-]{1,100})(?:\/|$)/)?.[1]).find(Boolean);
+            return {
+              text: p.text,
+              url: group ? "https://www.facebook.com/groups/" + group + "/posts/" + p.id + "/" : undefined,
+              externalId: p.id,
+              published: publication(p.time),
+              author: typeof p.author === "string" ? p.author.slice(0, 120) : undefined,
+              authorUrl: /^\d{5,25}$/.test(String(p.authorId ?? "")) ? "https://www.facebook.com/profile.php?id=" + p.authorId : undefined,
+            };
+          }).filter((e: any) => e.url);
+          break;
         case "apifyx":
           events = list(data).map((t: any) => ({
             text: t.text,
