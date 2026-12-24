@@ -840,7 +840,9 @@ function childRequest(text: string) {
 }
 
 // English-learning venues. ELL and WordReference askers are learners; the owner's groups also carry ads and quizzes.
-const venues = ["fbgroups", "stackexchange", "wordreference"];
+const venues = ["fbgroups", "apifyfg", "stackexchange", "wordreference", "apifyrd"];
+// The owner's Facebook groups, read with cookies or through Apify, carry ads and quizzes between questions.
+const groupVenues = ["fbgroups", "apifyfg"];
 const venueAsk = /[?？؟¿]|\b(?:help|please|pls|plz|kindly|suggest\w*|recommend\w*|advi[cs]e|guide|any(?:one|body)|some(?:one|body)|how|what|which|where|when|why|wanna|want|need(?:ed|s)?|looking for|wanted|difference|meaning|correct|grammatical|usage|keu|kew|karo|janaben|bolben|dorkar|chai|cai|chahiye|madad|batayen|bataiye|kya|kaise|kivabe|kibhabe|kemon)\b|কেউ|জানাবেন|পরামর্শ|কিভাবে|কীভাবে|কোন|দরকার|সাহায্য|হেল্প|کوئی|مدد|کیسے|کون|کیا|کہاں|कोई|मदद|कैसे|कौन|क्या|ساعد|ممكن|كيف|ازاي|ياريت/;
 const venueTopic = /\benglish\b|ielts|toefl|tofel|\bpte\b|\boet\b|duolingo|cambridge|celpip|\bband\b|\bmocks?\b|british council|\bbc\b|\bidp\b|speaking|writing|listening|reading|grammar|vocabular|pronunc|\btenses?\b|sentence|meaning|spelling|\bwords?\b|partner|fluen|accent|essay|\bscores?\b|ইংরেজি|ইংলিশ|স্পিকিং|রাইটিং|লিসেনিং|রিডিং|গ্রামার|এক্সাম|انگریزی|انگلش|अंग्रेज|इंग्लिश|انجليز|توفل|ايلتس/;
 // A quiz or prompt addresses the audience; a learner asks for something, speaks for themself or asks the members.
@@ -858,7 +860,7 @@ const venuePromotion = (source: string, t: string, original: string) => venues.i
   (selling.test(t) || venueTeacher.test(t) || venuePromo.test(t) || venueIrrelevant.test(t) || /https?:\/\/|www\./i.test(original) || (original.match(/#\p{L}/gu)?.length ?? 0) > 1 || /[\u{1d400}-\u{1d7ff}]/u.test(original));
 function venueLearner(source: string, t: string, original: string) {
   if (!venues.includes(source) || !venueAsk.test(t) || venuePromotion(source, t, original)) return false;
-  if (source !== "fbgroups") return languageQuestion.test(t) || /\b(?:english|ielts|toefl|pte|oet|speaking|listening|vocabulary|fluency|accent)\b/.test(t);
+  if (!groupVenues.includes(source)) return languageQuestion.test(t) || /\b(?:english|ielts|toefl|pte|oet|speaking|listening|vocabulary|fluency|accent)\b/.test(t);
   return venueTopic.test(t) && learnerVoice.test(t) && !venueQuiz.test(t) &&
     !/\b(?:anyone|who) (?:got|passed|scored)|\b(?:scored|achieved|got) (?:an? |overall )?(?:band )?\d/.test(t);
 }
@@ -1019,7 +1021,7 @@ export function classify(
     requests.replace(/\bteam(?:['’]s)? meetings?\b/g, "meetings"),
   );
   const need = child ? "Child lessons" : tender ? "Team training"
-    : exam || venueOnly && (mentionsEnglishExam(words) || source === "fbgroups" && /ielts|toefl|tofel|\bband (?:score )?\d|\bmocks?\b/.test(t)) ? "Exam preparation"
+    : exam || venueOnly && (mentionsEnglishExam(words) || groupVenues.includes(source) && /ielts|toefl|tofel|\bband (?:score )?\d|\bmocks?\b/.test(t)) ? "Exam preparation"
     : venueOnly ? (lesson ? "Lessons" : "English questions")
     : rehearsal?.need ?? (/interview|entrevista|entretien|colloquio|interviu|pohovor|συνεντευξη|allasinterju|jobbintervju|jobsamtale|tyohaastattelu|интервю|razgovor za|darbo pokalbi|intervij|مقابلة عمل|انترفيو|面试|面接|انٹرویو/.test(requests)
     ? "Interviews"
