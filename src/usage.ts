@@ -1,16 +1,17 @@
 import { check, one, pool, tx, type DB } from "./db.ts";
 
-// Shared by scheduler and dashboard. Only adjusts the default 48-minute cadence and never raises the cap.
-export function nextPollSQL() {
-  const normal = "f.last_poll + make_interval(mins=>f.interval_min)";
-  if (process.env.TAVILY_PACE_FREE !== "true") return normal;
-  return `case when f.source='tavily' and f.interval_min=48 and f.monthly_cap=950 then
-    f.last_poll + make_interval(mins=>greatest(15,ceil(
-      extract(epoch from (date_trunc('month',now())+interval '1 month'-now())) /
-      60 / greatest(1,950-coalesce((select calls from api_usage
-        where provider='search:tavily' and month=date_trunc('month',now())::date),0))
+// Shared by scheduler and dashboard. Spreading the unused cap over the time left lets polling catch up after the host sleeps.
+export function nextPollSQL(now = "now()") {
+  // Apify actors (apify* ids) pace dollars in their adapter. Tavily may only speed up behind its account check.
+  const paced = "f.monthly_cap>0 and f.source not like 'apify%'" +
+    (process.env.TAVILY_PACE_FREE === "true" ? "" : " and f.source<>'tavily'");
+  return `f.last_poll + make_interval(mins=>case when ${paced} then
+    least(f.interval_min,greatest(10,ceil(
+      extract(epoch from (date_trunc('month',${now})+interval '1 month'-${now})) / 60 /
+      greatest(1,f.monthly_cap-coalesce((select sum(calls) from api_usage
+        where month=date_trunc('month',${now})::date and provider in ('search:'||f.source,f.source)),0))
     )::int))
-    else ${normal} end`;
+    else f.interval_min end)`;
 }
 
 // Serialize calls per account before taking a snapshot. Vendor free-only controls are still required.

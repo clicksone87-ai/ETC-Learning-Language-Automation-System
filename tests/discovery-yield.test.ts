@@ -67,10 +67,12 @@ test("SYNTHETIC cross-engine diversity and capped search pacing respect deferral
   process.env.TAVILY_PACE_FREE="false";
   assert.equal(+await get(),48);
   process.env.TAVILY_PACE_FREE="true";
-  assert.ok(+await get()>=15);
+  const paced=+await get();
+  assert.ok(paced>=10 && paced<=48);
   assert.equal((await dueQueries(d)).length,0);
+  // The configured interval is only the slowest cadence for a capped source.
   await d.query("update source_configs set interval_min=999 where source='tavily'");
-  assert.equal(+await get(),999);
+  assert.ok(+await get()<999);
   await d.query("update source_configs set last_poll=null,retry_after=now()+interval '2 days' where source='tavily'");
   assert.equal((await dueQueries(d)).length,0);
   await d.query("update source_configs set retry_after=null where source='tavily'");
