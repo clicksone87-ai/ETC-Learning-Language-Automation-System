@@ -17,11 +17,11 @@ import {
 } from "./db.ts";
 import { nextPollSQL } from "./usage.ts";
 import { searchTopics } from "./topics.ts";
-import { sha, itemSchema, refusesContact } from "./intent.ts";
+import { sha, itemSchema } from "./intent.ts";
 import { action, dataset, id, providers, mailboxConfigured } from "./workflow.ts";
 import { ingest } from "./ingest.ts";
 import { health, missing, meter } from "./adapters.ts";
-import { dmLink, gmailLink, platform, requestLink, safeProfile, whatsappLink } from "./contacts.ts";
+import { dmLink, gmailLink, platform, requestLink, reviewDestination, safeProfile, whatsappLink } from "./contacts.ts";
 const env = process.env;
 function dailyTarget() {
   const value = Number(env.DAILY_QUALIFIED_TARGET);
@@ -290,6 +290,7 @@ export function app() {
       worker: !!beat?.healthy,
       discovery: env.DISCOVERY_ENABLED === "true" && beat?.paused === false,
       gmail: await mailboxConfigured(pool),
+      autoApprove: env.AUTO_APPROVE_DRAFTS === "true",
     });
   });
   // Live updates: one LISTEN connection fans out to every open dashboard.
@@ -321,6 +322,7 @@ export function app() {
       pool,
       `select o.id,o.created,o.country,o.author,o.contacted_at,o.removed_at,o.synthetic,o.source,o.source_name,
         o.language,o.need,o.score,o.reasons,o.published,o.qualified as current,review.demand_confirmed_at,k.id service,o.body,o.url,
+        (select reply_until from raw_events re where re.opportunity=o.id order by id limit 1) reply_until,
         (not coalesce(contact_suppressed(o.url),false) and not exists(
           select 1 from channels ch where ch.opportunity=o.id and not (ch.allowed or ch.needs_permission)
         )) as reviewable,
@@ -344,28 +346,31 @@ export function app() {
       [p.q.trim(), (p.page - 1) * 50, showFixtures, searchTopics(p.q)],
     );
     res.json(
-      data.map((r) => ({
-        ...r,
-        body: r.body.slice(0,1500),
-        reviewable: !!(r.reviewable && r.current && !r.contacted_at && !r.removed_at && !refusesContact(r.body)),
-        url: r.reviewable ? requestLink(r.url) : null,
-        channels: r.channels.map((h: any) => {
-          const body = h.draft?.correction ?? h.draft?.body ?? "";
-          return {
-            ...h,
-            platform: h.channel === "Social" ? platform(h.ref) : h.channel,
-            link: !h.allowed || r.synthetic || r.contacted_at || h.draft?.status !== "Approved"
-              ? null
-              : h.channel === "WhatsApp"
-                ? whatsappLink(h.ref, body)
-                : h.channel === "Email"
-                  ? gmailLink(h.ref, h.draft?.subject ?? "", body)
-                  : h.channel === "Platform reply"
-                    ? (h.ref === r.url && r.reviewable ? requestLink(r.url) : null)
-                    : safeProfile(h.ref) ? dmLink(h.ref, body) : null,
-          };
-        }),
-      })),
+      data.map((r) => {
+        const eligible = reviewDestination(r);
+        return {
+          ...r,
+          body: r.body.slice(0,1500),
+          reviewable: !!(r.reviewable && r.current && !r.contacted_at && !r.removed_at && eligible),
+          url: r.reviewable ? requestLink(r.url) : null,
+          channels: !eligible ? [] : r.channels.map((h: any) => {
+            const body = h.draft?.correction ?? h.draft?.body ?? "";
+            return {
+              ...h,
+              platform: h.channel === "Social" ? platform(h.ref) : h.channel,
+              link: !h.allowed || r.synthetic || r.contacted_at || h.draft?.status !== "Approved"
+                ? null
+                : h.channel === "WhatsApp"
+                  ? whatsappLink(h.ref, body)
+                  : h.channel === "Email"
+                    ? gmailLink(h.ref, h.draft?.subject ?? "", body)
+                    : h.channel === "Platform reply"
+                      ? (h.ref === r.url && r.reviewable ? requestLink(r.url) : null)
+                      : safeProfile(h.ref) ? dmLink(h.ref, body) : null,
+            };
+          }),
+        };
+      }),
     );
   });
   api.get("/api/datasets/:id", async (req, res) => {

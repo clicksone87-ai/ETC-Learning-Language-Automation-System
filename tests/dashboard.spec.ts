@@ -164,6 +164,14 @@ test("SYNTHETIC reconnect, duplicate search, service review and false positive",
   await expect(page.getByText(/Live updates interrupted/)).toHaveCount(0);
   const row = page.locator(".row", { hasText: nonce });
   await expect(row).toHaveCount(1);
+  // Keep the service-assignment branch covered now that general learners get a default.
+  const [learner] = await (await page.request.get("/api/list?tab=leads&q=" + nonce)).json();
+  expect(learner.service).toBe("general");
+  const reset = await page.request.post("/api/action", {
+    headers: { "X-ETC": "1" },
+    data: { action: "review", lead: learner.id, qualified: true, service: null },
+  });
+  expect(reset.ok()).toBe(true);
   const search = page.getByRole("searchbox");
   await search.fill("nothing-matches-" + nonce);
   await expect(page.getByText("No leads match your search.")).toBeVisible();

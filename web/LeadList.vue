@@ -20,6 +20,7 @@ const props = defineProps<{
   tab: string;
   version: number;
   gmail: boolean;
+  autoApprove: boolean;
   services: { id: string; name: string }[];
   offline: boolean;
 }>();
@@ -266,7 +267,8 @@ const draftState = (c: Channel, lead: Lead) =>
     </div>
     <div v-if="tab === 'email'" class="note">
       <Brand name="Gmail" :size="20" />
-      <p v-if="gmail">Gmail is configured. Review each draft here. After approval, check its save status before opening Gmail. Nothing is sent automatically.</p>
+      <p v-if="gmail && autoApprove">Eligible email drafts are saved to Gmail automatically. Check the save status, then review and send from Gmail yourself.</p>
+      <p v-else-if="gmail">Gmail is configured. Review each draft here. After approval, check its save status before opening Gmail. Nothing is sent automatically.</p>
       <p v-else>Gmail is not connected. Review local drafts here and open approved messages in Gmail manually.</p>
     </div>
     <div v-if="error" role="alert" class="alert">{{ error }} <button class="ghost" @click="load()">Retry</button></div>
@@ -329,6 +331,9 @@ const draftState = (c: Channel, lead: Lead) =>
         <p v-else-if="!open.current" class="muted">This lead is no longer eligible for contact.</p>
         <p v-else-if="offline" role="status" class="muted">Reconnecting. Actions are paused.</p>
         <blockquote dir="auto">{{ open.body }}</blockquote>
+        <p v-if="open.source === 'tenders' && open.reply_until" class="muted">Submission deadline <time :datetime="open.reply_until">{{ new Date(open.reply_until).toLocaleString() }}</time>. Check the notice for the permitted submission channel.</p>
+        <p v-if="open.need === 'Child lessons'" class="muted">Only contact an adult parent or guardian. Verify that the contact belongs to them and record their permission before preparing a reply.</p>
+        <p v-if="open.source === 'stackexchange'" class="muted">This is a public English question. A profile alone does not authorize private outreach.</p>
         <p class="muted" v-if="open.published">Published <time :datetime="open.published">{{ new Date(open.published).toLocaleString() }}</time></p>
         <p class="muted" v-else>Publication date unavailable</p>
         <a v-if="external && open.url && /^https?:\/\//.test(open.url) && open.reviewable"

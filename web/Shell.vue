@@ -199,7 +199,7 @@ onUnmounted(() => {
         </article>
       </div>
     </section>
-    <LeadList v-else :key="tab" :tab="tab" :version="version" :gmail="!!dash?.gmail"
+    <LeadList v-else :key="tab" :tab="tab" :version="version" :gmail="!!dash?.gmail" :auto-approve="!!dash?.autoApprove"
       :services="dash?.services ?? []" :offline="streamState !== 'Live' || !!error" @changed="changed()" />
   </main>
   <div class="toast-wrap" role="status" aria-live="polite">

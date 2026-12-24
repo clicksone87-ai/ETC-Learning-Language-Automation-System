@@ -13,6 +13,8 @@ import {
   siYcombinator,
   siStackexchange,
   siDuckduckgo,
+  siEuropeanunion,
+  siRss,
 } from "simple-icons";
 export const brands: Record<string, { path: string; hex: string }> = {
   WhatsApp: siWhatsapp,
@@ -27,6 +29,9 @@ export const brands: Record<string, { path: string; hex: string }> = {
   reddit: siReddit,
   hackernews: siYcombinator,
   stackexchange: siStackexchange,
+  // No WordReference brand icon exists, so its feed uses the generic RSS mark.
+  wordreference: siRss,
+  tenders: siEuropeanunion,
   duckduckgo: siDuckduckgo,
   apifyfb: siFacebook,
   fbsearch: siFacebook,
@@ -77,6 +82,7 @@ export type Lead = {
   reviewable: boolean;
   demand_confirmed_at: string | null;
   published: string | null;
+  reply_until?: string | null;
   reasons: string[];
   service: string | null;
   source: string;
@@ -103,6 +109,7 @@ export type Dashboard = {
   worker: boolean;
   discovery: boolean;
   gmail: boolean;
+  autoApprove?: boolean;
   services: { id: string; name: string }[];
   target: number;
   last24: { qualified: number; confirmed: number; contactable: number };
