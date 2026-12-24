@@ -324,8 +324,12 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
   await t.test("competing actors cannot reuse a stale balance", async () => {
     const attempts = await Promise.allSettled([reserveActor(4.40,4.5),reserveActor(4.40,4.5)]);
     assert.equal(attempts.filter(x => x.status === "fulfilled").length,1);
-    await assert.rejects(reserveActor(0,4.5), /quota exhausted/);
+    // A balance lagging by less than the runs in flight cannot take the last run.
+    await assert.rejects(reserveActor(4.30,4.5), /quota exhausted/);
     assert.equal((await one(pool, "select calls from api_usage where provider='apify:cents'")).calls,450);
+    // Runs billed under their limit: the mark settles to the reported balance plus runs in flight.
+    await reserveActor(0,4.5);
+    assert.equal((await one(pool, "select calls from api_usage where provider='apify:cents'")).calls,40);
     await pool.query("delete from api_usage where provider='apify:cents'");
     await reserveActor(0,4.5,1);
     assert.equal((await one(pool, "select calls from api_usage where provider='apify:cents'")).calls,1);
