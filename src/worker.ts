@@ -93,7 +93,7 @@ export async function schedule() {
     const cfg = await settings(d);
     if (cfg.paused) return;
     await d.query(
-      "update worker_jobs set state=case when attempts>=3 then 'dead' else 'ready' end, error='Lease expired' where state='running' and lease<now()",
+      "update worker_jobs set state=case when attempts>=3 then 'dead' else 'ready' end, error='Lease expired' where id in (select id from worker_jobs where state='running' and lease<now() for update skip locked)",
     );
     await enqueue(
       d,
