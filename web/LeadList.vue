@@ -246,7 +246,7 @@ async function copy(c: Channel) {
 const draftState = (c: Channel, lead: Lead) =>
   !lead.service ? "Review service" : !c.draft ? "Waiting for draft" :
   c.draft.status === "Pending" ? "Awaiting review" : ({
-    "In Gmail": "In your Gmail drafts",
+    "In Gmail": "Saved to Gmail",
     Queued: "Saving to Gmail…",
     Failed: "Gmail save failed",
     Sent: "Sent",
@@ -433,6 +433,7 @@ const draftState = (c: Channel, lead: Lead) =>
               <a v-else-if="c.draft.gmail !== 'Queued'" class="btn" :href="c.link" target="_blank" rel="noopener noreferrer"><Brand name="Gmail" :size="16" /> Open in Gmail</a>
               <button v-if="gmail && (c.draft.gmail === 'Failed' || c.draft.gmail === 'Not connected')" class="ghost" :disabled="busy" @click="act('gmailRetry', { id: c.draft.id }, false)"><RotateCcw /> Retry save</button>
               <button v-if="c.draft.gmail === 'In Gmail'" class="ghost" :disabled="busy" @click="act('gmailSent', { id: c.draft.id })"><Send /> Mark as sent</button>
+              <small v-if="c.draft.gmail === 'In Gmail'" class="muted">Gmail confirmed the save. If the draft is gone, check Sent before preparing another reply.</small>
             </template>
             <template v-else>
               <button class="ghost" @click="copy(c)"><component :is="copied === c.id ? Check : Copy" /> {{ copied === c.id ? "Copied" : "Copy message" }}</button>
