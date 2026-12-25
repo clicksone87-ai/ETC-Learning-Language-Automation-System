@@ -71,8 +71,11 @@ export async function reread(d: DB, texts: string[], labels: { demand: boolean; 
   const sure = labels.flatMap((l, i) => (l.qualified ? [i] : []));
   const doubtful = labels.flatMap((l, i) => (reviewable(texts[i], l) ? [i] : []));
   const { picked, read } = await secondOpinion(d, [...sure, ...doubtful].map((i) => texts[i]), request);
+  const first = sure.filter((_, k) => read.has(k) && !picked.has(k));
+  // A single reading dropped clear one-line requests in other languages. A veto needs a second reading to agree.
+  const again = first.length ? await secondOpinion(d, first.map((i) => texts[i]), request) : { picked, read: new Set<number>() };
   return {
-    veto: sure.filter((_, k) => read.has(k) && !picked.has(k)),
+    veto: first.filter((_, k) => again.read.has(k) && !again.picked.has(k)),
     lift: doubtful.filter((_, k) => picked.has(sure.length + k)),
   };
 }
