@@ -106,13 +106,14 @@ test("SYNTHETIC second opinion batches posts, hides contacts and keeps rules on 
       "SYNTHETIC cerco un idraulico a Milano per domani"];
     const labels = mixed.map((x) => label(x));
     assert.deepEqual(labels.map((l) => l.qualified), [true, true, false, false]);
-    reply = [{ picks: [0, 2] }, { picks: [] }];
+    // The second reading sees the dropped post first, then the lifted one.
+    reply = [{ picks: [0, 2] }, { picks: [1] }];
     assert.deepEqual(await reread(pool, mixed, labels, send), { veto: [1], lift: [2] });
     assert.match(prompts[4], /Post count: 3\./);
-    assert.match(prompts[5], /Post count: 1\./);
-    // A second reading that picks the post keeps it.
+    assert.match(prompts[5], /Post count: 2\./);
+    // A second reading that picks the dropped post keeps it, and one that skips the lifted post leaves it rejected.
     reply = [{ picks: [0, 2] }, { picks: [0] }];
-    assert.deepEqual(await reread(pool, mixed, labels, send), { veto: [], lift: [2] });
+    assert.deepEqual(await reread(pool, mixed, labels, send), { veto: [], lift: [] });
     // An unread batch keeps every rule decision.
     reply = { picks: [3] };
     assert.deepEqual(await reread(pool, mixed, labels, send), { veto: [], lift: [] });
