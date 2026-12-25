@@ -674,6 +674,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "Toparyňyz üçin iňlis dili",
     "Işde iňlis dili",
   ),
+  uz: localized(
+    "Assalomu alaykum!",
+    "Salom!",
+    "Ingliz tilingizni yaxshilash haqidagi so‘rovingiz bo‘yicha yozyapman.",
+    "Ingliz tili haqidagi suhbatimizga qaytyapman.",
+    "Evolving the Conversation-da ishdagi real vaziyatlarga asoslangan suhbatlarni mashq qilamiz.",
+    "Avval qaysi vaziyatni mashq qilishni xohlaysiz?",
+    "Ingliz tili amaliyoti",
+    "Ingliz tilida ish suhbatlari",
+    "Ingliz tilida taqdimotlar",
+    "Ingliz tilida uchrashuvlar",
+    "Jamoangiz uchun ingliz tili",
+    "Ishda ingliz tili",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1292,6 +1306,17 @@ export const audiences: Record<string, Audience> = {
     "Evolving the Conversation-da iňlis dilini söhbetdeşlik arkaly türgenleşdirýäris we teswir berýäris.",
     "Iňlis dili baradaky soragyňyz üçin sag boluň.",
     "Toparyňyzyň iňlis dilini ulanmakda kömege mätäçdigini gördüm.",
+  ),
+  uz: audience(
+    "Farzandingiz uchun ingliz tili",
+    "Farzandingiz uchun ingliz tili darslarini qidirayotganingizni ko‘rdim.",
+    "Farzandingiz ingliz tilida hozir nimalarni qila oladi va nimani mashq qilishini xohlaysiz?",
+    "Ingliz tili imtihoniga tayyorgarlik",
+    "Ingliz tili imtihoniga tayyorlanayotganingizni ko‘rdim.",
+    "Qaysi imtihonga tayyorlanyapsiz va nimani mashq qilishni xohlaysiz?",
+    "Evolving the Conversation-da ingliz tilini suhbat orqali mashq qilamiz va fikr bildiramiz.",
+    "Ingliz tili haqidagi savolingiz uchun rahmat.",
+    "Jamoangizga ingliz tilidan foydalanishda yordam kerakligini ko‘rdim.",
   ),
 };
 
