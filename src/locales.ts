@@ -562,6 +562,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "Англиски за вашиот тим",
     "Англиски на работа",
   ),
+  et: localized(
+    "Tere!",
+    "Tervist!",
+    "Kirjutan seoses teie sooviga inglise keelt parandada.",
+    "Võtan uuesti ühendust meie inglise keele vestluse teemal.",
+    "Evolving the Conversation aitab harjutada vestlusi päris tööolukordade põhjal.",
+    "Millist olukorda sooviksite kõigepealt harjutada?",
+    "Inglise keele harjutamine",
+    "Tööintervjuud inglise keeles",
+    "Esitlused inglise keeles",
+    "Koosolekud inglise keeles",
+    "Inglise keel teie meeskonnale",
+    "Inglise keel tööl",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1092,6 +1106,17 @@ export const audiences: Record<string, Audience> = {
     "Во Evolving the Conversation го вежбаме англискиот преку разговор и даваме повратни информации.",
     "Ви благодарам за прашањето за англискиот.",
     "Го видов вашето барање за помош со англискиот за вашиот тим.",
+  ),
+  et: audience(
+    "Inglise keel teie lapsele",
+    "Nägin, et otsite oma lapsele inglise keele tunde.",
+    "Mida teie laps juba inglise keeles oskab ja mida sooviksite, et ta harjutaks?",
+    "Ettevalmistus inglise keele eksamiks",
+    "Nägin, et valmistute inglise keele eksamiks.",
+    "Millise eksami jaoks valmistute ja mida sooviksite harjutada?",
+    "Evolving the Conversation aitab harjutada inglise keelt vesteldes ja annab tagasisidet.",
+    "Aitäh teie inglise keele küsimuse eest.",
+    "Nägin, et teie meeskond soovib abi inglise keele kasutamisel.",
   ),
 };
 

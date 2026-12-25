@@ -160,6 +160,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   is: t => `Hvað finnst þér erfiðast við „${t}“?`,
   sq: t => `Çfarë ju duket më e vështirë te tema „${t}“?`,
   mk: t => `Што ви е најтешко во темата „${t}“?`,
+  et: t => `Mis on teie jaoks teema „${t}“ juures kõige raskem?`,
 };
 
 function question(c: Context) {
