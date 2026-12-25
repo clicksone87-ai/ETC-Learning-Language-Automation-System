@@ -67,7 +67,9 @@ test("SYNTHETIC second opinion batches posts, hides contacts and keeps rules on 
   let reply: unknown = { picks: [1] };
   const send: typeof fetch = async (_url, init) => {
     prompts.push(JSON.parse(String(init?.body)).contents[0].parts[0].text);
-    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(reply) }] } }],
+    // A list answers successive calls in order.
+    const answer = Array.isArray(reply) ? reply.shift() : reply;
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }],
       usageMetadata: { totalTokenCount: 50 } });
   };
   delete process.env.AI_SECOND_OPINION;
@@ -104,9 +106,13 @@ test("SYNTHETIC second opinion batches posts, hides contacts and keeps rules on 
       "SYNTHETIC cerco un idraulico a Milano per domani"];
     const labels = mixed.map((x) => label(x));
     assert.deepEqual(labels.map((l) => l.qualified), [true, true, false, false]);
-    reply = { picks: [0, 2] };
+    reply = [{ picks: [0, 2] }, { picks: [] }];
     assert.deepEqual(await reread(pool, mixed, labels, send), { veto: [1], lift: [2] });
     assert.match(prompts[4], /Post count: 3\./);
+    assert.match(prompts[5], /Post count: 1\./);
+    // A second reading that picks the post keeps it.
+    reply = [{ picks: [0, 2] }, { picks: [0] }];
+    assert.deepEqual(await reread(pool, mixed, labels, send), { veto: [], lift: [2] });
     // An unread batch keeps every rule decision.
     reply = { picks: [3] };
     assert.deepEqual(await reread(pool, mixed, labels, send), { veto: [], lift: [] });
