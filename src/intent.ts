@@ -416,7 +416,7 @@ const negative =
 const work =
   /\bwork(?:ing|place)?\b|office|career|job|business|corporat|profession|meeting|presentation|interview|leadership|colleague|client|team|employee|trabaj|laboral|negocio|reunion|presenta|entrevista|empres|equipo|trabalh|reuniao|equipe|travail(?!ler (?:mon |notre |l['’])anglais)|entretien|reunion|beruf|vorstellung|arbeit|riunioni|لشغل|انترفيو|lavoro|colloqui|werk|sollicit|\bprac(?:a|y|e|ow\w*)\b|rozmowe|عمل|مقابل|काम|इंटरव्यू|کام|انٹرویو|কাজ|ইন্টারভিউ|வேலை|நேர்காண|పని|ఇంటర్వ్యూ|is icin|mulakat|کار|مصاحبه|работ|собесед|робот|співбес|商务|工作|面试|面接|仕事|업무|면접|cong viec|phong van|ทำงาน|สัมภาษณ์|bekerja|wawancara/;
 const ask =
-  /teacher|tutor|trainer|coach|program|class|lesson|course|partner|training|workshop|profesor|professor|professeur|cours|clase|aula|lehrer|nachhilfe|insegnante|docent|nauczyciel|مدرس|استاد|ٹیوٹر|ٹیچر|शिक्षक|ट्यूटर|टीचर|শিক্ষক|ஆசிரியர்|ఉపాధ్యాయ|ogretmen|معلم|преподавател|репетитор|вчител|培训|老师|家教|辅导|补习|補習|先生|선생|giao vien|ครู|guru/;
+  /teacher|tutor|trainer|coach|program|class|lesson|course|\bcursos?\b|plataforma|plateforme|plattform|piattaforma|platform|partner|training|workshop|profesor|professor|professeur|cours|clase|aula|lehrer|nachhilfe|insegnante|docent|nauczyciel|مدرس|استاد|ٹیوٹر|ٹیچر|शिक्षक|ट्यूटर|टीचर|শিক্ষক|ஆசிரியர்|ఉపాధ్యాయ|ogretmen|معلم|преподавател|репетитор|вчител|培训|老师|家教|辅导|补习|補習|先生|선생|giao vien|ครู|guru/;
 // Keep negation near the request verb so "no experience" stays eligible.
 const negated =
   /\b(not looking for|no (?:busco|buscamos|necesitamos)|nao (?:procuro|quero)|pas besoin|(?:suche|brauche) kein\w*|non cerco|nie szukam)\b|لا (?:احتاج|اريد|ابحث)|ضرورت نہیں|نہیں چاہیے|नहीं चाहिए|जरूरत नहीं|не (?:ищу|нуж|хочу)|不(?:需要|想学)/;
@@ -433,6 +433,7 @@ const otherRequests = [
   /\b(?:need|want|looking for|seeking) (?:an? |the |my |our )?(?:(?:english |powerpoint )?(?:presentation|slides?|slide deck|presentation template) (?:in|translated into) english|english (?:presentation|powerpoint|slide deck) (?:for|about|on))\b/,
   // A different subject taught in English does not establish language demand.
   /\b(?:coding|programming|python|java|maths?|science|physics|chemistry) (?:courses?|class(?:es)?|lessons?|tutors?) in english\b/,
+  /\b(?:cursos?|aulas?|clases?|cours|corsi|kurse?) (?:de |d['’]|di |fur )?(?:excel|informatica|programa(?:cao|cion|zione|mmierung)|python|java|marketing|contabil(?:idade|idad)|matematicas?|fisica|quimica|biologia|historia|economia|financas|finanzas|gest(?:ao|ion)|administra(?:cao|cion)|design|diseno|fotografia|culinaria|cocina|cuisine|musica|musique|negocios|vendas|ventas|enfermagem|enfermeria|medicina|direito|derecho) (?:em|en|in|auf) (?:ingles|anglais|inglese|englisch)\b/,
   /\b(?:need|want|looking for|seeking|how (?:do|can) i|help (?:me|us)|get|recommend|suggest) (?:to )?(?:an? |the |my |our )?(?:cancel|reschedule|postpone|refund|reimbursement|(?:class |lesson )?notes|ride|lift|bus|taxi|directions)\b/,
   /\b(?:birthday |thank you |farewell |a )(?:gift|present) for\b/,
   /(?:سرٹیفکیٹ|سند|प्रमाणपत्र|सर्टिफिकेट).{0,14}(?:کہاں|कहा[ंँ])|(?:کورس|کلاس) مکمل کر/,
@@ -466,7 +467,7 @@ const localRules: Record<string, LocalRule | undefined> = {
     exclude: /\balready found (?:an? |my |our )?english (?:teacher|tutor)\b|\b(?:lesson plans?|as an? (?:english|esl) teacher|no (?:paid )?(?:tutors?|teachers?) please)\b/,
   },
   es: {
-    request: /\b(?:alguien (?:se apunta|(?:me|nos) (?:ayuda|puede ayudar|recomienda))|quien (?:me|nos) puede ayudar|quiero|queremos|quisiera|estoy buscando|me gustaria|donde (?:puedo|podemos) (?:tomar|hacer|encontrar|aprender|estudiar)|(?:me|nos) (?:pueden recomendar|recomiendan))\b/,
+    request: /\b(?:alguien (?:se apunta|(?:me|nos) (?:ayuda|puede ayudar|recomienda))|quien (?:me|nos) puede ayudar|quiero|queremos|quisiera|estoy buscando|me gustaria|donde (?:puedo|podemos) (?:tomar|hacer|encontrar|aprender|estudiar)|(?:me|nos) (?:pueden recomendar|recomiendan)|recomiend[ae]n(?:me|nos))\b/,
     lesson: /\b(?:profe|profesora?|clases?|cursos?|tutora?|escuela|academia|instituto) de ingles\b/,
     practice: /\b(?:practicar|mejorar|aprender|estudiar|hablar) (?:mi |nuestro |el )?ingles\b/,
     exclude: /\b(?:doy clases|dar clases|ensenar ingles|soy (?:un |una )?profesora?|(?:busco|buscando) (?:alumnos|estudiantes)|para (?:nuestra|mi) (?:escuela|academia)|(?:empleo|trabajo|puesto) (?:como|de) (?:profesora?|tutora?)|no (?:queremos|quisiera|estoy buscando|me gustaria)|como se (?:dice|traduce)|traducir al ingles|traduccion (?:de|al) ingles)\b/,
@@ -474,7 +475,7 @@ const localRules: Record<string, LocalRule | undefined> = {
   pt: {
     request: /\b(?:alguem (?:me )?(?:topa|indica|recomenda|pode (?:indicar|recomendar))|quem (?:me )?indica|precisamos|procuramos|quero|procuro alguem|(?:es)?tou? (?:procurando|buscando)|onde (?:posso|podemos) (?:fazer|encontrar|aprender|estudar))\b/,
     lesson: /\b(?:professora?|curso|aulas?) (?:de conversacao em |de )ingles\b/,
-    practice: /\b(?:treinar|praticar|falar) (?:conversacao em )?ingles\b/,
+    practice: /\b(?:aprender|treinar|praticar|falar) (?:conversacao em )?ingles\b/,
     exclude: /\b(?:dou aulas|dar aulas|ensinar ingles|sou (?:um |uma )?professora?|(?:procuro|procurando|buscando) (?:alunos|estudantes)|para (?:a )?(?:nossa|minha) escola|(?:emprego|trabalho|vaga) (?:como|de) (?:professora?|tutora?)|vagas abertas|nao (?:precisamos|procuramos|(?:es)?tou? (?:procurando|buscando))|traducao para (?:o )?ingles)\b/,
   },
   fr: {
@@ -947,7 +948,7 @@ export function classify(
     ) ||
     (lang === "en" && /\bcontact me\b/.test(t) &&
       !/\b(?:(?:i|we)(?:['’]m|['’]re| am| are)? (?:need|want|would like|looking for|searching for|seeking)|i['’]d like|help me|teach me|with me)\b|^\s*(?:looking for|seeking|need) (?:an? )?(?:english|ielts|toefl|oet) (?:speaking partner|tutor|teacher|coach)\b/.test(requests)) ||
-    /\b(we teach|our teachers?|available for lessons|contact me for (?:classes|lessons|rates)|dm me for|free webinar|learn english with|i offer|i provide|students wanted|tutors wanted|recruiting|we are hiring|seeking students|looking for students|need (a |an )?(native |fluent )?english speakers?|improve your english|need your english|sign up now|curso gratis|inscricoes abertas|inscribete|soy profesora|sou professora|busco alumnos|buscamos alumnos|offro (?:\w+ ){0,2}(?:corsi|lezioni|ripetizioni)(?: \w+){0,3} inglese|(?:my|our) (?:[\w&]+ ){0,3}tuition services|ai can (?:tim )?gia su)\b/.test(
+    /\b(we teach|our teachers?|available for lessons|contact me for (?:classes|lessons|rates)|dm me for|free webinar|learn english with|i offer|i provide|students wanted|tutors wanted|recruiting|we are hiring|seeking students|looking for students|need (a |an )?(native |fluent )?english speakers?|improve your english|need your english|sign up now|curso gratis|inscricoes abertas|inscribete|soy profesora|sou professora|busco alumnos|buscamos alumnos|offro (?:\w+ ){0,2}(?:corsi|lezioni|ripetizioni)(?: \w+){0,3} inglese|(?:my|our) (?:[\w&]+ ){0,3}tuition services|ai can (?:tim )?gia su|(?:vender|vendre|vendere|verkaufen|sell) (?:\w+ ){0,2}(?:cursos?|cours|corsi|kurse|courses?|clases|aulas|lezioni|lessons?))\b/.test(
       t,
     ) ||
     /english (?:bulldog|breakfast|translation|translator|novel|book|movie|subtitles|version|dictionary|speaker to hire|degree|major|premier league)|\b(?:hire|recruit) (?:a |an )?english teacher/.test(
