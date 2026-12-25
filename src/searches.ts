@@ -137,6 +137,7 @@ const practice: Record<string, string> = {
   yo: "ìdánrawò sísọ èdè Gẹ̀ẹ́sì",
   zu: "ukuzijwayeza ukukhuluma isiNgisi",
   ku: "pratîka axaftina îngilîzî",
+  ckb: "ڕاهێنانی قسەکردن بە ئینگلیزی",
 };
 export const conversationPhrases = [
   ...Object.values(practice),

@@ -393,6 +393,15 @@ export const european: Language[] = [
     // Some write inglîzî or englîzî. Uzbek ingliz has no final vowel.
     marker: /\b(?:inglîzî|englîzî)|\benglish\b/,
   },
+  {
+    seed: ["ckb", "Sorani Kurdish", "من", "ینگلیز", "بەدوای مامۆستای ئینگلیزیدا دەگەڕێم", "بەدوای کۆرسی ئینگلیزی بۆ کار دەگەڕێم", "بەدوای وانەی ئینگلیزی بۆ چاوپێکەوتنی کار دەگەڕێم"],
+    exam: "من بەدوای مامۆستایەکدا دەگەڕێم بۆ ئامادەکاری IELTS",
+    // Stripped text loses the hamza on ئ, so no pattern starts with it.
+    request: /دەگەڕێم|دەگەڕێین|پێویستم|پێویستمانە|دەمەوێ|دەمانەوێ|حەز دەکەم|پێشنیار بکەن/, goal: /مامۆستا|کۆرس|خول|وانە|فێرب|فێر ب|ڕاهێنان|امادەکاری|مەشق/,
+    exclude: /پێویستم نییە|نامەوێ|وانە دەڵێمەوە|وانە دەڵێینەوە|دامەزراندن|هەلی کار|وەرگێڕان|بۆ قوتابخانەکەمان/,
+    wants: ["دەمەوێ ئینگلیزی فێر ببم", "کۆرسی ئینگلیزی ئۆنلاین", "ئەپ بۆ فێربوونی ئینگلیزی"],
+    marker: /\benglish\b/,
+  },
 ];
 
 // Patterns use ordinary spelling and are folded like the text. Classification already turns the dotless i into i.
