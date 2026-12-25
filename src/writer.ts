@@ -497,7 +497,8 @@ export async function cloudCall<T>(
       usage.status = "Timeout";
     else if (usage.status === "error") usage.status = "Unavailable";
   }
-  if (!out && !usage.until) usage.until = new Date(Date.now() + 60000);
+  // A hung request is usually one slow reply while the provider answers others, so it pauses the provider briefly.
+  if (!out && !usage.until) usage.until = new Date(Date.now() + (usage.status === "Timeout" ? 15000 : 60000));
   usage.ms = Math.round(performance.now() - start);
   await record(usage, reservation);
   return out;
