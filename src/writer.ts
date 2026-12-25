@@ -170,6 +170,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   tk: t => `“${t}” temasynda size iň kyn zat näme?`,
   uz: t => `“${t}” mavzusida siz uchun eng qiyini nima?`,
   mn: t => `«${t}» сэдвийн хувьд танд юу хамгийн хэцүү байдаг вэ?`,
+  ps: t => `د «${t}» په برخه کې تاسو ته تر ټولو ستونزمن څه دی؟`,
 };
 
 function question(c: Context) {
