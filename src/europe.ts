@@ -368,6 +368,14 @@ export const european: Language[] = [
     wants: ["എനിക്ക് ഇംഗ്ലീഷ് പഠിക്കണം", "സ്പോക്കൺ ഇംഗ്ലീഷ് കോഴ്സ്", "ഇംഗ്ലീഷ് പഠിക്കാൻ ആപ്പ്"],
     marker: /english/,
   },
+  {
+    seed: ["yo", "Yoruba", "Mo ń wá", "geesi", "olùkọ́ èdè Gẹ̀ẹ́sì", "ẹ̀kọ́ èdè Gẹ̀ẹ́sì fún iṣẹ́", "ẹ̀kọ́ èdè Gẹ̀ẹ́sì fún ìfọ̀rọ̀wánilẹ́nuwò iṣẹ́"],
+    exam: "Mo ń wá olùkọ́ láti múra sílẹ̀ fún IELTS",
+    request: /\b(?:mo ń wá|a ń wá|mo nílò|a nílò|mo fẹ́|a fẹ́|ta ló lè|ẹ jọ̀ọ́)\b/, goal: /olùkọ́|ẹ̀kọ́|kíláàsì|kọ́ èdè|láti kọ́|múra sílẹ̀|ìdánilẹ́kọ̀ọ́|kọ́ọ̀sì|ìdánrawò|teacher|tutor|lesson|class/,
+    exclude: /mi ò nílò|n kò nílò|mi ò fẹ́|mo ń kọ́ni|a ń kọ́ni|olùkọ́ ni mí|à ń gba òṣìṣẹ́|àǹfààní iṣẹ́|ìtúmọ̀/,
+    wants: ["Mo fẹ́ kọ́ èdè Gẹ̀ẹ́sì", "ẹ̀kọ́ èdè Gẹ̀ẹ́sì lórí ayélujára", "àpù láti kọ́ èdè Gẹ̀ẹ́sì"],
+    marker: /\benglish\b/,
+  },
 ];
 
 // Patterns use ordinary spelling and are folded like the text. Classification already turns the dotless i into i.
