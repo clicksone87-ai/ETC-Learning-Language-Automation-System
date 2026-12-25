@@ -63,18 +63,17 @@ test("SYNTHETIC parent and exam goals take precedence over legacy workplace assi
   assert.deepEqual(write({ ...parent, lang: "und", parts: templates.it }), write(parent));
 });
 
-test("SYNTHETIC providers choose only safe localized copies and cannot inject a service promise", async () => {
+test("SYNTHETIC providers write from safe localized copy and cannot inject a service promise", async () => {
   const c = { ...parent, lang: "da", parts: templates.da };
   const usage: string[] = [];
   const fake: Provider = {
     name: "fake", model: "synthetic", health: () => true, validateConfiguration: () => true,
     getQuotaState: () => ({ rpm: 0, rpd: 0, tpm: 0, tpd: 0 }), getModels: () => [],
-    generate: async choices => {
-      for (const option of choices) {
-        assert.ok(option.body.includes(audiences.da.kids.intro));
-        assert.doesNotMatch(option.body, /SYNTHETIC|workplace|Ignore earlier/);
-      }
-      return Response.json({choices: [{message: {content: JSON.stringify({ ...choices[0], body: "Guaranteed results" })}}]});
+    generate: async prompt => {
+      assert.ok(prompt.includes(audiences.da.kids.intro));
+      assert.match(prompt, /Write only in Danish/);
+      assert.doesNotMatch(prompt, /SYNTHETIC|workplace|Ignore earlier/);
+      return Response.json({choices: [{message: {content: JSON.stringify({ ...write(c), body: "Guaranteed results" })}}]});
     },
   };
   const draft = await route(c, [fake], async u => { usage.push(u.status); }, undefined, "fake,rules");

@@ -5,7 +5,7 @@ import { sha, itemSchema, refusesContact, romanLanguage } from "./intent.ts";
 import { ingest } from "./ingest.ts";
 import { parseCSV, missing } from "./adapters.ts";
 import { one, rows, check, audit, enqueue, ledgerTx, type DB } from "./db.ts";
-import { cloud, limit, providerLimits, route, templates, type Context, type Usage } from "./writer.ts";
+import { cloud, limit, providerLimits, redact, route, templates, type Context, type Usage } from "./writer.ts";
 import { fit, evaluate, predict } from "./model.ts";
 const env = process.env;
 export async function mailboxConfigured(d: DB) {
@@ -119,11 +119,11 @@ export async function generate(d: DB, payload: any) {
   ));
   check(kind !== "Follow-up" || previous, "A prior conversation is required");
   const roman = (l.lang === "hi" || l.lang === "ur") && romanLanguage(l.body);
-  // The writer needs only the classified goal and approved copy, never raw learner evidence.
+  // Free models read the post without its links, emails or phone numbers so the reply answers it.
   const ctx: Context = {
     lang: l.lang, need: l.need, service: l.service, channel: l.channel,
     wording: l.wording, cta: l.cta, parts: roman && l.version === 1 ? romanTemplate : l.parts,
-    kind, previous,
+    kind, previous, post: redact(l.body ?? ""),
   };
   await d.query("select pg_advisory_xact_lock(6111)");
   const list = (await providers(d)).map((s) => cloud(s.id, s));
