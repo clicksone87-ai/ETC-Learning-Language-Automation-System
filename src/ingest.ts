@@ -2,6 +2,7 @@ import { check, one, settings, enqueue, type DB } from "./db.ts";
 import { canonical, classify, norm, refusesContact, sha, type Item } from "./intent.ts";
 import { extract, declaredCountry, requestLink, restrictedSource, reviewDestination } from "./contacts.ts";
 import { fresh, groupPost } from "./adapters.ts";
+import { ageLimit, SOCIAL_DAYS, webEngines } from "./freshness.ts";
 // Author profiles alone cannot authorize a message.
 async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: string, child: boolean, length?: number, url?: string | null) {
   const original = x.text.slice(0, length);
@@ -54,7 +55,8 @@ async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: s
     );
   }
   // A public request with no usable posted contact is answered on the post itself.
-  const link = requestLink(url);
+  // A search engine's article, listing or help page has no author to answer, only its social posts do.
+  const link = webEngines.includes(source) && ageLimit(source, url ?? undefined) !== SOCIAL_DAYS ? null : requestLink(url);
   if (!canDraft || reviewOnly || !link || await one(d,
     // An allowed contact already has a draft and a blocked one withdraws the whole request.
     "select 1 where contact_suppressed($2) or exists(select 1 from channels where opportunity=$1 and (allowed or not needs_permission))",
