@@ -50,10 +50,17 @@ export async function dueQueries(d: DB) {
       where q.source=any($3::text[]) and not r.synthetic and r.failure is null
         and r.created>now()-interval '24 hours'
       group by q.lang,q.phrase
+    ), lang_yield as (
+      select q.lang, count(*) runs, coalesce(sum(r.qualified),0) qualified
+      from discovery_runs r join discovery_queries q on q.id=r.query_id join sources s on s.id=r.source
+      where s.kind='search' and not r.synthetic and r.created>now()-interval '14 days'
+      group by q.lang
     ), rotation as (
-      select m.*, l.last_attempt, coalesce(l.attempts,0) attempts, coalesce(t.total,0) total
+      select m.*, l.last_attempt, coalesce(l.attempts,0) attempts, coalesce(t.total,0) total,
+        coalesce(y.runs>=30 and y.qualified*100<y.runs, false) idle
       from query_metrics m left join history l using(source,lang)
       left join (select source,sum(attempts) total from history group by source) t using(source)
+      left join lang_yield y using(lang)
     )
     select distinct on(m.source) m.*,s.priority,
       case when s.kind in ('feed','page') and m.phrase='' and m.lang='und' and m.interval_min=360
@@ -73,7 +80,9 @@ export async function dueQueries(d: DB) {
     order by m.source,
      (s.kind='search' and m.total%3=0 and m.lang in ('es','pt','it','ar')) desc,
      (s.kind='search' and m.total%6=1 and m.lang='en') desc,
-     m.last_attempt asc nulls first, md5(m.source||m.lang),
+     -- A language with under one lead per hundred searches in two weeks waits three more days for its turn.
+     m.last_attempt + case when s.kind='search' and m.idle then interval '3 days' else interval '0' end asc nulls first,
+     md5(m.source||m.lang),
      -- Inside the chosen language, use two short post searches in four.
      -- Keep the remaining exam and general turns, plus all existing deferrals.
      (m.source in ('bluesky','lemmy') and m.attempts%4 in (0,1) and m.phrase=any($4::text[])) desc,
