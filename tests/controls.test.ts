@@ -438,7 +438,8 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     for (const [type,contact] of [["Email","sample@fixture.invalid"],["WhatsApp","+12025550179"],
        ["Social","https://instagram.com/synthetic_contact"],["Platform reply",url]]) {
       const grant = {...input,type,contact};
-      await act(grant);
+      // The reply on the post already exists from ingest.
+      if (type !== "Platform reply") await act(grant);
       await assert.rejects(act(grant), /already exists/);
       const h = await one(pool, "select * from channels where opportunity=$1 and channel=$2", [lead,type]);
       assert.ok(h.allowed);
