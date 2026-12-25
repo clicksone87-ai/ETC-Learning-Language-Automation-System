@@ -890,6 +890,8 @@ export function classify(
   source = "",
   // A model's second reading found a request the rules missed. Every other check still applies.
   reviewed = false,
+  // A model's second reading found no learner behind a rule match: a page, an advert or news.
+  vetoed = false,
 ) {
   // "office@..." or "english" inside a link is not evidence. Contacts still use the original text.
   const words = x.text.replace(/(?:https?:\/\/|www\.)\S+|(?<![\p{L}\p{M}\d._+-])[\p{L}\p{M}\d._+-]*@[\p{L}\p{M}\d_.-]+/giu, " ");
@@ -1014,7 +1016,7 @@ export function classify(
   const closed = source === "tenders" && !(x.replyUntil && Date.parse(x.replyUntil) > now);
   const stale = age !== null && age > limit;
   const ruled = !!exam || !!local || (!!m && signal) || venue || tender;
-  const request = ruled || reviewed;
+  const request = (ruled || reviewed) && !vetoed;
   const demand = request && (lang !== "und" || venue || tender) && !blocked && !invalid && !missingDate && !stale && !closed;
   // A venue question with no request of its own: example sentences there are not the asker's workplace.
   const venueOnly = venue && !exam && !local && !(m && signal);
@@ -1094,7 +1096,7 @@ export function classify(
             ? "Invalid or future publication date"
             : stale
               ? `Published over ${limit} days ago`
-              : "No clear learning request",
+              : vetoed ? "Not a learner request on second review" : "No clear learning request",
       ]
     : labels.filter((_, i) => flags[i]);
   if (demand && !ruled) reasons.push("Request confirmed on second review");
