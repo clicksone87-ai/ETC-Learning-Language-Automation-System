@@ -982,6 +982,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "നിങ്ങളുടെ ടീമിനായി ഇംഗ്ലീഷ്",
     "ജോലിസ്ഥലത്തെ ഇംഗ്ലീഷ്",
   ),
+  yo: localized(
+    "Ẹ n lẹ́ o!",
+    "Báwo ni!",
+    "Mo ń kọ̀wé nípa ìbéèrè yín láti mú èdè Gẹ̀ẹ́sì yín dára sí i.",
+    "Mo ń padà sí ìjíròrò wa nípa èdè Gẹ̀ẹ́sì.",
+    "Ní Evolving the Conversation, a máa ń ṣe ìdánrawò ìjíròrò lórí àwọn ipò gidi níbi iṣẹ́.",
+    "Ipò wo ni ẹ fẹ́ kọ́kọ́ dánrawò?",
+    "Ìdánrawò èdè Gẹ̀ẹ́sì",
+    "Ìfọ̀rọ̀wánilẹ́nuwò iṣẹ́ ní èdè Gẹ̀ẹ́sì",
+    "Ìgbékalẹ̀ ní èdè Gẹ̀ẹ́sì",
+    "Ìpàdé ní èdè Gẹ̀ẹ́sì",
+    "Èdè Gẹ̀ẹ́sì fún ẹgbẹ́ yín",
+    "Èdè Gẹ̀ẹ́sì níbi iṣẹ́",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1842,6 +1856,17 @@ export const audiences: Record<string, Audience> = {
     "Evolving the Conversation-ൽ സംഭാഷണത്തിലൂടെ ഇംഗ്ലീഷ് പരിശീലിപ്പിക്കുകയും അഭിപ്രായങ്ങൾ നൽകുകയും ചെയ്യുന്നു.",
     "ഇംഗ്ലീഷിനെക്കുറിച്ചുള്ള നിങ്ങളുടെ ചോദ്യത്തിന് നന്ദി.",
     "നിങ്ങളുടെ ടീമിന് ഇംഗ്ലീഷ് ഉപയോഗിക്കാൻ സഹായം ആവശ്യമാണെന്ന് കണ്ടു.",
+  ),
+  yo: audience(
+    "Èdè Gẹ̀ẹ́sì fún ọmọ yín",
+    "Mo rí i pé ẹ ń wá ẹ̀kọ́ èdè Gẹ̀ẹ́sì fún ọmọ yín.",
+    "Kí ni ọmọ yín ti lè ṣe ní èdè Gẹ̀ẹ́sì báyìí, kí sì ni ẹ fẹ́ kí ó dánrawò?",
+    "Ìmúrasílẹ̀ fún ìdánwò èdè Gẹ̀ẹ́sì",
+    "Mo rí i pé ẹ ń múra sílẹ̀ fún ìdánwò èdè Gẹ̀ẹ́sì.",
+    "Ìdánwò wo ni ẹ ń múra sílẹ̀ fún, kí sì ni ẹ fẹ́ dánrawò?",
+    "Ní Evolving the Conversation, a ń kọ́ èdè Gẹ̀ẹ́sì nípasẹ̀ ìjíròrò, a sì ń fún yín ní ìmọ̀ràn.",
+    "Ẹ ṣé fún ìbéèrè yín nípa èdè Gẹ̀ẹ́sì.",
+    "Mo rí i pé ẹgbẹ́ yín nílò ìrànlọ́wọ́ láti lo èdè Gẹ̀ẹ́sì.",
   ),
 };
 
