@@ -884,6 +884,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "Icyongereza ku itsinda ryanyu",
     "Icyongereza ku kazi",
   ),
+  mg: localized(
+    "Manao ahoana!",
+    "Salama!",
+    "Manoratra aminao aho mikasika ny fangatahanao hanatsara ny teny anglisy.",
+    "Manohy ny resaka nifanaovantsika momba ny teny anglisy aho.",
+    "Ao amin'ny Evolving the Conversation dia manazatra resaka mifototra amin'ny toe-javatra tena izy any am-piasana izahay.",
+    "Toe-javatra inona no tianao hiofanana voalohany?",
+    "Fanazarana teny anglisy",
+    "Resadresaka asa amin'ny teny anglisy",
+    "Fampisehoana amin'ny teny anglisy",
+    "Fivoriana amin'ny teny anglisy",
+    "Teny anglisy ho an'ny ekipanao",
+    "Teny anglisy any am-piasana",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1667,6 +1681,17 @@ export const audiences: Record<string, Audience> = {
     "Muri Evolving the Conversation twitoza icyongereza binyuze mu biganiro kandi dutanga inama.",
     "Murakoze ku kibazo cyanyu ku cyongereza.",
     "Nabonye ko itsinda ryanyu rikeneye ubufasha mu gukoresha icyongereza.",
+  ),
+  mg: audience(
+    "Teny anglisy ho an'ny zanakao",
+    "Hitako fa mitady lesona teny anglisy ho an'ny zanakao ianao.",
+    "Inona no efa vitan'ny zanakao amin'ny teny anglisy, ary inona no tianao hiofanany?",
+    "Fiomanana amin'ny fanadinana teny anglisy",
+    "Hitako fa miomana amin'ny fanadinana teny anglisy ianao.",
+    "Fanadinana inona no iomananao, ary inona no tianao hiofanana?",
+    "Ao amin'ny Evolving the Conversation dia manazatra teny anglisy amin'ny alalan'ny resaka izahay ary manome hevitra.",
+    "Misaotra amin'ny fanontanianao momba ny teny anglisy.",
+    "Hitako fa mila fanampiana amin'ny fampiasana teny anglisy ny ekipanao.",
   ),
 };
 

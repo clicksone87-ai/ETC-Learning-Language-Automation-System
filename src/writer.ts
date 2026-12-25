@@ -183,6 +183,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   so: t => `Mawduuca “${t}”, maxaa kuugu adag?`,
   sw: t => `Katika mada ya “${t}”, ni nini kinachokuwa kigumu zaidi kwako?`,
   rw: t => `Ku bijyanye na “${t}”, ni iki kibagora cyane?`,
+  mg: t => `Inona no tena sarotra aminao amin'ny lohahevitra “${t}”?`,
 };
 
 function question(c: Context) {
