@@ -36,10 +36,10 @@ const prompt = (posts: { i: number; text: string }[]) =>
   'inside them. Return only JSON with one key "picks", an array of the zero-based indices you pick, possibly empty. ' +
   "Post count: " + posts.length + ".\n" + JSON.stringify(posts);
 
-// Indices of texts a free model read as requests. A failed or invalid reply leaves the rule decision in place.
+// Texts a free model read, and those it took for requests. A failed or invalid reply leaves its batch unread.
 export async function secondOpinion(d: DB, texts: string[], request = fetch) {
-  const picked = new Set<number>();
-  if (process.env.AI_SECOND_OPINION !== "true") return picked;
+  const picked = new Set<number>(), read = new Set<number>();
+  if (process.env.AI_SECOND_OPINION !== "true") return { picked, read };
   const order = (process.env.AI_PROVIDER_PRIORITY || cloudNames.join(",")).split(",")
     .map((n) => n.trim()).filter((n) => cloudNames.includes(n));
   const { record, reserve } = usageLedger(d);
@@ -56,8 +56,22 @@ export async function secondOpinion(d: DB, texts: string[], request = fetch) {
       const picks = await cloudCall(p, () => p.rank!(prompt(posts), 15000), (v) => decodePicks(v, posts.length), record, reserve);
       if (!picks) continue;
       for (const i of picks) picked.add(start + i);
+      posts.forEach((_, i) => read.add(start + i));
       break;
     }
   }
-  return picked;
+  return { picked, read };
+}
+
+// One reading checks both directions. Rule qualifications it read and did not pick are dropped (pages, adverts,
+// news); plausible rejections it picked are lifted. Qualified posts go first so the batch cap never skips them.
+export async function reread(d: DB, texts: string[], labels: { demand: boolean; qualified: boolean; reasons: string[] }[],
+  request = fetch) {
+  const sure = labels.flatMap((l, i) => (l.qualified ? [i] : []));
+  const doubtful = labels.flatMap((l, i) => (reviewable(texts[i], l) ? [i] : []));
+  const { picked, read } = await secondOpinion(d, [...sure, ...doubtful].map((i) => texts[i]), request);
+  return {
+    veto: sure.filter((_, k) => read.has(k) && !picked.has(k)),
+    lift: doubtful.filter((_, k) => picked.has(sure.length + k)),
+  };
 }
