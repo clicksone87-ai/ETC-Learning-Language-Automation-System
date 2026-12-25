@@ -1,7 +1,7 @@
 import { emailAddress, requestLink, reviewDestination, safeProfile } from "./contacts.ts";
 import { z } from "zod";
 import { romanTemplate } from "./locales.ts";
-import { sha, itemSchema, refusesContact, romanLanguage } from "./intent.ts";
+import { sha, itemSchema, norm, refusesContact, romanLanguage } from "./intent.ts";
 import { ingest } from "./ingest.ts";
 import { parseCSV, missing } from "./adapters.ts";
 import { one, rows, check, audit, enqueue, ledgerTx, type DB } from "./db.ts";
@@ -100,12 +100,17 @@ export function usageLedger(d: DB) {
   };
   return { record, reserve: (u: Usage) => ledgerTx(conn => insertUsage(conn, u)) };
 }
-// The writer read the whole post and found no learner, so the lead leaves the list and its drafts are withdrawn.
-async function notLearner(d: DB, lead: number) {
+// A lead that is no learner or repeats one leaves the list and its drafts are withdrawn.
+async function withdraw(d: DB, lead: number, reason: string) {
   await d.query("update opportunities set qualified=false,stage='Archived' where id=$1 and removed_at is null and stage not in ('Suppressed','Not interested')", [lead]);
   await d.query("update communication_drafts set status='Revoked' where opportunity=$1 and status in ('Pending','Approved')", [lead]);
-  await audit(d, "Not a learner request when drafting", lead, "worker");
+  await audit(d, reason, lead, "worker");
 }
+// Search snippets paste one request onto several posts, and some posts come back under many links.
+export const wordRuns = (text: string) => {
+  const w = norm(text).split(" ").filter(Boolean);
+  return new Set(w.slice(9).map((_, i) => w.slice(i, i + 10).join(" ")));
+};
 export async function generate(d: DB, payload: any, wait = false) {
   const { lead, channelId, kind } = payload;
   await d.query("select id from opportunities where id=$1 for update", [lead]);
@@ -120,6 +125,11 @@ export async function generate(d: DB, payload: any, wait = false) {
     "A genuine request, active service and a contact for this channel are required",
   );
   check(reviewDestination(l), "Contact unavailable");
+  // Ten words in a row that a drafted lead already has mean the same request. Owner entries keep form wording.
+  const runs = ["manual", "inbound", "owned"].includes(l.source) ? new Set<string>() : wordRuns(l.body ?? "");
+  if (runs.size) for (const o of await rows(d, `select l.body from leads l where l.id<>$1 and l.synthetic=$2 and l.created>now()-interval '14 days'
+    and exists(select 1 from communication_drafts c where c.opportunity=l.id and c.status in ('Pending','Approved'))`, [lead, l.synthetic]))
+    if ([...wordRuns(o.body ?? "")].some((r) => runs.has(r))) return withdraw(d, lead, "Same request as an earlier lead");
   const previous = !!(await one(
     d,
     "select 1 from communication_events where opportunity=$1 and kind in ('Contacted','Replied')",
@@ -159,7 +169,7 @@ export async function generate(d: DB, payload: any, wait = false) {
     undefined,
     reserve,
   );
-  if (draft.learner === false) return notLearner(d, lead);
+  if (draft.learner === false) return withdraw(d, lead, "Not a learner request when drafting");
   // While a free model is set up, a post no model has read waits for one instead of getting template copy.
   if (wait && ["rules", "local"].includes(draft.provider) && list.some((p) => p.validateConfiguration()))
     throw Error("AI writer busy");

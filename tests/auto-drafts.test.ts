@@ -114,3 +114,27 @@ test("SYNTHETIC an advert the AI writer flags is archived and a post no model ha
     process.env = env;
   }
 });
+
+test("SYNTHETIC a request found again under another link is not drafted twice", async () => {
+  await migrate();
+  const post = (text: string) => ({
+    synthetic: true,
+    published: new Date().toISOString(),
+    url: "https://reddit.com/r/IELTS/comments/" + randomUUID().slice(0, 8) + "/synthetic_request",
+    text: "SYNTHETIC. " + text,
+  });
+  const ask = "I am preparing for the IELTS general training test for a working holiday visa and I need a teacher";
+  await assert.rejects(tx(async (d) => {
+    const first = await ingest(d, "serpapi", [post(ask)]);
+    // A search snippet glued the same request onto someone else's post.
+    const again = await ingest(d, "duckduckgo", [post("Lost a blue umbrella at the market yesterday ... " + ask)]);
+    const reply = (lead: number) => one(d, "select id from channels where opportunity=$1 and channel='Platform reply'", [lead]);
+    const [a, b] = [await reply(first.id), await reply(again.id)];
+    assert.ok(a && b && first.id !== again.id);
+    assert.ok((await generate(d, { lead: first.id, channelId: a.id, kind: "Short" }))?.id);
+    assert.equal(await generate(d, { lead: again.id, channelId: b.id, kind: "Short" }), undefined);
+    assert.equal((await one(d, "select stage from opportunities where id=$1", [again.id])).stage, "Archived");
+    assert.ok(await one(d, "select 1 from audit_logs where action='Same request as an earlier lead' and ref=$1", [String(again.id)]));
+    throw Error("SYNTHETIC rollback");
+  }), /SYNTHETIC rollback/);
+});
