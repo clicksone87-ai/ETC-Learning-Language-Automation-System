@@ -74,7 +74,7 @@ test("SYNTHETIC Groq ranking uses a strict schema and a refill timer is not a ra
   }
   await p.generate("SYNTHETIC");
   assert.equal(body.response_format.json_schema.name,"draft");
-  assert.deepEqual(body.response_format.json_schema.schema.required,["subject","body"]);
+  assert.deepEqual(body.response_format.json_schema.schema.required,["learner","subject","body"]);
   assert.equal(body.max_completion_tokens,1600);
 });
 
