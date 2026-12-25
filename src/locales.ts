@@ -842,6 +842,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "ለቡድንዎ እንግሊዝኛ",
     "በሥራ ቦታ እንግሊዝኛ",
   ),
+  so: localized(
+    "Asalaamu calaykum!",
+    "Iska warran!",
+    "Waxaan kuu soo qorayaa codsigaaga ku saabsan horumarinta af-Ingiriisigaaga.",
+    "Waxaan dib ugu soo laabanayaa wadahadalkeennii ku saabsanaa af-Ingiriisiga.",
+    "Evolving the Conversation, waxaan ku celcelinnaa wadahadallo ku saleysan xaaladaha dhabta ah ee shaqada.",
+    "Xaaladdee ayaad jeclaan lahayd inaad marka hore ku tababarato?",
+    "Tababarka af-Ingiriisiga",
+    "Waraysiyada shaqada ee af-Ingiriisiga",
+    "Soo bandhigyada af-Ingiriisiga",
+    "Shirarka af-Ingiriisiga",
+    "Af-Ingiriisi kooxdaada",
+    "Af-Ingiriisiga shaqada",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1592,6 +1606,17 @@ export const audiences: Record<string, Audience> = {
     "በEvolving the Conversation እንግሊዝኛን በውይይት እንለማመዳለን፤ አስተያየትም እንሰጣለን።",
     "ስለ እንግሊዝኛ ላቀረቡት ጥያቄ እናመሰግናለን።",
     "ቡድንዎ እንግሊዝኛን ለመጠቀም እገዛ እንደሚፈልግ አይቻለሁ።",
+  ),
+  so: audience(
+    "Af-Ingiriisi ilmahaaga",
+    "Waxaan arkay inaad ilmahaaga u raadinayso casharro af-Ingiriisi ah.",
+    "Maxaa ilmahaagu hadda ku samayn karaa af-Ingiriisiga, maxaadse jeclaan lahayd inuu ku tababarto?",
+    "U diyaargarowga imtixaanka af-Ingiriisiga",
+    "Waxaan arkay inaad u diyaar garoobayso imtixaan af-Ingiriisi ah.",
+    "Imtixaankee ayaad u diyaar garoobaysaa, maxaadse jeclaan lahayd inaad ku tababarato?",
+    "Evolving the Conversation, waxaan af-Ingiriisiga ku tababarannaa wadahadal, waxaanan bixinnaa talo.",
+    "Waad ku mahadsan tahay su'aashaada ku saabsan af-Ingiriisiga.",
+    "Waxaan arkay in kooxdaadu u baahan tahay caawimaad ku saabsan isticmaalka af-Ingiriisiga.",
   ),
 };
 

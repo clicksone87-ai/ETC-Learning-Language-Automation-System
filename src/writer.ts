@@ -180,6 +180,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   tl: t => `Sa paksang “${t}”, ano ang pinakamahirap para sa iyo?`,
   he: t => `מה הכי קשה לך בנושא „${t}”?`,
   am: t => `በ“${t}” ርዕስ ላይ በጣም የሚከብድዎት ምንድን ነው?`,
+  so: t => `Mawduuca “${t}”, maxaa kuugu adag?`,
 };
 
 function question(c: Context) {
