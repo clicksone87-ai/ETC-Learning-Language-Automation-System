@@ -82,7 +82,7 @@ test("SYNTHETIC learner with no posted contact gets a reply on the post unless i
   }), /SYNTHETIC rollback/);
 });
 
-test("SYNTHETIC an advert the AI writer flags is archived with no draft", async () => {
+test("SYNTHETIC an advert the AI writer flags is archived and a post no model has read waits for one", async () => {
   await migrate();
   const original = globalThis.fetch, env = { ...process.env };
   Object.assign(process.env, { AI_FREE_ONLY: "true", CONFIRMED_FREE_PROVIDERS: "mistral", AI_PROVIDER_PRIORITY: "mistral,rules",
@@ -100,6 +100,13 @@ test("SYNTHETIC an advert the AI writer flags is archived with no draft", async 
       assert.deepEqual(await one(d, "select qualified,stage from opportunities where id=$1", [lead]), { qualified: false, stage: "Archived" });
       assert.equal(await one(d, "select 1 from communication_drafts where opportunity=$1", [lead]), undefined);
       assert.ok(await one(d, "select 1 from audit_logs where action='Not a learner request when drafting' and ref=$1", [String(lead)]));
+      // While every model rests, the post waits instead of getting template copy. Past the wait it gets the template.
+      await d.query("insert into quota_windows(provider,until_at) values('mistral',now()+interval '1 hour') on conflict(provider) do update set until_at=excluded.until_at");
+      const next = await learner(d);
+      const other = await one(d, "select id from channels where opportunity=$1 and allowed and channel='Email'", [next.id]);
+      await assert.rejects(generate(d, { lead: next.id, channelId: other.id, kind: "Medium" }, true), /AI writer busy/);
+      const draft = await generate(d, { lead: next.id, channelId: other.id, kind: "Medium" });
+      assert.equal((await one(d, "select provider from communication_drafts where id=$1", [draft!.id])).provider, "rules");
       throw Error("SYNTHETIC rollback");
     }), /SYNTHETIC rollback/);
   } finally {

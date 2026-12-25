@@ -285,7 +285,8 @@ export async function execute(get = safeGet, queues?: string[]) {
       } else if (job.queue === "training") await train(d, job.payload.run);
       else if (job.queue === "writing") {
         await d.query("select pg_advisory_xact_lock(6124)");
-        await generate(d, job.payload);
+        await generate(d, job.payload, process.env.AI_WRITER_REQUIRED === "true" &&
+          Date.now() - +new Date(job.created) < 12 * 3600000);
         await d.query("select pg_notify('leads',$1)", [String(job.payload.lead)]);
       } else if (job.queue === "gmail") {
         await d.query("select pg_advisory_xact_lock(6124)");
@@ -313,6 +314,12 @@ export async function execute(get = safeGet, queues?: string[]) {
     });
   } catch (e) {
     const msg = (e as Error).message;
+    // A draft waiting for a free model is not a failure either. It tries again when quotas may have reset.
+    if (msg === "AI writer busy") {
+      await pool.query("update worker_jobs set state='ready',attempts=attempts-1,run_at=now()+interval '15 minutes',error=$2 where id=$1",
+        [job.id, msg]);
+      return true;
+    }
     // A pacing skip is not a failure: no run slot, no failure count, retry in two hours.
     if (msg === "Source paced" && job.source) {
       await tx(async (d) => {

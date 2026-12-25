@@ -106,7 +106,7 @@ async function notLearner(d: DB, lead: number) {
   await d.query("update communication_drafts set status='Revoked' where opportunity=$1 and status in ('Pending','Approved')", [lead]);
   await audit(d, "Not a learner request when drafting", lead, "worker");
 }
-export async function generate(d: DB, payload: any) {
+export async function generate(d: DB, payload: any, wait = false) {
   const { lead, channelId, kind } = payload;
   await d.query("select id from opportunities where id=$1 for update", [lead]);
   const l = await one(
@@ -160,6 +160,9 @@ export async function generate(d: DB, payload: any) {
     reserve,
   );
   if (draft.learner === false) return notLearner(d, lead);
+  // While a free model is set up, a post no model has read waits for one instead of getting template copy.
+  if (wait && ["rules", "local"].includes(draft.provider) && list.some((p) => p.validateConfiguration()))
+    throw Error("AI writer busy");
   const row = await one(
     d,
     "insert into communication_drafts(opportunity,channel_id,kind,provider,subject,body,version) values($1,$2,$3,$4,$5,$6,$7) returning id",
