@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pool, migrate, one, tx } from "../src/db.ts";
 import { adapter, fresh } from "../src/adapters.ts";
-import { cloud, cloudCall, type Usage } from "../src/writer.ts";
+import { cloud, cloudCall, retryHint, type Usage } from "../src/writer.ts";
 import { ballot, decodeVotes, planners, rankBatch } from "../src/query-plan.ts";
 import { library } from "../src/intent.ts";
 import { providers } from "../src/workflow.ts";
@@ -99,6 +99,10 @@ test("SYNTHETIC a model at its limit rests while the next model of the provider 
   const q=cloud("groq",{rpm:0,rpd:0,tpm:0,tpd:0},async ()=>new Response(null,{status:429}));
   assert.equal((await q.rank!("SYNTHETIC")).status,429);
   assert.equal(q.health(),false);
+  // A minute limit rests a model for seconds and a daily limit for hours.
+  assert.equal(await retryHint(Response.json({error:{details:[{"@type":"type.googleapis.com/google.rpc.RetryInfo",retryDelay:"77706.5s"}]}},{status:429})),77706500);
+  assert.equal(await retryHint(new Response(null,{status:429,headers:{"retry-after":"6"}})),6000);
+  assert.equal(await retryHint(new Response("not json",{status:503})),0);
   process.env.GROQ_MODEL="synthetic-a,bad..model";
   assert.equal(cloud("groq",{rpm:0,rpd:0,tpm:0,tpd:0}).validateConfiguration(),false);
 });

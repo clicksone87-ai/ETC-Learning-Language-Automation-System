@@ -402,6 +402,12 @@ export function limit(name: string, key: string) {
 }
 // Each free model has its own quota. A model that hits its limit rests while the next one answers.
 const resting = new Map<string, number>();
+// Gemini puts its wait in the error body: seconds for a minute limit and hours for a daily one.
+export async function retryHint(res: Response) {
+  const body: any = await res.clone().json().catch(() => undefined);
+  return delay(res.headers.get("retry-after") ??
+    body?.error?.details?.find?.((x: any) => typeof x?.retryDelay === "string")?.retryDelay ?? null);
+}
 export function cloud(name: string, state: State, request = fetch): Provider {
   const prefix = name.toUpperCase(),
     key = env[prefix + "_API_KEY"],
@@ -481,8 +487,8 @@ export function cloud(name: string, state: State, request = fetch): Provider {
       redirect: "error",
     });
     if ((res.status !== 429 && res.status !== 503) || models.length < 2) return res;
-    resting.set(name + " " + model, Date.now() + Math.max(60000,
-      delay(res.headers.get("retry-after")) || (res.status === 429 ? 600000 : 0)));
+    resting.set(name + " " + model, Date.now() + Math.max(15000,
+      (await retryHint(res)) || (res.status === 429 ? 600000 : 60000)));
     // The last model reports the limit so the provider waits as before.
     if (!ready()) return res;
     await res.body?.cancel();
