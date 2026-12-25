@@ -786,6 +786,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "ភាសាអង់គ្លេសសម្រាប់ក្រុមរបស់អ្នក",
     "ភាសាអង់គ្លេសនៅកន្លែងធ្វើការ",
   ),
+  ms: localized(
+    "Selamat sejahtera!",
+    "Hai!",
+    "Saya menulis berkenaan permintaan anda untuk memperbaik Bahasa Inggeris.",
+    "Saya ingin menyambung perbualan kita tentang Bahasa Inggeris.",
+    "Di Evolving the Conversation, kami berlatih perbualan berdasarkan situasi sebenar di tempat kerja.",
+    "Situasi apakah yang ingin anda latih dahulu?",
+    "Latihan Bahasa Inggeris",
+    "Temu duga kerja dalam Bahasa Inggeris",
+    "Pembentangan dalam Bahasa Inggeris",
+    "Mesyuarat dalam Bahasa Inggeris",
+    "Bahasa Inggeris untuk pasukan anda",
+    "Bahasa Inggeris di tempat kerja",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1492,6 +1506,17 @@ export const audiences: Record<string, Audience> = {
     "នៅ Evolving the Conversation យើងហាត់ភាសាអង់គ្លេសតាមរយៈការសន្ទនា និងផ្តល់មតិកែលម្អ។",
     "សូមអរគុណចំពោះសំណួររបស់អ្នកអំពីភាសាអង់គ្លេស។",
     "ខ្ញុំឃើញថាក្រុមរបស់អ្នកត្រូវការជំនួយក្នុងការប្រើភាសាអង់គ្លេស។",
+  ),
+  ms: audience(
+    "Bahasa Inggeris untuk anak anda",
+    "Saya lihat anda mencari kelas Bahasa Inggeris untuk anak anda.",
+    "Apakah yang sudah boleh dilakukan oleh anak anda dalam Bahasa Inggeris, dan apakah yang anda mahu dia latih?",
+    "Persediaan untuk peperiksaan Bahasa Inggeris",
+    "Saya lihat anda sedang membuat persediaan untuk peperiksaan Bahasa Inggeris.",
+    "Peperiksaan apakah yang anda sediakan, dan apakah yang ingin anda latih?",
+    "Di Evolving the Conversation, kami berlatih Bahasa Inggeris melalui perbualan dan memberi maklum balas.",
+    "Terima kasih atas soalan anda tentang Bahasa Inggeris.",
+    "Saya lihat pasukan anda memerlukan bantuan menggunakan Bahasa Inggeris.",
   ),
 };
 
