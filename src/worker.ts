@@ -22,7 +22,7 @@ import { actorSources, adapter, missing, safeGet, fresh } from "./adapters.ts";
 import { ingest } from "./ingest.ts";
 import { reread } from "./review.ts";
 import { enrich } from "./reader.ts";
-import { train, generate, approvedEmail } from "./workflow.ts";
+import { train, generate, approvedDraft } from "./workflow.ts";
 import { gmailReady, saveDraft } from "./gmail.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
@@ -290,11 +290,11 @@ export async function execute(get = safeGet, queues?: string[]) {
       } else if (job.queue === "gmail") {
         await d.query("select pg_advisory_xact_lock(6124)");
         const id = job.payload.draft;
-        const m = await approvedEmail(d, id);
+        const m = await approvedDraft(d, id);
         if (m?.gmail_state === "Queued") {
           try {
             if (!gmailReady()) throw Error("Gmail unavailable");
-            await saveDraft(m.contact_ref, m.subject, m.body, id);
+            await saveDraft(m.to, m.subject, m.body, id);
             await d.query(
               "update communication_drafts set gmail_state='In Gmail',gmail_error=null where id=$1", [id],
             );

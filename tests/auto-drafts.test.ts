@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { migrate, one, pool, tx } from "../src/db.ts";
 import { ingest } from "../src/ingest.ts";
-import { generate } from "../src/workflow.ts";
+import { approvedDraft, generate } from "../src/workflow.ts";
 
 after(() => pool.end());
 Object.assign(process.env, {
@@ -52,6 +52,21 @@ test("SYNTHETIC learner with no posted contact gets a reply on the post unless i
     assert.ok(await one(d, "select 1 from worker_jobs where queue='writing' and key=$1", ["post:" + reply.id]));
     const draft = await generate(d, { lead, channelId: reply.id, kind: "Short" });
     assert.equal((await one(d, "select status from communication_drafts where id=$1", [draft.id])).status, "Approved");
+    assert.equal(await approvedDraft(d, draft.id), undefined); // synthetic drafts never reach a mailbox
+    // Rolled back below: a real lead's reply goes to Gmail with no recipient and the post on top.
+    await d.query("update opportunities set synthetic=false where id=$1", [lead]);
+    const saved = await approvedDraft(d, draft.id);
+    assert.deepEqual([saved?.to, saved?.subject], ["", "Reply on reddit.com · Lessons"]);
+    assert.ok(saved?.body.startsWith(item.url + "\n\n"));
+
+    const chat = await ingest(d, "manual", [post("I want to start English speaking practice with a teacher. WhatsApp +52 55 1234 5678")]);
+    const whatsapp = await one(d, "select id from channels where opportunity=$1 and allowed and channel='WhatsApp'", [chat.id]);
+    assert.equal(await one(d, "select 1 from channels where opportunity=$1 and channel='Platform reply'", [chat.id]), undefined);
+    const message = await generate(d, { lead: chat.id, channelId: whatsapp.id, kind: "Short" });
+    await d.query("update opportunities set synthetic=false where id=$1", [chat.id]);
+    const copy = await approvedDraft(d, message.id);
+    assert.deepEqual([copy?.to, copy?.subject], ["", "WhatsApp message · Lessons"]);
+    assert.ok(copy?.body.startsWith("https://wa.me/525512345678\n\n"));
 
     const declined = await ingest(d, "manual", [post("I need help with English pronunciation, any teacher? Please do not message me, just comment.")]);
     assert.equal(await one(d, "select 1 from contact_channels where opportunity=$1", [declined.id]), undefined);

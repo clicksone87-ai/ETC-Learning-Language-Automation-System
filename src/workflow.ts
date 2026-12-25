@@ -221,17 +221,21 @@ export const dataset = (d: DB, n: number) =>
     [n],
   );
 // One approval and permission check for retries, saving and logging. Locked while Drafts is checked.
-export async function approvedEmail(d: DB, draft: number) {
-  const email = await one(d, `select c.subject,r.correction as body,h.contact_ref,c.gmail_state,l.source,l.body request_body,l.need,l.url
+export async function approvedDraft(d: DB, draft: number) {
+  const m = await one(d, `select c.subject,r.correction as body,h.channel,h.contact_ref,c.gmail_state,l.source,l.body request_body,l.need,l.url
     from communication_drafts c join communication_reviews r on r.draft=c.id and r.decision='Approved'
     join channels h on h.id=c.channel_id and h.opportunity=c.opportunity
     join leads l on l.id=c.opportunity join valid_services k on k.id=l.service
-    where c.id=$1 and c.status='Approved' and h.channel='Email' and h.allowed
+    where c.id=$1 and c.status='Approved' and h.allowed
     and l.qualified and l.contactable and not l.synthetic and l.contacted_at is null for update of c`, [draft]);
-  if (!email || !reviewDestination({ ...email, body: email.request_body })) return;
-  return { subject: email.subject, body: email.body, contact_ref: email.contact_ref, gmail_state: email.gmail_state };
+  if (!m || !reviewDestination({ ...m, body: m.request_body })) return;
+  if (m.channel === "Email") return { to: m.contact_ref, subject: m.subject, body: m.body, gmail_state: m.gmail_state };
+  // Other drafts have no recipient. The link on top opens the chat, profile or post to paste into.
+  const link = m.channel === "WhatsApp" ? "https://wa.me/" + m.contact_ref.replace(/\D/g, "") : m.contact_ref;
+  const where = m.channel === "Platform reply" ? "Reply on " + new URL(m.contact_ref).hostname : m.channel + " message";
+  return { to: "", subject: where + " · " + m.need, body: link + "\n\n" + m.body, gmail_state: m.gmail_state };
 }
-// Approved emails are queued for Gmail Drafts. Nothing is ever sent from here.
+// Approved drafts are queued for Gmail Drafts. Nothing is ever sent from here.
 async function decide(d: DB, draft: number, lead: number, decision: "Approved" | "Rejected", body: string) {
   // A writer may have waited for a provider while permission or a deadline changed.
   if (decision === "Approved") {
@@ -246,7 +250,7 @@ async function decide(d: DB, draft: number, lead: number, decision: "Approved" |
   await d.query("insert into communication_reviews(draft,decision,correction) values($1,$2,$3)", [draft, decision, body]);
   await d.query("update communication_drafts set status=$2 where id=$1", [draft, decision]);
   await d.query("update opportunities set stage=$2 where id=$1", [lead, decision === "Approved" ? "Approved" : "Review"]);
-  if (decision === "Approved" && await approvedEmail(d, draft)) {
+  if (decision === "Approved" && await approvedDraft(d, draft)) {
     const ready = await mailboxConfigured(d);
     await d.query("update communication_drafts set gmail_state=$2,gmail_error=null where id=$1",
       [draft, ready ? "Queued" : "Not connected"]);
@@ -822,7 +826,7 @@ export async function action(d: DB, a: any) {
     }
     case "gmailSent": {
       const draft = id.parse(a.id);
-      check((await approvedEmail(d, draft))?.gmail_state === "In Gmail", "No approved Gmail draft");
+      check((await approvedDraft(d, draft))?.gmail_state === "In Gmail", "No approved Gmail draft");
       const row = await one(
         d,
         "update communication_drafts set gmail_state='Sent',status='Logged' where id=$1 and gmail_state='In Gmail' returning opportunity",
@@ -843,7 +847,7 @@ export async function action(d: DB, a: any) {
     case "gmailRetry": {
       const draft = id.parse(a.id);
       check(await mailboxConfigured(d), "Connect Gmail first");
-      check(await approvedEmail(d, draft), "Approval or permission changed");
+      check(await approvedDraft(d, draft), "Approval or permission changed");
       check(
         await one(
           d,
