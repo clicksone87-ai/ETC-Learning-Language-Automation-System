@@ -187,6 +187,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   ha: t => `Game da “${t}”, me ya fi muku wahala?`,
   mr: t => `“${t}” मध्ये तुम्हाला सर्वात जास्त अवघड काय वाटते?`,
   gu: t => `“${t}” માં તમને સૌથી વધુ મુશ્કેલી શેમાં પડે છે?`,
+  pa: t => `“${t}” ਵਿੱਚ ਤੁਹਾਨੂੰ ਸਭ ਤੋਂ ਵੱਧ ਮੁਸ਼ਕਲ ਕਿਸ ਗੱਲ ਵਿੱਚ ਆਉਂਦੀ ਹੈ?`,
 };
 
 function question(c: Context) {
