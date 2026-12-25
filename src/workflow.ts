@@ -100,6 +100,12 @@ export function usageLedger(d: DB) {
   };
   return { record, reserve: (u: Usage) => ledgerTx(conn => insertUsage(conn, u)) };
 }
+// The writer read the whole post and found no learner, so the lead leaves the list and its drafts are withdrawn.
+async function notLearner(d: DB, lead: number) {
+  await d.query("update opportunities set qualified=false,stage='Archived' where id=$1 and removed_at is null and stage not in ('Suppressed','Not interested')", [lead]);
+  await d.query("update communication_drafts set status='Revoked' where opportunity=$1 and status in ('Pending','Approved')", [lead]);
+  await audit(d, "Not a learner request when drafting", lead, "worker");
+}
 export async function generate(d: DB, payload: any) {
   const { lead, channelId, kind } = payload;
   await d.query("select id from opportunities where id=$1 for update", [lead]);
@@ -153,6 +159,7 @@ export async function generate(d: DB, payload: any) {
     undefined,
     reserve,
   );
+  if (draft.learner === false) return notLearner(d, lead);
   const row = await one(
     d,
     "insert into communication_drafts(opportunity,channel_id,kind,provider,subject,body,version) values($1,$2,$3,$4,$5,$6,$7) returning id",

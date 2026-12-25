@@ -81,3 +81,29 @@ test("SYNTHETIC learner with no posted contact gets a reply on the post unless i
     throw Error("SYNTHETIC rollback");
   }), /SYNTHETIC rollback/);
 });
+
+test("SYNTHETIC an advert the AI writer flags is archived with no draft", async () => {
+  await migrate();
+  const original = globalThis.fetch, env = { ...process.env };
+  Object.assign(process.env, { AI_FREE_ONLY: "true", CONFIRMED_FREE_PROVIDERS: "mistral", AI_PROVIDER_PRIORITY: "mistral,rules",
+    AI_LIMIT_MODE: "provider", MISTRAL_API_KEY: "synthetic", MISTRAL_MODEL: "synthetic-" + randomUUID() });
+  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '{"learner":false,"subject":"","body":""}' } }] });
+  const learner = (d: Parameters<typeof generate>[0]) => ingest(d, "manual", [{ synthetic: true, published: new Date().toISOString(),
+    text: "SYNTHETIC. I want to improve my spoken English. Can anyone help me? Email me at " + randomUUID() + "@fixture.invalid" }]);
+  try {
+    // The reservation test leaves this provider cooling down. The ledger writes its window outside the test transaction.
+    await pool.query("delete from quota_windows where provider='mistral'");
+    await assert.rejects(tx(async (d) => {
+      const { id: lead } = await learner(d);
+      const channel = await one(d, "select id from channels where opportunity=$1 and allowed and channel='Email'", [lead]);
+      assert.equal(await generate(d, { lead, channelId: channel.id, kind: "Medium" }), undefined);
+      assert.deepEqual(await one(d, "select qualified,stage from opportunities where id=$1", [lead]), { qualified: false, stage: "Archived" });
+      assert.equal(await one(d, "select 1 from communication_drafts where opportunity=$1", [lead]), undefined);
+      assert.ok(await one(d, "select 1 from audit_logs where action='Not a learner request when drafting' and ref=$1", [String(lead)]));
+      throw Error("SYNTHETIC rollback");
+    }), /SYNTHETIC rollback/);
+  } finally {
+    globalThis.fetch = original;
+    process.env = env;
+  }
+});
