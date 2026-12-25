@@ -21,15 +21,16 @@ export function message(
   subject: string,
   body: string,
 ) {
+  // An empty recipient saves a draft the owner copies into the post, profile or chat it links to.
   if (
     !address.safeParse(from).success ||
-    !address.safeParse(to).success ||
+    (to !== "" && !address.safeParse(to).success) ||
     /[\x00-\x1f\x7f]/.test(subject)
   )
     throw Error("Invalid header");
   return [
     "From: " + from,
-    "To: " + to,
+    ...(to ? ["To: " + to] : []),
     "Subject: " + encodedSubject(subject),
     "MIME-Version: 1.0",
     "Content-Type: text/plain; charset=UTF-8",

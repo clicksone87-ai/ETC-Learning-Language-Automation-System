@@ -256,6 +256,9 @@ test("SYNTHETIC Gmail rejects additional recipients and folds multilingual subje
   assert.throws(() =>
     message(from, to, "Subject\r\nBcc: second@example.org", "Body"),
   );
+  const reply = message(from, "", "Reply on reddit.com", "https://reddit.com/r/x/comments/1\n\nHola");
+  assert.ok(reply.startsWith("From: " + from + "\r\nSubject: ") && !/^To:/m.test(reply));
+  assert.throws(() => message(from, " ", "Subject", "Body"));
   const subject = "Práctica en inglés 面接 ".repeat(4);
   const raw = message(from, to, subject, "Hola");
   const words = Array.from(raw.matchAll(/=\?UTF-8\?B\?([\w+/=]+)\?=/g));
