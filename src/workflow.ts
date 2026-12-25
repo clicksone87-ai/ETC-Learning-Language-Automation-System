@@ -109,7 +109,8 @@ async function withdraw(d: DB, lead: number, reason: string) {
 // Search snippets paste one request onto several posts, and some posts come back under many links.
 export const wordRuns = (text: string) => {
   const w = norm(text).split(" ").filter(Boolean);
-  return new Set(w.slice(9).map((_, i) => w.slice(i, i + 10).join(" ")));
+  // Fourteen words. Different people share stock sentences such as "I need an English teacher for my job interview".
+  return new Set(w.slice(13).map((_, i) => w.slice(i, i + 14).join(" ")));
 };
 export async function generate(d: DB, payload: any, wait = false) {
   const { lead, channelId, kind } = payload;
@@ -125,7 +126,7 @@ export async function generate(d: DB, payload: any, wait = false) {
     "A genuine request, active service and a contact for this channel are required",
   );
   check(reviewDestination(l), "Contact unavailable");
-  // Ten words in a row that a drafted lead already has mean the same request. Owner entries keep form wording.
+  // A run of words a drafted lead already has means the same request. Owner entries keep form wording.
   const runs = ["manual", "inbound", "owned"].includes(l.source) ? new Set<string>() : wordRuns(l.body ?? "");
   if (runs.size) for (const o of await rows(d, `select l.body from leads l where l.id<>$1 and l.synthetic=$2 and l.created>now()-interval '14 days'
     and exists(select 1 from communication_drafts c where c.opportunity=l.id and c.status in ('Pending','Approved'))`, [lead, l.synthetic]))
