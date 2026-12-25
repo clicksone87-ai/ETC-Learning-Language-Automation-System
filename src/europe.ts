@@ -376,6 +376,14 @@ export const european: Language[] = [
     wants: ["Mo fẹ́ kọ́ èdè Gẹ̀ẹ́sì", "ẹ̀kọ́ èdè Gẹ̀ẹ́sì lórí ayélujára", "àpù láti kọ́ èdè Gẹ̀ẹ́sì"],
     marker: /\benglish\b/,
   },
+  {
+    seed: ["zu", "Zulu", "Ngifuna", "singisi", "uthisha wesiNgisi", "isifundo sesiNgisi somsebenzi", "izifundo zesiNgisi zenhlolokhono yomsebenzi"],
+    exam: "Ngifuna uthisha wokulungiselela i-IELTS",
+    request: /\b(?:ngifuna|sifuna|ngidinga|sidinga|ngicela|ngiyacela|ngibheka|sibheka|ngingathanda|ningangisiza)\b/, goal: /\b(?:uthisha|othisha|isifundo|izifundo|ukufunda|ngifunde|ikilasi|amakilasi|inkambo|ukulungiselela|wokulungiselela|ukuzilungiselela|ukuzijwayeza|umqeqeshi)/,
+    exclude: /\b(?:angidingi|angifuni|ngiyafundisa|siyafundisa|ngifundisa|siqasha|siyaqasha|isikhala somsebenzi|ukuhumusha)\b/,
+    wants: ["Ngifuna ukufunda isiNgisi", "izifundo zesiNgisi ku-inthanethi", "uhlelo lokusebenza lokufunda isiNgisi"],
+    marker: /\benglish\b/,
+  },
 ];
 
 // Patterns use ordinary spelling and are folded like the text. Classification already turns the dotless i into i.

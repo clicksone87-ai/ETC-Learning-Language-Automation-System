@@ -135,6 +135,7 @@ const practice: Record<string, string> = {
   mr: "इंग्रजी बोलण्याचा सराव", gu: "અંગ્રેજી બોલવાની પ્રેક્ટિસ", pa: "ਅੰਗਰੇਜ਼ੀ ਬੋਲਣ ਦਾ ਅਭਿਆਸ",
   kn: "ಇಂಗ್ಲಿಷ್ ಮಾತನಾಡುವ ಅಭ್ಯಾಸ", ml: "ഇംഗ്ലീഷ് സംസാരിക്കാൻ പരിശീലനം",
   yo: "ìdánrawò sísọ èdè Gẹ̀ẹ́sì",
+  zu: "ukuzijwayeza ukukhuluma isiNgisi",
 };
 export const conversationPhrases = [
   ...Object.values(practice),
