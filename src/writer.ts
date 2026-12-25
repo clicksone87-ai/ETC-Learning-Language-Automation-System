@@ -182,6 +182,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   am: t => `በ“${t}” ርዕስ ላይ በጣም የሚከብድዎት ምንድን ነው?`,
   so: t => `Mawduuca “${t}”, maxaa kuugu adag?`,
   sw: t => `Katika mada ya “${t}”, ni nini kinachokuwa kigumu zaidi kwako?`,
+  rw: t => `Ku bijyanye na “${t}”, ni iki kibagora cyane?`,
 };
 
 function question(c: Context) {

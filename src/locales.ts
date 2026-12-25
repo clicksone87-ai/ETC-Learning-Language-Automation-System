@@ -870,6 +870,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "Kiingereza kwa timu yako",
     "Kiingereza kazini",
   ),
+  rw: localized(
+    "Muraho!",
+    "Bite!",
+    "Ndabandikiye ku bijyanye n'icyifuzo cyanyu cyo kunoza icyongereza.",
+    "Ndagaruka ku kiganiro twagiranye ku cyongereza.",
+    "Muri Evolving the Conversation twitoza ibiganiro bishingiye ku bihe nyabyo byo ku kazi.",
+    "Ni iki mwifuza kwitoza mbere?",
+    "Kwitoza icyongereza",
+    "Ibiganiro by'akazi mu cyongereza",
+    "Kumurika ibikorwa mu cyongereza",
+    "Inama mu cyongereza",
+    "Icyongereza ku itsinda ryanyu",
+    "Icyongereza ku kazi",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1642,6 +1656,17 @@ export const audiences: Record<string, Audience> = {
     "Katika Evolving the Conversation tunafanya mazoezi ya Kiingereza kwa mazungumzo na kutoa maoni.",
     "Asante kwa swali lako kuhusu Kiingereza.",
     "Nimeona ombi lako la msaada wa kutumia Kiingereza kama timu.",
+  ),
+  rw: audience(
+    "Icyongereza ku mwana wanyu",
+    "Nabonye ko mushakira umwana wanyu amasomo y'icyongereza.",
+    "Umwana wanyu ashobora iki mu cyongereza ubu, kandi mwifuza ko yitoza iki?",
+    "Kwitegura ikizamini cy'icyongereza",
+    "Nabonye ko mwitegura ikizamini cy'icyongereza.",
+    "Ni ikihe kizamini mwitegura, kandi mwifuza kwitoza iki?",
+    "Muri Evolving the Conversation twitoza icyongereza binyuze mu biganiro kandi dutanga inama.",
+    "Murakoze ku kibazo cyanyu ku cyongereza.",
+    "Nabonye ko itsinda ryanyu rikeneye ubufasha mu gukoresha icyongereza.",
   ),
 };
 
