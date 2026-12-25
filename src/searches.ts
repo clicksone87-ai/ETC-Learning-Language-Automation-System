@@ -210,6 +210,26 @@ for (const [lang, terms] of Object.entries(workplace))
 for (const [lang, terms] of Object.entries(audiences))
   for (const phrase of terms) learnerQueries.push({ lang, phrase });
 
+// Learners also ask for a course or an app, not only a teacher. The added languages carry theirs in europe.ts.
+const wants: Record<string, string[]> = {
+  en: ["English course online", "app to learn English"], es: ["curso de inglés online", "plataforma para aprender inglés"],
+  pt: ["curso de inglês online", "plataforma para aprender inglês"],
+  fr: ["formation en anglais en ligne", "application pour apprendre l’anglais"], de: ["App zum Englischlernen"],
+  it: ["corso di inglese online", "app per imparare l'inglese"], nl: ["cursus Engels online", "app om Engels te leren"],
+  pl: ["aplikacja do nauki angielskiego"], ar: ["كورس انجليزي اونلاين", "تطبيق لتعلم الانجليزية"],
+  hi: ["इंग्लिश कोर्स ऑनलाइन", "अंग्रेजी सीखने के लिए ऐप"], ur: ["انگلش کورس آن لائن", "انگریزی سیکھنے کی ایپ"],
+  bn: ["ইংরেজি কোর্স অনলাইন", "ইংরেজি শেখার অ্যাপ"], ta: ["ஸ்போக்கன் இங்கிலீஷ் கோர்ஸ்", "ஆங்கிலம் கற்க ஆப்"],
+  te: ["స్పోకెన్ ఇంగ్లీష్ కోర్సు", "ఇంగ్లీష్ నేర్చుకోవడానికి యాప్"], tr: ["İngilizce öğrenme uygulaması"],
+  fa: ["دوره آنلاین زبان انگلیسی", "اپلیکیشن یادگیری زبان انگلیسی"],
+  ru: ["курсы английского онлайн", "приложение для изучения английского"],
+  uk: ["курси англійської онлайн", "застосунок для вивчення англійської"], zh: ["学英语APP推荐"],
+  ja: ["英会話教室を探しています", "英語学習アプリ おすすめ"], ko: ["영어 강의 추천", "영어 공부 앱 추천"],
+  vi: ["khóa học tiếng Anh online", "app học tiếng Anh"], th: ["คอร์สเรียนภาษาอังกฤษออนไลน์", "แอปเรียนภาษาอังกฤษ"],
+  id: ["aplikasi belajar bahasa Inggris"],
+};
+for (const [lang, terms] of Object.entries(wants))
+  for (const phrase of terms) learnerQueries.push({ lang, phrase });
+
 for (const { seed: [lang, , prefix, , tutor], exam, wants } of european) {
   for (const phrase of [exam, exam.replace("IELTS", "TOEFL"),
     prefix + " " + tutor + " WhatsApp", prefix + " " + tutor + " gmail.com", ...wants]) {
