@@ -898,6 +898,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "Teny anglisy ho an'ny ekipanao",
     "Teny anglisy any am-piasana",
   ),
+  ha: localized(
+    "Assalamu alaikum!",
+    "Sannu!",
+    "Ina rubuto muku game da buƙatarku ta inganta Turanci.",
+    "Ina komawa kan tattaunawarmu game da Turanci.",
+    "A Evolving the Conversation muna yin atisayen tattaunawa bisa ga ainihin yanayin wurin aiki.",
+    "Wane yanayi kuke so ku fara yin atisaye a kai?",
+    "Atisayen Turanci",
+    "Hirar neman aiki da Turanci",
+    "Gabatarwa da Turanci",
+    "Taruka da Turanci",
+    "Turanci don ƙungiyarku",
+    "Turanci a wurin aiki",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1692,6 +1706,17 @@ export const audiences: Record<string, Audience> = {
     "Ao amin'ny Evolving the Conversation dia manazatra teny anglisy amin'ny alalan'ny resaka izahay ary manome hevitra.",
     "Misaotra amin'ny fanontanianao momba ny teny anglisy.",
     "Hitako fa mila fanampiana amin'ny fampiasana teny anglisy ny ekipanao.",
+  ),
+  ha: audience(
+    "Turanci don yaronku",
+    "Na ga kuna neman darussan Turanci don yaronku.",
+    "Me yaronku zai iya yi da Turanci yanzu, kuma me kuke so ya yi atisaye a kai?",
+    "Shirin jarrabawar Turanci",
+    "Na ga kuna shirin jarrabawar Turanci.",
+    "Wace jarrabawa kuke shiryawa, kuma me kuke so ku yi atisaye a kai?",
+    "A Evolving the Conversation muna yin atisayen Turanci ta hanyar tattaunawa kuma muna ba da shawarwari.",
+    "Mun gode da tambayarku game da Turanci.",
+    "Na ga ƙungiyarku na buƙatar taimako wajen amfani da Turanci.",
   ),
 };
 
