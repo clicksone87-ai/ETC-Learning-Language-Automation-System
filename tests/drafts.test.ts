@@ -125,6 +125,9 @@ test("SYNTHETIC provider rotation preserves approved copy after timeout, exhaust
     [2000, 2000, 2000, 428],
   );
   assert.ok(history.every((u) => u.until && +u.until > start));
+  // A hung request pauses its provider briefly; malformed output pauses it for a minute.
+  assert.ok(+history[0].until! <= Date.now() + 15000);
+  assert.ok(+history[2].until! >= start + 60000);
   assert.ok(+history[3].until! >= start + 120000);
   assert.equal(bodies.length, names.length);
   assert.doesNotMatch(
