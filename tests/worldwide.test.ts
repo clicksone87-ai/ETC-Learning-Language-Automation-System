@@ -10,22 +10,13 @@ import { romanTemplate } from "../src/locales.ts";
 import { european } from "../src/europe.ts";
 
 test("SYNTHETIC short searches, voluntary contacts and native drafts for every registered language", async () => {
-  assert.ok(Object.keys(templates).length >= 40);
+  assert.deepEqual(Object.keys(templates).sort(), library.map(([lang]) => lang).sort());
   for (const [lang, , , subject] of library) {
     assert.ok(learningTopic(subject),lang);
     const searches = learnerQueries.filter(p=>p.lang===lang);
     assert.ok(searches.some(q=>q.phrase.includes("gmail.com")));
     assert.ok(searches.some(q=>q.phrase.includes("WhatsApp")));
     const parts = templates[lang];
-    // Languages without native copy are drafted in English.
-    if (!parts) {
-      const draft = await route({
-        parts: templates.en, lang, kind: "Medium", need: "Lessons", previous: false, service: "general",
-        wording: "English lessons", cta: "Would you like to talk?", channel: "Email",
-      }, [], async()=>{}, undefined, "rules");
-      assert.ok(draft.body.includes(templates.en.hello), lang);
-      continue;
-    }
     for (const topic of ["Meetings","Presentations","Interviews","Workplace communication","Team training"])
       assert.ok(searchTopics(parts.focus[topic]).includes(topic));
     for (const kind of ["Medium", "Follow-up"])
