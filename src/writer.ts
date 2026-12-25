@@ -308,6 +308,26 @@ export const redact = (text: string) => {
     .replace(/\s+/g, " ").trim();
   return t.length > 600 ? t.slice(0, 450) + " … " + t.slice(-150) : t;
 };
+const brand = /Evolving the Conversation/g;
+// Words that only appear in a reply the model wrote in English instead.
+const englishWords = /\b(?:the|and|you|your|our|with|this|that|would|will|have|what|help)\b/gi;
+const latin = (s: string) => {
+  const letters = s.replace(brand, "").match(/\p{L}/gu) ?? [];
+  return letters.filter((l) => /\p{Script=Latin}/u.test(l)).length / (letters.length || 1);
+};
+// A written reply is kept only as a safe message in the learner's language and script.
+export function written(out: any, c: Context, base: Draft): Draft | undefined {
+  if (typeof out?.subject !== "string" || typeof out?.body !== "string") return;
+  const email = c.channel === "Email";
+  const d = { subject: email ? out.subject.trim() : "", body: out.body.trim() };
+  const text = d.subject + "\n" + d.body;
+  if (d.body.length < 40 || d.body.length > (email ? 900 : 450) || (email && !d.subject) || d.subject.length >= 120 ||
+    /[\r\n]/.test(d.subject) || !d.body.includes("Evolving the Conversation") ||
+    /https?:|www\.|@|[\[\]{}<>*#$€£₹¥]|undefined|\p{Nd}{6}|guarantee|discount|\bas an ai\b|language model/iu.test(text) ||
+    Math.abs(latin(text) - latin(base.subject + "\n" + base.body)) > 0.3 ||
+    (c.lang !== "en" && (text.replace(brand, "").match(englishWords)?.length ?? 0) > 2)) return;
+  return d;
+}
 export type State = {
   rpm: number;
   rpd: number;

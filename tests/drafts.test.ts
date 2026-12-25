@@ -4,9 +4,11 @@ import { message, saveDraft } from "../src/gmail.ts";
 import { romanTemplate } from "../src/locales.ts";
 import {
   cloud,
+  redact,
   route,
   templates,
   write,
+  written,
   type Context,
   type Usage,
 } from "../src/writer.ts";
@@ -137,6 +139,23 @@ test("SYNTHETIC provider rotation preserves approved copy after timeout, exhaust
   const router = JSON.parse(bodies[3]);
   assert.deepEqual(router.provider.max_price, { prompt: 0, completion: 0 });
   assert.equal(router.provider.allow_fallbacks, false);
+});
+
+test("SYNTHETIC written drafts must be safe and in the learner's language and script", async () => {
+  const c = { ...request, channel: "WhatsApp", post: redact("SYNTHETIC necesito practicar entrevistas en inglés. Escríbeme a a@example.org") };
+  assert.equal(c.post, "SYNTHETIC necesito practicar entrevistas en inglés. Escríbeme a");
+  const base = write(c);
+  const body = "Hola, vi que quieres practicar entrevistas de trabajo en inglés. En Evolving the Conversation practicamos con situaciones reales. ¿Cuándo es tu entrevista?";
+  // A message channel drops any subject the model adds.
+  assert.deepEqual(written({ subject: "Hola", body }, c, base), { subject: "", body });
+  for (const bad of [
+    body + " https://example.org", body + " Desde $20.", body.replace("Hola", "Hola [Nombre]"),
+    body.replace("Evolving the Conversation", "nuestra escuela"), "Corto",
+    "Hello, we at Evolving the Conversation can help you with your interview. What would you like to practice?",
+  ]) assert.equal(written({ subject: "", body: bad }, c, base), undefined, bad);
+  const ja = { ...c, lang: "ja", parts: templates.ja };
+  assert.equal(written({ subject: "", body }, ja, write(ja)), undefined);
+  assert.equal(written({ subject: "", body }, { ...c, channel: "Email" }, write({ ...c, channel: "Email" })), undefined);
 });
 
 test("SYNTHETIC exhausted providers are skipped and HTTP 402 cools down while offline writing succeeds", async () => {
