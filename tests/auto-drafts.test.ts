@@ -53,11 +53,15 @@ test("SYNTHETIC learner with no posted contact gets a reply on the post unless i
     const draft = await generate(d, { lead, channelId: reply.id, kind: "Short" });
     assert.equal((await one(d, "select status from communication_drafts where id=$1", [draft.id])).status, "Approved");
     assert.equal(await approvedDraft(d, draft.id), undefined); // synthetic drafts never reach a mailbox
-    // Rolled back below: a real lead's reply goes to Gmail with no recipient and the post on top.
+    // Rolled back below: only email reaches Gmail. A real lead's post reply is copied from the dashboard.
     await d.query("update opportunities set synthetic=false where id=$1", [lead]);
-    const saved = await approvedDraft(d, draft.id);
-    assert.deepEqual([saved?.to, saved?.subject], ["", "Reply on reddit.com · Lessons"]);
-    assert.ok(saved?.body.startsWith(item.url + "\n\n"));
+    assert.equal(await approvedDraft(d, draft.id), undefined);
+    const address = randomUUID().slice(0, 8) + "@fixture.invalid";
+    const mail = await ingest(d, "manual", [post("I need an English teacher for my job interview. Email me at " + address)]);
+    const email = await one(d, "select id from channels where opportunity=$1 and allowed and channel='Email'", [mail.id]);
+    const letter = await generate(d, { lead: mail.id, channelId: email.id, kind: "Medium" });
+    await d.query("update opportunities set synthetic=false where id=$1", [mail.id]);
+    assert.equal((await approvedDraft(d, letter.id))?.to, address);
 
     // The same request on an article or listing a search engine returned has no post to answer.
     const page = await ingest(d, "serpapi", [{ ...post("I need an English teacher for my job interview " + randomUUID().slice(0, 8)),
@@ -70,9 +74,7 @@ test("SYNTHETIC learner with no posted contact gets a reply on the post unless i
     assert.equal(await one(d, "select 1 from channels where opportunity=$1 and channel='Platform reply'", [chat.id]), undefined);
     const message = await generate(d, { lead: chat.id, channelId: whatsapp.id, kind: "Short" });
     await d.query("update opportunities set synthetic=false where id=$1", [chat.id]);
-    const copy = await approvedDraft(d, message.id);
-    assert.deepEqual([copy?.to, copy?.subject], ["", "WhatsApp message · Lessons"]);
-    assert.ok(copy?.body.startsWith("https://wa.me/525512345678\n\n"));
+    assert.equal(await approvedDraft(d, message.id), undefined);
 
     const declined = await ingest(d, "manual", [post("I need help with English pronunciation, any teacher? Please do not message me, just comment.")]);
     assert.equal(await one(d, "select 1 from contact_channels where opportunity=$1", [declined.id]), undefined);
