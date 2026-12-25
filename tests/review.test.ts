@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classify } from "../src/intent.ts";
-import { decodePicks, reviewable, secondOpinion } from "../src/review.ts";
+import { decodePicks, reread, reviewable, secondOpinion } from "../src/review.ts";
+import { parseReply } from "../src/writer.ts";
 import { migrate, one, pool } from "../src/db.ts";
 
 const NOW = Date.UTC(2026, 11, 24, 12);
@@ -46,6 +47,13 @@ test("SYNTHETIC second opinion batches posts, hides contacts and keeps rules on 
   await migrate();
   t.after(() => pool.end());
   Object.assign(process.env, { GEMINI_API_KEY: "synthetic", GEMINI_MODEL: "gemini-synthetic-review",
+test("SYNTHETIC replies wrapped in prose or a code fence still parse", () => {
+  assert.deepEqual(parseReply('{"picks":[1]}'), { picks: [1] });
+  assert.deepEqual(parseReply('Here you go:\n```json\n{"picks": [0, 2]}\n```'), { picks: [0, 2] });
+  assert.deepEqual(parseReply("[1,2]"), [1, 2]);
+  assert.throws(() => parseReply("SYNTHETIC no object"));
+});
+
     AI_FREE_ONLY: "true", CONFIRMED_FREE_PROVIDERS: "gemini", AI_LIMIT_MODE: "provider", AI_PROVIDER_PRIORITY: "gemini" });
   await pool.query("delete from quota_windows where provider='gemini'");
   const texts = Array.from({ length: 14 }, (_, i) =>
