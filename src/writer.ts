@@ -348,6 +348,9 @@ export function cloud(name: string, state: State, request = fetch): Provider {
               schema: { type: "object", additionalProperties: false, required: ["picks"],
                 properties: { picks: { type: "array", items: { type: "integer" } } } },
             } },
+          } : router ? {
+            // Free OpenRouter models reason before answering; 450 tokens cut 29 of 44 replies short.
+            response_format: { type: "json_object" }, max_tokens: 1500, reasoning: { effort: "low", exclude: true },
           } : { response_format: { type: "json_object" }, max_tokens: 450 }),
           ...(router
             ? {
@@ -416,9 +419,6 @@ function resetDelay(value: string | null) {
   // Keep valid multi-day resets. Malformed metadata must not produce an unsavable date.
   return ms > 0 && new Date(Date.now()+ms).getUTCFullYear() <= 9999 ? ms : 0;
 }
-// Discovery and drafting share the same durable attempt accounting and provider waits.
-export async function cloudCall<T>(
-  p: Provider, send: () => Promise<Response>, accept: (value: any) => T | undefined,
 // Some free models wrap the JSON object in prose or a code fence. Valid JSON is parsed unchanged.
 export function parseReply(raw: string) {
   try {
@@ -427,6 +427,9 @@ export function parseReply(raw: string) {
     return JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
   }
 }
+// Discovery and drafting share the same durable attempt accounting and provider waits.
+export async function cloudCall<T>(
+  p: Provider, send: () => Promise<Response>, accept: (value: any) => T | undefined,
   record: (u: Usage, reservation?: number) => Promise<void>,
   reserve?: (u: Usage) => Promise<number>,
 ): Promise<T | undefined> {
