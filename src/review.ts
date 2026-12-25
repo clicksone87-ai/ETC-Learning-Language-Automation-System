@@ -1,4 +1,5 @@
 import type { DB } from "./db.ts";
+import { namesEnglish } from "./europe.ts";
 import { cloud, cloudCall } from "./writer.ts";
 import { providers, usageLedger } from "./workflow.ts";
 
@@ -9,7 +10,7 @@ const batch = 12, most = 48;
 
 // Only posts rejected for lacking a request are reread. Sellers, stale posts and bad dates keep the rule decision.
 export function reviewable(text: string, label: { demand: boolean; reasons: string[] }) {
-  return !label.demand && label.reasons[0] === "No clear learning request" && english.test(text);
+  return !label.demand && label.reasons[0] === "No clear learning request" && (english.test(text) || namesEnglish(text));
 }
 
 export function decodePicks(data: unknown, count: number) {
