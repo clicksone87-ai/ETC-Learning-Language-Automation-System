@@ -177,6 +177,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   lo: t => `ໃນຫົວຂໍ້ “${t}” ທ່ານຮູ້ສຶກວ່າສ່ວນໃດຍາກທີ່ສຸດ?`,
   km: t => `ក្នុងប្រធានបទ “${t}” តើផ្នែកណាដែលអ្នកយល់ថាពិបាកជាងគេ?`,
   ms: t => `Untuk topik “${t}”, bahagian manakah yang paling sukar bagi anda?`,
+  tl: t => `Sa paksang “${t}”, ano ang pinakamahirap para sa iyo?`,
 };
 
 function question(c: Context) {
