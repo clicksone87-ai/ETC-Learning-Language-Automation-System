@@ -12,7 +12,7 @@ It checks recent public requests, records available contact evidence and prepare
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12_scrapers-3776AB?logo=python&logoColor=white)
-![Languages](https://img.shields.io/badge/languages-73-8B5CF6)
+![Languages](https://img.shields.io/badge/languages-77-8B5CF6)
 ![Cost](https://img.shields.io/badge/running_cost-%240-22C55E)
 
 </div>
@@ -31,7 +31,7 @@ These examples illustrate learner interest. A match still needs review before it
 
 | Step | What happens |
 |---|---|
-| **Search** | The scheduler rotates searches across 73 languages, covering the main language of every country, while the host is awake. Languages that find nothing for two weeks are searched less often. Availability depends on access, quotas and provider health. |
+| **Search** | The scheduler rotates searches across 77 languages, covering the main language of every country, while the host is awake. Languages that find nothing for two weeks are searched less often. Availability depends on access, quotas and provider health. |
 | **Understand** | Match learner, guardian and team requests while filtering offers, recruitment and unrelated subjects |
 | **Collect** | Keep contact evidence separate from consent. A profile alone requires review. |
 | **Draft** | Prepare a localized reply for an eligible channel. Approved email goes to Gmail Drafts when connected. |
@@ -68,7 +68,7 @@ flowchart LR
   end
   subgraph Act["3 · Act"]
     C1[Keep the posted contact]
-    C2[Draft in their language or English]
+    C2[Draft in their language]
     C3[Check permission and approval]
   end
   A1 & A2 & A3 & A4 & A5 --> B1 --> B2 --> B3 --> C1 --> C2 --> C3
@@ -153,7 +153,7 @@ Treat forum questions and tender notices as leads for review. Use only the state
 
 | Route | Used for |
 |---|---|
-| Gemini · Groq · OpenRouter free tiers | Natural replies in the learner's language for 40 languages, English for the rest |
+| Gemini · Groq · OpenRouter free tiers | Natural replies in the learner's language for all 77 languages |
 | Offline rule writer | Always ready. Used when AI is busy or not set up |
 
 ---
