@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { adapter, fresh, webEngines } from "../src/adapters.ts";
 import { migrate, pool } from "../src/db.ts";
 import { mentionsEnglishExam } from "../src/exams.ts";
-import { phrases } from "../src/intent.ts";
+import { library, phrases } from "../src/intent.ts";
 import { conversationPhrases, learnerQueries, workplacePhrases } from "../src/searches.ts";
 import { dueQueries } from "../src/worker.ts";
 
@@ -57,10 +57,10 @@ test("SYNTHETIC every web route filters opaque Google wrappers before host fresh
   }
 });
 
-test("SYNTHETIC short practice and tutor searches exist for all 40 languages", () => {
+test("SYNTHETIC short practice and tutor searches exist for every language", () => {
   const seeded = [...phrases, ...learnerQueries];
   const languages = new Set(seeded.map(q => q.lang));
-  assert.equal(languages.size, 40);
+  assert.equal(languages.size, library.length);
   for (const lang of languages) {
     const terms = seeded.filter(q => q.lang === lang && conversationPhrases.includes(q.phrase));
     assert.ok(new Set(terms.map(x => x.phrase)).size >= 2, lang);

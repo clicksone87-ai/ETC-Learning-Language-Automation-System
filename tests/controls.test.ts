@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { adapter, apifyBudget, meter, missing, xActorInput } from "../src/adapters.ts";
 import { migrate, one, pool, tx, enqueue } from "../src/db.ts";
 import { ingest } from "../src/ingest.ts";
-import { sha } from "../src/intent.ts";
+import { library, sha } from "../src/intent.ts";
 import { action } from "../src/workflow.ts";
 import { readPage, reserveJina } from "../src/reader.ts";
 import { execute, pipeline, runBatch, schedule } from "../src/worker.ts";
@@ -196,7 +196,7 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
       const result = await one(pool, `select count(*)::int n from discovery_queries
         where enabled and ((source='mastodon' and lang=$1) or source='youtube')`, [lang]);
       assert.equal(result.n,0);
-      assert.equal((await one(pool, "select count(distinct lang)::int n from discovery_queries where source='exa' and enabled and phrase like '%IELTS%'")).n,40);
+      assert.equal((await one(pool, "select count(distinct lang)::int n from discovery_queries where source='exa' and enabled and phrase like '%IELTS%'")).n,library.length);
     } finally {
       await pool.query("update discovery_queries set enabled=true where id=any($1::int[])", [tags.rows.map(r => r.id)]);
       if (deleted) await migrate();

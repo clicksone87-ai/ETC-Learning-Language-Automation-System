@@ -9,13 +9,22 @@ import { learnerQueries } from "../src/searches.ts";
 import { romanTemplate } from "../src/locales.ts";
 
 test("SYNTHETIC short searches, voluntary contacts and native drafts for every registered language", async () => {
+  assert.ok(Object.keys(templates).length >= 40);
   for (const [lang, , , subject] of library) {
     assert.ok(learningTopic(subject),lang);
     const searches = learnerQueries.filter(p=>p.lang===lang);
     assert.ok(searches.some(q=>q.phrase.includes("gmail.com")));
     assert.ok(searches.some(q=>q.phrase.includes("WhatsApp")));
     const parts = templates[lang];
-    assert.ok(parts);
+    // Languages without native copy are drafted in English.
+    if (!parts) {
+      const draft = await route({
+        parts: templates.en, lang, kind: "Medium", need: "Lessons", previous: false, service: "general",
+        wording: "English lessons", cta: "Would you like to talk?", channel: "Email",
+      }, [], async()=>{}, undefined, "rules");
+      assert.ok(draft.body.includes(templates.en.hello), lang);
+      continue;
+    }
     for (const topic of ["Meetings","Presentations","Interviews","Workplace communication","Team training"])
       assert.ok(searchTopics(parts.focus[topic]).includes(topic));
     for (const kind of ["Medium", "Follow-up"])
@@ -37,7 +46,7 @@ test("SYNTHETIC short searches, voluntary contacts and native drafts for every r
   assert.equal(draft.subject, "");
 });
 
-test("SYNTHETIC IELTS and TOEFL requests across all 40 languages, including dialects", () => {
+test("SYNTHETIC IELTS and TOEFL requests across every language, including dialects", () => {
   for (const [lang] of library) {
     const matches = learnerQueries.filter(q => q.lang===lang);
     for (const exam of ["IELTS","TOEFL"]) {

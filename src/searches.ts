@@ -123,6 +123,17 @@ const practice: Record<string, string> = {
   fi: "harjoitella englantia", bg: "да упражнявам английски", hr: "vježbati engleski",
   sr: "vežbati engleski", sk: "precvičiť angličtinu", sl: "vaditi angleščino",
   ca: "practicar anglès", lt: "praktikuoti anglų kalbą", lv: "praktizēt angļu valodu",
+  is: "æfa mig í ensku", sq: "të praktikoj anglishten", mk: "да вежбам англиски", et: "harjutada inglise keelt",
+  ka: "ინგლისურში ვარჯიში", hy: "պարապել անգլերեն", az: "ingilis dilində danışıq təcrübəsi",
+  kk: "ағылшынша сөйлеу жаттығуы", ky: "англисче сүйлөөнү машыгуу", tg: "машқи гуфтугӯ бо забони англисӣ",
+  tk: "iňlis dilinde gürleşmegi türgenleşmek", uz: "ingliz tilida gaplashishni mashq qilish", mn: "англи хэлээр ярих дадлага",
+  ps: "د انګلیسي خبرو تمرین", ne: "अंग्रेजीमा कुरा गर्ने अभ्यास", si: "ඉංග්‍රීසි කතා කිරීමේ පුහුණුව",
+  my: "အင်္ဂလိပ်လို စကားပြော လေ့ကျင့်", lo: "ຝຶກເວົ້າພາສາອັງກິດ", km: "ហ្វឹកហាត់និយាយភាសាអង់គ្លេស",
+  ms: "berlatih bercakap Bahasa Inggeris", tl: "magpraktis mag-Ingles", he: "לתרגל אנגלית מדוברת",
+  am: "እንግሊዝኛ የመናገር ልምምድ", so: "layli ku hadalka af-Ingiriisi", sw: "kufanya mazoezi ya kuzungumza Kiingereza",
+  rw: "kwitoza kuvuga icyongereza", mg: "fanazaran-tena miteny anglisy", ha: "yin hira da Turanci",
+  mr: "इंग्रजी बोलण्याचा सराव", gu: "અંગ્રેજી બોલવાની પ્રેક્ટિસ", pa: "ਅੰਗਰੇਜ਼ੀ ਬੋਲਣ ਦਾ ਅਭਿਆਸ",
+  kn: "ಇಂಗ್ಲಿಷ್ ಮಾತನಾಡುವ ಅಭ್ಯಾಸ", ml: "ഇംഗ്ലീഷ് സംസാരിക്കാൻ പരിശീലനം",
 };
 export const conversationPhrases = [
   ...Object.values(practice),
@@ -199,9 +210,9 @@ for (const [lang, terms] of Object.entries(workplace))
 for (const [lang, terms] of Object.entries(audiences))
   for (const phrase of terms) learnerQueries.push({ lang, phrase });
 
-for (const { seed: [lang, , prefix, , tutor], exam } of european) {
+for (const { seed: [lang, , prefix, , tutor], exam, wants } of european) {
   for (const phrase of [exam, exam.replace("IELTS", "TOEFL"),
-    prefix + " " + tutor + " WhatsApp", prefix + " " + tutor + " gmail.com"]) {
+    prefix + " " + tutor + " WhatsApp", prefix + " " + tutor + " gmail.com", ...wants]) {
     learnerQueries.push({ lang, phrase });
   }
 }

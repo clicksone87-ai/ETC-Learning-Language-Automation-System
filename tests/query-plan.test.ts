@@ -4,6 +4,7 @@ import { pool, migrate, one, tx } from "../src/db.ts";
 import { adapter, fresh } from "../src/adapters.ts";
 import { cloud, cloudCall } from "../src/writer.ts";
 import { ballot, decodeVotes, planners, rankBatch } from "../src/query-plan.ts";
+import { library } from "../src/intent.ts";
 import { providers } from "../src/workflow.ts";
 
 test("SYNTHETIC opaque Google results never become linkless leads or hide usable siblings", () => {
@@ -21,11 +22,11 @@ test("SYNTHETIC opaque Google results never become linkless leads or hide usable
   assert.equal(fresh("search",items[1]),true); // past-week search stands in for a date
 });
 
-test("SYNTHETIC models can only select existing indexed phrases across 40 languages", () => {
+test("SYNTHETIC models can only select existing indexed phrases across every language", () => {
   for (const day of [1,2,3,20442]) {
     const rows = planners.flatMap(p=>ballot(p,day));
-    assert.equal(new Set(rows.map(r=>r.lang)).size,40);
-    assert.equal(rows.length,40);
+    assert.equal(new Set(rows.map(r=>r.lang)).size,library.length);
+    assert.equal(rows.length,library.length);
     assert.ok(rows.every(r=>r.choices.length && r.choices.length<=5));
     const picks = rows.map(()=>0);
     assert.deepEqual(decodeVotes({picks},rows),rows.map(r=>r.lang+":"+r.choices[0]));
@@ -34,10 +35,10 @@ test("SYNTHETIC models can only select existing indexed phrases across 40 langua
   }
 });
 
-test("SYNTHETIC a delayed provider still covers all 40 languages across day changes",()=>{
+test("SYNTHETIC a delayed provider still covers every language across day changes",()=>{
   const langs=planners.flatMap((p,i)=>ballot(p,20805+i).map(row=>row.lang));
-  assert.equal(langs.length,40);
-  assert.equal(new Set(langs).size,40);
+  assert.equal(langs.length,library.length);
+  assert.equal(new Set(langs).size,library.length);
   for(const p of planners) {
     assert.deepEqual(ballot(p,0).map(r=>r.lang),ballot(p,1).map(r=>r.lang));
     assert.notDeepEqual(ballot(p,0),ballot(p,1));

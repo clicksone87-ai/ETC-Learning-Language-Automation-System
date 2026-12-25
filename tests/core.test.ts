@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classify, phrases, canonical, itemSchema } from "../src/intent.ts";
+import { classify, phrases, canonical, itemSchema, library } from "../src/intent.ts";
 import {
   cloud,
   route,
@@ -59,8 +59,8 @@ test("page readers: monthly cap, fallback order and short-snippet enrichment", a
   assert.equal(social[0].text, "Need English help", "only search-engine snippets are read");
 });
 const detect = (text: string) => classify({ text, synthetic: true });
-test("40 languages and original-language query patterns", () => {
-  assert.equal(new Set(phrases.map((p) => p.lang)).size, 40);
+test("every language and original-language query patterns", () => {
+  assert.equal(new Set(phrases.map((p) => p.lang)).size, library.length);
   for (const p of phrases) {
     const x = detect(p.phrase);
     assert.equal(x.lang, p.lang, p.phrase);
