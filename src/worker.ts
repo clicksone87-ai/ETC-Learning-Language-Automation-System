@@ -20,7 +20,7 @@ import { classify, itemSchema, norm, sha } from "./intent.ts";
 import { ProviderHttpError } from "./http.ts";
 import { actorSources, adapter, missing, safeGet, fresh } from "./adapters.ts";
 import { ingest } from "./ingest.ts";
-import { reviewable, secondOpinion } from "./review.ts";
+import { reread } from "./review.ts";
 import { enrich } from "./reader.ts";
 import { train, generate, approvedEmail } from "./workflow.ts";
 import { gmailReady, saveDraft } from "./gmail.ts";
@@ -219,13 +219,13 @@ export async function execute(get = safeGet, queues?: string[]) {
           );
         } else if (job.queue === "classification") {
           const cfg = await settings(d);
-          const label = (x: (typeof items)[number], reviewed = false) =>
-            classify(x, false, cfg.min_score, cfg.weights, Date.now(), job.source, reviewed);
+          const label = (x: (typeof items)[number], reviewed = false, vetoed = false) =>
+            classify(x, false, cfg.min_score, cfg.weights, Date.now(), job.source, reviewed, vetoed);
           const labels = items.map((x) => label(x));
-          // Rules miss some phrasings and languages. A free model rereads the plausible rejections.
-          const doubtful = items.flatMap((x, i) => (reviewable(x.text, labels[i]) ? [i] : []));
-          for (const n of await secondOpinion(d, doubtful.map((i) => items[i].text)))
-            labels[doubtful[n]] = label(items[doubtful[n]], true);
+          // Rules miss some requests and pass some pages and adverts. A free model rereads both kinds.
+          const { lift, veto } = await reread(d, items.map((x) => x.text), labels);
+          for (const i of lift) labels[i] = label(items[i], true);
+          for (const i of veto) labels[i] = label(items[i], false, true);
           await d.query("update staging set labels=$2 where id=$1", [
             b.id,
             JSON.stringify(labels),
