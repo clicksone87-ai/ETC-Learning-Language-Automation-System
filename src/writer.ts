@@ -193,6 +193,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   yo: t => `Kí ló ṣòro jù fún yín nínú “${t}”?`,
   zu: t => `Kuyini okukunzima kakhulu kuwe ku-“${t}”?`,
   ku: t => `Di mijara “${t}” de çi ji bo we herî dijwar e?`,
+  ckb: t => `لە بابەتی «${t}» دا چی بۆت لە هەمووی قورسترە؟`,
 };
 
 function question(c: Context) {
