@@ -169,6 +169,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   tg: t => `Дар мавзӯи «${t}» чӣ барои шумо аз ҳама душвортар аст?`,
   tk: t => `“${t}” temasynda size iň kyn zat näme?`,
   uz: t => `“${t}” mavzusida siz uchun eng qiyini nima?`,
+  mn: t => `«${t}» сэдвийн хувьд танд юу хамгийн хэцүү байдаг вэ?`,
 };
 
 function question(c: Context) {
