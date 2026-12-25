@@ -391,7 +391,7 @@ const help: Record<string, [RegExp, RegExp]> = {
   th: [/ใครแนะนำ|ใครเเนะนำ|ช่วยแนะนำ|หาอยู่/, /(?:คอร์ส|ครูสอน|เรียน)ภาษาอังกฤษ/],
   id: [/ada yang|bisa rekomendasi|tolong rekomendasi/, /(?:kursus|guru|les) bahasa inggris/],
 };
-const unrelated = /(?:बायोडाटा|उम्मीदवार|पूर्णकालिक शिक्षक|我带的|开课.{0,15}名额|ไม่ต้องแนะนำ|পেয়ে গেছি)|\b(?:looking for (?:work|a job) in|english speaking (?:accountant|doctor|lawyer|engineer|assistant|office)|english teacher.s advice|(?:spanish|french|german|maths?) (?:course|teacher|tutor|class)|fill positions|new students to teach|dm for rates|i.m offering|used to want|don.t want to|bolna aata hai|teacher ki job|parhane ke liye|aap .{0,30}chahte hain|(?:classes|seekhna) (?:nahi|nahin)|english medium|empleo como|alunos para|traductor de ingles|cours de maths|job als englischlehrer)\b|(?:टीचर|शिक्षक) की नौकरी|ٹیچر کی نوکری|احجز الان|老师的工作|先生として働|ищу работу преподавател|шукаю учнів|শেখাতে চাই|ஆசிரியர் வேலை|టీచర్ ఉద్యోగం|کار تدریس/;
+const unrelated = /(?:बायोडाटा|उम्मीदवार|पूर्णकालिक शिक्षक|我带的|开课.{0,15}名额|ไม่ต้องแนะนำ|পেয়ে গেছি)|\b(?:looking for (?:work|a job) in|english speaking (?:accountant|doctor|lawyer|engineer|assistant|office)|english teacher.s advice|(?:spanish|french|german|maths?) (?:course|teacher|tutor|class)|fill positions|new students to teach|dm for rates|i.m offering|used to want|don.t want to|bolna aata hai|teacher ki job|parhane ke liye|aap .{0,30}chahte hain|(?:classes|seekhna) (?:nahi|nahin)|english medium|empleo como|alunos para|traductor de ingles|cours de maths|job als englischlehrer)\b|(?:टीचर|शिक्षक) की नौकरी|ٹیچر کی نوکری|احجز الان|老师的工作|先生として働|ищу работу преподавател|шукаю учнів|শেখাতে চাই|ஆசிரியர் வேலை|ஆசிரியர்கள் தேவை|టీచర్ ఉద్యోగం|کار تدریس/;
 function askingForHelp(requests: string, lang: string, roman: boolean) {
   for (const sentence of requests.split(/[.!?。！？؟۔।\n]/u)) {
     if (roman && romanTarget.test(sentence)) {
@@ -947,7 +947,7 @@ export function classify(
     ) ||
     (lang === "en" && /\bcontact me\b/.test(t) &&
       !/\b(?:(?:i|we)(?:['’]m|['’]re| am| are)? (?:need|want|would like|looking for|searching for|seeking)|i['’]d like|help me|teach me|with me)\b|^\s*(?:looking for|seeking|need) (?:an? )?(?:english|ielts|toefl|oet) (?:speaking partner|tutor|teacher|coach)\b/.test(requests)) ||
-    /\b(we teach|our teachers?|available for lessons|contact me for (?:classes|lessons|rates)|dm me for|free webinar|learn english with|i offer|i provide|students wanted|tutors wanted|recruiting|we are hiring|seeking students|looking for students|need (a |an )?(native |fluent )?english speakers?|improve your english|need your english|sign up now|curso gratis|inscricoes abertas|inscribete|soy profesora|sou professora|busco alumnos|buscamos alumnos)\b/.test(
+    /\b(we teach|our teachers?|available for lessons|contact me for (?:classes|lessons|rates)|dm me for|free webinar|learn english with|i offer|i provide|students wanted|tutors wanted|recruiting|we are hiring|seeking students|looking for students|need (a |an )?(native |fluent )?english speakers?|improve your english|need your english|sign up now|curso gratis|inscricoes abertas|inscribete|soy profesora|sou professora|busco alumnos|buscamos alumnos|offro (?:\w+ ){0,2}(?:corsi|lezioni|ripetizioni)(?: \w+){0,3} inglese|(?:my|our) (?:[\w&]+ ){0,3}tuition services|ai can (?:tim )?gia su)\b/.test(
       t,
     ) ||
     /english (?:bulldog|breakfast|translation|translator|novel|book|movie|subtitles|version|dictionary|speaker to hire|degree|major|premier league)|\b(?:hire|recruit) (?:a |an )?english teacher/.test(
@@ -957,6 +957,8 @@ export function classify(
     /\b(?:full|part)[- ]time (?:position|vacancy|teaching post)|\b(?:english teacher|english tutor)s? (?:wanted|to join|for our school)|\b(?:oferta de empleo|enviar curriculum|vaga de professor)\b/.test(
       t,
     ) ||
+    // An Italian job seeker lists English as a skill. A learner looking for work still asks to learn.
+    (/\bcerco lavoro\b/.test(t) && !/\b(?:cors[oi]|lezion[ei]|insegnante|tutor|migliorare|imparare)\b/.test(t)) ||
     /\b(per hour|hourly rate|salary|regular contract|job[- ]seekers?|teaching jobs?|vacanc(?:y|ies)|apply now|send (?:your |a )?(?:cv|resume))\b|[€£$]\s?\d+(?:[.,]\d+)?\s*\/\s*(?:hour|hr|h)\b/.test(
       t,
     );
