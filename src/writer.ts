@@ -301,6 +301,13 @@ export function valid(out: Draft, choices: Draft[], channel: string) {
     )
   );
 }
+// Contact details never help the judgement, so they stay out of the provider's hands.
+// Full 1200-character batches took 11-13 s against a 15 s limit. Long posts keep their opening and closing ask.
+export const redact = (text: string) => {
+  const t = text.replace(/(?:https?:\/\/|www\.)\S+|[\p{L}\p{M}\d._+-]+@[\p{L}\p{M}\d_.-]+|\+?\d[\d\s().-]{7,}\d/giu, " ")
+    .replace(/\s+/g, " ").trim();
+  return t.length > 600 ? t.slice(0, 450) + " … " + t.slice(-150) : t;
+};
 export type State = {
   rpm: number;
   rpd: number;
