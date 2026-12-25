@@ -34,7 +34,7 @@ These examples illustrate learner interest. A match still needs review before it
 | **Search** | The scheduler rotates searches across 77 languages, covering the main language of every country, while the host is awake. Languages that find nothing for two weeks are searched less often. Availability depends on access, quotas and provider health. |
 | **Understand** | Match learner, guardian and team requests while filtering offers, recruitment and unrelated subjects |
 | **Collect** | Keep contact evidence separate from consent. A profile alone requires review. |
-| **Draft** | A free AI model reads the whole post first. Adverts and teachers and listings and articles are archived with no reply. For a real learner it writes a reply in their language for the contact they posted or for the post itself. Every approved draft goes to Gmail Drafts when connected. |
+| **Draft** | A free AI model reads the whole post first. Adverts and teachers and listings and articles are archived with no reply. For a real learner it writes a reply in their language for the contact they posted or for their own social media post. Every approved draft goes to Gmail Drafts when connected. |
 | **Wait** | Nothing is sent. You open Gmail and press Send yourself |
 
 ### Who counts as a lead
