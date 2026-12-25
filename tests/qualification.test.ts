@@ -471,3 +471,19 @@ test("SYNTHETIC a learner who is looking for work still asks to learn", () => {
   const text = "Cerco un corso di inglese perché cerco lavoro all'estero.";
   assert.equal(classify({ text, synthetic: true }).qualified, true);
 });
+
+test("SYNTHETIC requests for an English course, platform or app qualify, sellers and other subjects do not", () => {
+  for (const [lang, text] of [
+    ["es", "Busco un curso de inglés online."], ["pt", "Procuro um curso de inglês."],
+    ["pt", "Alguém indica uma plataforma para aprender inglês?"], ["es", "Recomiéndenme una plataforma para aprender inglés."],
+    ["en", "Can anyone recommend an app to learn English?"], ["fr", "Je cherche une plateforme pour apprendre l'anglais."],
+    ["de", "Ich suche eine Plattform, um Englisch zu lernen."], ["it", "Cerco una piattaforma per imparare l'inglese."],
+  ]) {
+    const result = classify({ text, synthetic: true });
+    assert.equal(result.lang, lang, text);
+    assert.equal(result.qualified, true, text);
+  }
+  for (const text of ["Procuro uma plataforma para vender cursos de inglês.", "Je veux vendre mes cours d'anglais en ligne.",
+    "Busco un curso de marketing en inglés.", "Descarga nuestra app para aprender inglés."])
+    assert.equal(classify({ text, synthetic: true }).demand, false, text);
+});
