@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { message, saveDraft } from "../src/gmail.ts";
+import { message, removeDraft, saveDraft } from "../src/gmail.ts";
 import { romanTemplate } from "../src/locales.ts";
 import {
   cloud,
@@ -233,6 +233,32 @@ test("SYNTHETIC exhausted providers are skipped and HTTP 402 cools down while of
     "rules",
   );
   assert.equal(calls, 1);
+});
+
+test("SYNTHETIC a withdrawn draft leaves Gmail Drafts by the Message-ID it was saved with", async () => {
+  process.env.GMAIL_USER = "synthetic@example.org";
+  process.env.GMAIL_APP_PASSWORD = "synthetic";
+  const keys: string[] = [], deleted: number[][] = [];
+  const mailbox = () => ({
+    async connect() {},
+    async list() { return [{ path: "[Gmail]/Drafts", specialUse: "\\Drafts" }]; },
+    async mailboxOpen() {},
+    async append() { return { uid: 7 }; },
+    async logout() {},
+    async search({ header }: { header: { "Message-ID": string } }) {
+      keys.push(header["Message-ID"]);
+      return keys.length === 2 ? [7] : [];
+    },
+    async messageDelete(range: number[]) { deleted.push(range); return true; },
+  });
+  await saveDraft("", "Reply on reddit.com", "Hola", 9, mailbox);
+  await removeDraft("", 9, mailbox);
+  // Already gone: nothing else is touched.
+  await removeDraft("", 9, mailbox);
+  assert.deepEqual(deleted, [[7]]);
+  assert.ok(keys.every((k) => k === keys[0]));
+  await assert.rejects(removeDraft("", 9, () => ({ ...mailbox(), async search() { return [7]; }, async messageDelete() { return false; } })),
+    /^Error: Gmail could not remove this draft$/);
 });
 
 test("SYNTHETIC Gmail Drafts search prevents another APPEND after a lost acknowledgement", async () => {

@@ -68,6 +68,15 @@ type DraftMailbox = {
   append(path: string, raw: string, flags: string[]): Promise<unknown>;
   logout(): Promise<unknown>;
 };
+type DraftCleaner = DraftMailbox & { messageDelete(range: number[], options: { uid: true }): Promise<boolean> };
+const draftKey = (to: string, draftId: number) =>
+  "<etc-" + createHash("sha256").update(JSON.stringify([env.GMAIL_USER!, to, draftId])).digest("hex").slice(0, 32) + "@etc.invalid>";
+async function openDrafts(client: DraftMailbox) {
+  await client.connect();
+  const path = (await client.list()).find((m) => m.specialUse === "\\Drafts")?.path ?? "[Gmail]/Drafts";
+  await client.mailboxOpen(path);
+  return path;
+}
 // If APPEND succeeded but the reply or commit was lost, a retry can find the copy in Drafts.
 export async function saveDraft(
   to: string,
@@ -78,21 +87,12 @@ export async function saveDraft(
 ) {
   if (!gmailReady() || !Number.isSafeInteger(draftId) || draftId < 1)
     throw Error("Gmail draft unavailable");
-  const from = env.GMAIL_USER!;
-  const key = createHash("sha256")
-    .update(JSON.stringify([from, to, draftId]))
-    .digest("hex")
-    .slice(0, 32);
-  const messageId = "<etc-" + key + "@etc.invalid>";
+  const messageId = draftKey(to, draftId);
   const raw =
-    "Message-ID: " + messageId + "\r\n" + message(from, to, subject, body);
+    "Message-ID: " + messageId + "\r\n" + message(env.GMAIL_USER!, to, subject, body);
   const client = createClient();
   try {
-    await client.connect();
-    const drafts =
-      (await client.list()).find((m) => m.specialUse === "\\Drafts")?.path ??
-      "[Gmail]/Drafts";
-    await client.mailboxOpen(drafts);
+    const drafts = await openDrafts(client);
     const matches = await client.search(
       { header: { "Message-ID": messageId } },
       { uid: true },
@@ -103,6 +103,21 @@ export async function saveDraft(
   } catch {
     // Do not persist provider diagnostics, login details or message contents.
     throw Error("Gmail could not verify or save this draft");
+  } finally {
+    await client.logout().catch(() => {});
+  }
+}
+// A withdrawn draft leaves Gmail Drafts. Only the copy this system saved is found, by its own Message-ID.
+export async function removeDraft(to: string, draftId: number, createClient: () => DraftCleaner = gmailClient) {
+  if (!gmailReady() || !Number.isSafeInteger(draftId) || draftId < 1) throw Error("Gmail draft unavailable");
+  const client = createClient();
+  try {
+    await openDrafts(client);
+    const matches = await client.search({ header: { "Message-ID": draftKey(to, draftId) } }, { uid: true });
+    if (!Array.isArray(matches)) throw Error("Draft lookup failed");
+    if (matches.length && !(await client.messageDelete(matches, { uid: true }))) throw Error("Draft delete failed");
+  } catch {
+    throw Error("Gmail could not remove this draft");
   } finally {
     await client.logout().catch(() => {});
   }
