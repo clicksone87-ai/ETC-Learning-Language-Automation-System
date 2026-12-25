@@ -23,7 +23,7 @@ import { ingest } from "./ingest.ts";
 import { reread } from "./review.ts";
 import { enrich } from "./reader.ts";
 import { train, generate, approvedDraft } from "./workflow.ts";
-import { gmailReady, saveDraft } from "./gmail.ts";
+import { gmailReady, removeDraft, saveDraft } from "./gmail.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 const examPhrases = learnerQueries.filter(q => mentionsEnglishExam(q.phrase)).map(q => q.phrase);
@@ -269,6 +269,10 @@ export async function execute(get = safeGet, queues?: string[]) {
         }
       } else if (job.queue === "maintenance") {
         const cfg = await settings(d);
+        // A draft withdrawn for any reason leaves Gmail Drafts too.
+        if (gmailReady())
+          for (const r of await rows(d, "select id from communication_drafts where status='Revoked' and gmail_state='In Gmail' order by id limit 200"))
+            await enqueue(d, "gmail", { draft: r.id, remove: true }, "gmail-remove:" + r.id, 3);
         await d.query(
           "delete from staging where created<now()-interval '24 hours' and not exists(select 1 from worker_jobs w where (w.payload->>'batch')::int=staging.id and w.state in ('ready','running'))",
         );
@@ -291,7 +295,14 @@ export async function execute(get = safeGet, queues?: string[]) {
       } else if (job.queue === "gmail") {
         await d.query("select pg_advisory_xact_lock(6124)");
         const id = job.payload.draft;
-        const m = await approvedDraft(d, id);
+        const gone = job.payload.remove && await one(d, `select h.channel,h.contact_ref from communication_drafts c
+          join contact_channels h on h.id=c.channel_id where c.id=$1 and c.status='Revoked' and c.gmail_state='In Gmail' for update of c`, [id]);
+        if (gone) {
+          // The copy was saved with the learner's address only for email.
+          await removeDraft(gone.channel === "Email" ? gone.contact_ref : "", id);
+          await d.query("update communication_drafts set gmail_state='Removed' where id=$1", [id]);
+        }
+        const m = job.payload.remove ? undefined : await approvedDraft(d, id);
         if (m?.gmail_state === "Queued") {
           try {
             if (!gmailReady()) throw Error("Gmail unavailable");
