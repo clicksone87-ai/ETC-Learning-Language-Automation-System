@@ -390,23 +390,27 @@ export function limit(name: string, key: string) {
   );
   return Number.isSafeInteger(value) && value > 0 ? value : 0;
 }
+// Each free model has its own quota. A model that hits its limit rests while the next one answers.
+const resting = new Map<string, number>();
 export function cloud(name: string, state: State, request = fetch): Provider {
   const prefix = name.toUpperCase(),
     key = env[prefix + "_API_KEY"],
-    model = env[prefix + "_MODEL"] || "";
+    models = (env[prefix + "_MODEL"] || "").split(",").map((m) => m.trim()).filter(Boolean);
   const gem = name === "gemini",
     router = name === "openrouter";
+  let used = models[0] ?? "";
+  const ready = () => models.find((m) => (resting.get(name + " " + m) ?? 0) <= Date.now());
   const validateConfiguration = () =>
     !!key &&
     env.AI_FREE_ONLY === "true" &&
     !!env.CONFIRMED_FREE_PROVIDERS?.split(",").includes(name) &&
-    /^[\w.:\-/]+$/.test(model) &&
-    !model.includes("..") &&
-    ["gemini", "groq", "openrouter", "mistral"].includes(name) &&
-    (!router || model.endsWith(":free")) &&
-    (!gem || /^gemini-[\w.-]+$/.test(model));
-  const submit = (prompt: string, timeout: number, ranking = false) => {
+    models.length > 0 &&
+    models.every((model) => /^[\w.:\-/]+$/.test(model) && !model.includes("..") &&
+      (!router || model.endsWith(":free")) && (!gem || /^gemini-[\w.-]+$/.test(model))) &&
+    ["gemini", "groq", "openrouter", "mistral"].includes(name);
+  const submit = async (prompt: string, timeout: number, ranking = false): Promise<Response> => {
     if (!validateConfiguration()) throw Error("Provider disabled");
+    const model = (used = ready() ?? models[0]);
     const url = gem
       ? "https://generativelanguage.googleapis.com/v1beta/models/" +
         model +
@@ -454,7 +458,7 @@ export function cloud(name: string, state: State, request = fetch): Provider {
               }
             : {}),
         };
-    return request(url, {
+    const res = await request(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -466,15 +470,25 @@ export function cloud(name: string, state: State, request = fetch): Provider {
       signal: AbortSignal.timeout(timeout),
       redirect: "error",
     });
+    if ((res.status !== 429 && res.status !== 503) || models.length < 2) return res;
+    resting.set(name + " " + model, Date.now() + Math.max(60000,
+      delay(res.headers.get("retry-after")) || (res.status === 429 ? 600000 : 0)));
+    // The last model reports the limit so the provider waits as before.
+    if (!ready()) return res;
+    await res.body?.cancel();
+    return submit(prompt, timeout, ranking);
   };
   return {
     name,
-    model,
+    get model() {
+      return used;
+    },
     validateConfiguration,
-    getModels: () => (model ? [model] : []),
+    getModels: () => models,
     getQuotaState: () => state,
     health: () =>
       validateConfiguration() &&
+      !!ready() &&
       (!state.until_at || +new Date(state.until_at) <= Date.now()) &&
       (providerLimits() || (
         state.rpm < limit(name, "RPM") &&
@@ -539,6 +553,7 @@ export async function cloudCall<T>(
   let out: T | undefined;
   try {
     const res = await send();
+    usage.model = p.model;
     const h = res.headers,
       remaining =
         h.get("x-ratelimit-remaining-requests") ??

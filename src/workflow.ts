@@ -85,9 +85,11 @@ export function usageLedger(d: DB) {
       return;
     }
     await ledgerTx(async (conn) => {
+      // Another model of the provider may have answered after the reservation.
+      await conn.query("insert into ai_models values($1,$2) on conflict do nothing", [u.name, u.model]);
       const updated = await conn.query(
-        "update ai_usage set status=$2,tokens=$3,ms=$4 where id=$1 and status='pending'",
-        [reservation, u.status, u.tokens, u.ms],
+        "update ai_usage set status=$2,tokens=$3,ms=$4,model=$5 where id=$1 and status='pending'",
+        [reservation, u.status, u.tokens, u.ms, u.model],
       );
       check(updated.rowCount === 1, "Missing provider reservation");
       await conn.query(

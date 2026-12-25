@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pool, migrate, one, tx } from "../src/db.ts";
 import { adapter, fresh } from "../src/adapters.ts";
-import { cloud, cloudCall } from "../src/writer.ts";
+import { cloud, cloudCall, type Usage } from "../src/writer.ts";
 import { ballot, decodeVotes, planners, rankBatch } from "../src/query-plan.ts";
 import { library } from "../src/intent.ts";
 import { providers } from "../src/workflow.ts";
@@ -76,6 +76,31 @@ test("SYNTHETIC Groq ranking uses a strict schema and a refill timer is not a ra
   assert.equal(body.response_format.json_schema.name,"draft");
   assert.deepEqual(body.response_format.json_schema.schema.required,["subject","body"]);
   assert.equal(body.max_completion_tokens,1600);
+});
+
+test("SYNTHETIC a model at its limit rests while the next model of the provider answers",async ()=>{
+  Object.assign(process.env,{GROQ_API_KEY:"synthetic",GROQ_MODEL:"synthetic-a, synthetic-b",AI_FREE_ONLY:"true",CONFIRMED_FREE_PROVIDERS:"groq"});
+  const sent:string[]=[];
+  const p=cloud("groq",{rpm:0,rpd:0,tpm:0,tpd:0},async (_url,init)=>{
+    const model=JSON.parse(String(init?.body)).model;
+    sent.push(model);
+    return model==="synthetic-a" ? new Response(null,{status:429}) : Response.json({choices:[{message:{content:'{"picks":[]}'}}]});
+  });
+  const usage:Usage[]=[];
+  assert.deepEqual(await cloudCall(p,()=>p.rank!("SYNTHETIC"),(v)=>v,async u=>{usage.push(u);}),{picks:[]});
+  assert.deepEqual(sent,["synthetic-a","synthetic-b"]);
+  assert.equal(usage[0].model,"synthetic-b");
+  assert.equal(usage[0].status,"ok");
+  // The resting model is skipped on the next call.
+  await p.rank!("SYNTHETIC");
+  assert.deepEqual(sent,["synthetic-a","synthetic-b","synthetic-b"]);
+  assert.deepEqual(p.getModels(),["synthetic-a","synthetic-b"]);
+  // When every model is limited the provider reports it and waits.
+  const q=cloud("groq",{rpm:0,rpd:0,tpm:0,tpd:0},async ()=>new Response(null,{status:429}));
+  assert.equal((await q.rank!("SYNTHETIC")).status,429);
+  assert.equal(q.health(),false);
+  process.env.GROQ_MODEL="synthetic-a,bad..model";
+  assert.equal(cloud("groq",{rpm:0,rpd:0,tpm:0,tpd:0}).validateConfiguration(),false);
 });
 
 test("SYNTHETIC OpenRouter calls leave a reasoning model room to finish its answer",async ()=>{
