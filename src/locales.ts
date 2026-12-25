@@ -660,6 +660,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "Забони англисӣ барои дастаи шумо",
     "Забони англисӣ дар кор",
   ),
+  tk: localized(
+    "Salawmaleýkim!",
+    "Salam!",
+    "Iňlis diliňizi gowulandyrmak baradaky haýyşyňyz boýunça ýazýaryn.",
+    "Iňlis dili barada söhbetdeşligimize gaýdyp gelýärin.",
+    "Evolving the Conversation-da işdäki hakyky ýagdaýlara esaslanýan söhbetdeşlikleri türgenleşdirýäris.",
+    "Ilki haýsy ýagdaýy türgenleşdirmek isleýärsiňiz?",
+    "Iňlis dili tejribesi",
+    "Iňlis dilinde iş söhbetdeşlikleri",
+    "Iňlis dilinde prezentasiýalar",
+    "Iňlis dilinde duşuşyklar",
+    "Toparyňyz üçin iňlis dili",
+    "Işde iňlis dili",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1267,6 +1281,17 @@ export const audiences: Record<string, Audience> = {
     "Дар Evolving the Conversation мо забони англисиро тавассути сӯҳбат машқ мекунем ва фикру мулоҳиза медиҳем.",
     "Ташаккур барои саволатон дар бораи забони англисӣ.",
     "Дидам, ки дастаи шумо дар истифодаи забони англисӣ кӯмак мехоҳад.",
+  ),
+  tk: audience(
+    "Çagaňyz üçin iňlis dili",
+    "Çagaňyz üçin iňlis dili sapaklaryny gözleýändigiňizi gördüm.",
+    "Çagaňyz iňlis dilinde häzir näme edip bilýär we onuň nämäni türgenleşdirmegini isleýärsiňiz?",
+    "Iňlis dili synagyna taýýarlyk",
+    "Iňlis dili synagyna taýýarlanýandygyňyzy gördüm.",
+    "Haýsy synaga taýýarlanýarsyňyz we nämäni türgenleşdirmek isleýärsiňiz?",
+    "Evolving the Conversation-da iňlis dilini söhbetdeşlik arkaly türgenleşdirýäris we teswir berýäris.",
+    "Iňlis dili baradaky soragyňyz üçin sag boluň.",
+    "Toparyňyzyň iňlis dilini ulanmakda kömege mätäçdigini gördüm.",
   ),
 };
 
