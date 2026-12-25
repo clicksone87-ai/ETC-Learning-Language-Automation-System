@@ -1,9 +1,9 @@
 import { check, one, settings, enqueue, type DB } from "./db.ts";
 import { canonical, classify, norm, refusesContact, sha, type Item } from "./intent.ts";
-import { extract, declaredCountry, restrictedSource, reviewDestination } from "./contacts.ts";
+import { extract, declaredCountry, requestLink, restrictedSource, reviewDestination } from "./contacts.ts";
 import { fresh, groupPost } from "./adapters.ts";
 // Author profiles alone cannot authorize a message.
-async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: string, child: boolean, length?: number) {
+async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: string, child: boolean, length?: number, url?: string | null) {
   const original = x.text.slice(0, length);
   if (refusesContact(original)) return;
   const found = source === "tenders" ? extract(x.buyerEmail ?? "").filter(c => c.channel === "Email") :
@@ -53,6 +53,19 @@ async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: s
       4,
     );
   }
+  // A public request with no usable posted contact is answered on the post itself.
+  const link = requestLink(url);
+  if (!canDraft || reviewOnly || !link || await one(d,
+    // An allowed contact already has a draft and a blocked one withdraws the whole request.
+    "select 1 where contact_suppressed($2) or exists(select 1 from channels where opportunity=$1 and (allowed or not needs_permission))",
+    [id, link])) return;
+  const reply = await one(d,
+    "insert into contact_channels(opportunity,channel,contact_ref) values($1,'Platform reply',$2) on conflict(opportunity,channel) do nothing returning id",
+    [id, link]);
+  if (!reply) return;
+  await d.query("insert into contact_permissions(channel_id,status,evidence) values($1,'Granted',$2)",
+    [reply.id, "Public request answered on the original post under owner policy"]);
+  await enqueue(d, "writing", { lead: id, channelId: reply.id, kind: "Short" }, "post:" + reply.id, 4);
 }
 export async function ingest(
   d: DB,
@@ -172,7 +185,7 @@ export async function ingest(
       const original = x.text.slice(0, originalLength);
       const adultRequest = reviewDestination({source, body: original, need: c.need, url});
       if (c.demand && !c.peerPractice && adultRequest)
-        await contacts(d, id, x, c.qualified && !!service, source, c.need === "Child lessons", originalLength);
+        await contacts(d, id, x, c.qualified && !!service, source, c.need === "Child lessons", originalLength, url);
       if (c.qualified) await d.query("select pg_notify('leads',$1)", [String(id)]);
     }
     const r = await one(
