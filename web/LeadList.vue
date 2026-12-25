@@ -251,7 +251,7 @@ const draftState = (c: Channel, lead: Lead) =>
     Failed: "Gmail save failed",
     Sent: "Sent",
     "Not connected": "Saved locally",
-  })[c.draft.gmail ?? ""] ?? c.draft.status;
+  })[c.channel === "Email" ? c.draft.gmail ?? "" : ""] ?? c.draft.status;
 </script>
 <template>
   <section class="list fade">
@@ -405,7 +405,7 @@ const draftState = (c: Channel, lead: Lead) =>
           <div class="reach-head">
             <Brand :name="brand(c)" :size="22" />
             <b>{{ label(c) }}</b>
-            <em v-if="c.channel === 'Email' || c.draft?.gmail" class="state" :data-state="c.draft?.gmail">{{ draftState(c, open) }}</em>
+            <em v-if="c.channel === 'Email'" class="state" :data-state="c.draft?.gmail">{{ draftState(c, open) }}</em>
           </div>
           <p v-if="!open.service" class="muted">Service review required before drafting.</p>
           <p v-else-if="!c.draft" class="muted">No draft available yet.</p>
@@ -436,8 +436,6 @@ const draftState = (c: Channel, lead: Lead) =>
               <small v-if="c.draft.gmail === 'In Gmail'" class="muted">Gmail confirmed the save. If the draft is gone, check Sent before preparing another reply.</small>
             </template>
             <template v-else>
-              <a v-if="c.draft.gmail === 'In Gmail'" class="ghost" href="https://mail.google.com/mail/u/0/#drafts" target="_blank" rel="noopener noreferrer"><Brand name="Gmail" :size="16" /> Open Gmail drafts</a>
-              <button v-else-if="gmail && (c.draft.gmail === 'Failed' || c.draft.gmail === 'Not connected')" class="ghost" :disabled="busy" @click="act('gmailRetry', { id: c.draft.id }, false)"><RotateCcw /> Retry save</button>
               <button class="ghost" @click="copy(c)"><component :is="copied === c.id ? Check : Copy" /> {{ copied === c.id ? "Copied" : "Copy message" }}</button>
               <a class="btn" :href="c.link" target="_blank" rel="noopener noreferrer"><Brand :name="c.platform" :size="16" /> {{ c.channel === "Platform reply" ? "Open original post" : "Open " + c.platform }}</a>
             </template>
