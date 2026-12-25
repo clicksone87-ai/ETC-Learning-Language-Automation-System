@@ -7,6 +7,7 @@ import { declaredCountry, extract } from "../src/contacts.ts";
 import { learningTopic } from "../src/reader.ts";
 import { learnerQueries } from "../src/searches.ts";
 import { romanTemplate } from "../src/locales.ts";
+import { european } from "../src/europe.ts";
 
 test("SYNTHETIC short searches, voluntary contacts and native drafts for every registered language", async () => {
   assert.ok(Object.keys(templates).length >= 40);
@@ -44,6 +45,23 @@ test("SYNTHETIC short searches, voluntary contacts and native drafts for every r
   }, [], async()=>{}, undefined, "rules");
   assert.match(draft.body, /Aap ne English/);
   assert.equal(draft.subject, "");
+});
+
+test("SYNTHETIC wanting to learn English reads as a request in every added language, adverts and jobs do not", () => {
+  for (const { seed: [lang], wants: [learn] } of european) {
+    const result = classify({ text: learn, synthetic: true });
+    assert.equal(result.lang, lang, learn);
+    assert.ok(result.demand, learn);
+  }
+  for (const text of [
+    "דרושה מורה לאנגלית לבית ספר יסודי, משרה מלאה.", "Nagtuturo ako ng Ingles online, PM for rates.",
+    "अंग्रेजी शिक्षक आवश्यकता, जागिरको लागि सम्पर्क गर्नुहोस्।", "Jawatan kosong: cikgu Bahasa Inggeris di sekolah kami.",
+    "Tunaajiri mwalimu wa Kiingereza, tuma maombi.", "Nahitaji mtu wa kutafsiri cheti changu kwa Kiingereza.",
+    "Biz təklif edirik: ingilis dili kursu.", "ಇಂಗ್ಲಿಷ್ ಶಿಕ್ಷಕರು ಬೇಕಾಗಿದ್ದಾರೆ, ನೇಮಕಾತಿ.", "ഇംഗ്ലീഷ് അധ്യാപക ഒഴിവ്, നിയമനം ഉടൻ.",
+  ]) assert.equal(classify({ text, synthetic: true }).demand, false, text);
+  // Code-switched posts write the English word itself.
+  for (const [lang, text] of [["tl", "Naghahanap ako ng English tutor para sa anak ko"], ["sw", "Natafuta mwalimu wa English kwa mtoto wangu"]])
+    assert.equal(classify({ text, synthetic: true }).lang, lang, text);
 });
 
 test("SYNTHETIC IELTS and TOEFL requests across every language, including dialects", () => {
