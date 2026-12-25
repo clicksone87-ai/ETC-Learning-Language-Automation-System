@@ -21,9 +21,12 @@ export function decodePicks(data: unknown, count: number) {
 }
 
 // Contact details never help the judgement, so they stay out of the provider's hands.
-const redact = (text: string) => text
-  .replace(/(?:https?:\/\/|www\.)\S+|[\p{L}\p{M}\d._+-]+@[\p{L}\p{M}\d_.-]+|\+?\d[\d\s().-]{7,}\d/giu, " ")
-  .replace(/\s+/g, " ").trim().slice(0, 1200);
+// Full 1200-character batches took 11-13 s against a 15 s limit. Long posts keep their opening and closing ask.
+const redact = (text: string) => {
+  const t = text.replace(/(?:https?:\/\/|www\.)\S+|[\p{L}\p{M}\d._+-]+@[\p{L}\p{M}\d_.-]+|\+?\d[\d\s().-]{7,}\d/giu, " ")
+    .replace(/\s+/g, " ").trim();
+  return t.length > 600 ? t.slice(0, 450) + " … " + t.slice(-150) : t;
+};
 
 const prompt = (posts: { i: number; text: string }[]) =>
   "You review public posts for an English training company. Pick every post whose author asks for English help " +
