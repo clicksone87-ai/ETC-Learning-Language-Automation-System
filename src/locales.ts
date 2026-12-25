@@ -856,6 +856,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "Af-Ingiriisi kooxdaada",
     "Af-Ingiriisiga shaqada",
   ),
+  sw: localized(
+    "Habari!",
+    "Hujambo!",
+    "Ninakuandikia kuhusu ombi lako la kuboresha Kiingereza chako.",
+    "Ninafuatilia mazungumzo yetu kuhusu Kiingereza.",
+    "Katika Evolving the Conversation tunafanya mazoezi ya mazungumzo yanayotokana na hali halisi za kazini.",
+    "Ungependa kufanya mazoezi ya hali gani kwanza?",
+    "Mazoezi ya Kiingereza",
+    "Usaili wa kazi kwa Kiingereza",
+    "Mawasilisho kwa Kiingereza",
+    "Mikutano kwa Kiingereza",
+    "Kiingereza kwa timu yako",
+    "Kiingereza kazini",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1617,6 +1631,17 @@ export const audiences: Record<string, Audience> = {
     "Evolving the Conversation, waxaan af-Ingiriisiga ku tababarannaa wadahadal, waxaanan bixinnaa talo.",
     "Waad ku mahadsan tahay su'aashaada ku saabsan af-Ingiriisiga.",
     "Waxaan arkay in kooxdaadu u baahan tahay caawimaad ku saabsan isticmaalka af-Ingiriisiga.",
+  ),
+  sw: audience(
+    "Kiingereza kwa mtoto wako",
+    "Nimeona unatafuta masomo ya Kiingereza kwa ajili ya mtoto wako.",
+    "Mtoto wako tayari anaweza kufanya nini kwa Kiingereza, na ungependa afanye mazoezi ya nini?",
+    "Maandalizi ya mtihani wako wa Kiingereza",
+    "Nimeona unajiandaa kwa mtihani wa Kiingereza.",
+    "Unajiandaa kwa mtihani gani, na ungependa kufanya mazoezi ya nini?",
+    "Katika Evolving the Conversation tunafanya mazoezi ya Kiingereza kwa mazungumzo na kutoa maoni.",
+    "Asante kwa swali lako kuhusu Kiingereza.",
+    "Nimeona ombi lako la msaada wa kutumia Kiingereza kama timu.",
   ),
 };
 

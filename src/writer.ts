@@ -181,6 +181,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   he: t => `מה הכי קשה לך בנושא „${t}”?`,
   am: t => `በ“${t}” ርዕስ ላይ በጣም የሚከብድዎት ምንድን ነው?`,
   so: t => `Mawduuca “${t}”, maxaa kuugu adag?`,
+  sw: t => `Katika mada ya “${t}”, ni nini kinachokuwa kigumu zaidi kwako?`,
 };
 
 function question(c: Context) {
