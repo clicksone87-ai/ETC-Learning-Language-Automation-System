@@ -1113,8 +1113,9 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "tavily":
             base = "https://api.tavily.com/search";
             token(env.TAVILY_API_KEY!);
+            // Open web results were articles and adverts. In 14 days group posts qualified 18 of 221 and page posts 1 of 267.
             body = { query: q.phrase, max_results: 20, time_range: "week",
-            search_depth: "basic", auto_parameters: false, exclude_domains: ["youtube.com","youtu.be"] };
+            search_depth: "basic", auto_parameters: false, include_domains: ["facebook.com/groups"] };
             break;
           case "exa":
             base = "https://api.exa.ai/search";
