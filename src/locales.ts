@@ -520,6 +520,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "Bahasa Inggris untuk tim",
     "Bahasa Inggris di tempat kerja",
   ),
+  is: localized(
+    "Góðan dag!",
+    "Halló!",
+    "Ég skrifa vegna beiðni þinnar um að bæta enskuna.",
+    "Ég vildi fylgja eftir samtali okkar um enskuna.",
+    "Hjá Evolving the Conversation æfum við samtöl út frá raunverulegum aðstæðum í vinnunni.",
+    "Hvaða aðstæður viltu æfa fyrst?",
+    "Enskuæfing",
+    "Atvinnuviðtöl á ensku",
+    "Kynningar á ensku",
+    "Fundir á ensku",
+    "Enska fyrir teymið þitt",
+    "Enska í vinnunni",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1017,6 +1031,17 @@ export const audiences: Record<string, Audience> = {
     "Di Evolving the Conversation, kami berlatih bahasa Inggris melalui percakapan dan memberikan masukan.",
     "Terima kasih atas pertanyaan Anda tentang bahasa Inggris.",
     "Saya menghubungi Anda terkait pelatihan bahasa Inggris untuk tim Anda.",
+  ),
+  is: audience(
+    "Enskuæfing fyrir barnið þitt",
+    "Ég sá að þú ert að leita að enskukennslu fyrir barnið þitt.",
+    "Hvað kann barnið þitt nú þegar á ensku og hvað viltu að það æfi?",
+    "Undirbúningur fyrir enskuprófið",
+    "Ég sá að þú ert að undirbúa þig fyrir enskupróf.",
+    "Fyrir hvaða próf ertu að undirbúa þig og hvað viltu æfa?",
+    "Hjá Evolving the Conversation æfum við ensku í samtölum og gefum endurgjöf.",
+    "Takk fyrir spurninguna um ensku.",
+    "Ég sá að teymið þitt vill fá aðstoð við að nota ensku.",
   ),
 };
 

@@ -157,6 +157,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   vi: t => `Với chủ đề “${t}”, bạn thấy phần nào khó nhất?`,
   th: t => `ในหัวข้อ “${t}” คุณรู้สึกว่าส่วนไหนยากที่สุดคะ`,
   id: t => `Untuk topik “${t}”, bagian mana yang menurut Anda paling sulit?`,
+  is: t => `Hvað finnst þér erfiðast við „${t}“?`,
 };
 
 function question(c: Context) {
