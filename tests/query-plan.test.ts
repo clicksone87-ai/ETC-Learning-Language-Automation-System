@@ -72,6 +72,19 @@ test("SYNTHETIC Groq ranking uses a strict schema and a refill timer is not a ra
   assert.equal(body.max_tokens,450);
 });
 
+test("SYNTHETIC OpenRouter calls leave a reasoning model room to finish its answer",async ()=>{
+  Object.assign(process.env,{OPENROUTER_API_KEY:"synthetic",OPENROUTER_MODEL:"synthetic/model:free",AI_FREE_ONLY:"true",CONFIRMED_FREE_PROVIDERS:"openrouter"});
+  let body:any;
+  const p=cloud("openrouter",{rpm:0,rpd:0,tpm:0,tpd:0},async (_url,init)=>{
+    body=JSON.parse(String(init?.body));
+    return new Response(null,{status:500});
+  });
+  await p.rank!("SYNTHETIC");
+  assert.equal(body.max_tokens,1500);
+  assert.deepEqual(body.reasoning,{effort:"low",exclude:true});
+  assert.deepEqual(body.provider.max_price,{prompt:0,completion:0});
+});
+
 test("SYNTHETIC provider-managed writing and discovery share reservations, locks and 48h waits",async t=>{
   assert.equal(new URL(process.env.DATABASE_URL!).pathname,"/etc_test");
   t.after(()=>pool.end());
