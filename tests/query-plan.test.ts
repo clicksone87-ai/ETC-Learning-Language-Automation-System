@@ -62,6 +62,10 @@ test("SYNTHETIC Groq ranking uses a strict schema and a refill timer is not a ra
   assert.equal(body.include_reasoning,false);
   assert.equal(body.max_completion_tokens,1200);
   assert.ok(until>Date.now() && until<Date.now()+65000);
+  // Groq's request timer is the daily window. With requests left the provider only waits for its retry hint.
+  await cloudCall(p,async()=>new Response(null,{status:429,headers:{"retry-after":"6",
+    "x-ratelimit-remaining-requests":"34","x-ratelimit-reset-requests":"15h50m24s"}}),()=>undefined,async u=>{until=+(u.until??0);});
+  assert.ok(until>Date.now() && until<Date.now()+65000);
   for (const reset of ["48h",String(Date.now()+172800000),"9".repeat(60)]) {
     await cloudCall(p,async()=>new Response(null,{status:429,headers:{"x-ratelimit-reset":reset}}),
       ()=>undefined,async u=>{until=+(u.until??0);});

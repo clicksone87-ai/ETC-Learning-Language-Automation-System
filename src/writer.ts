@@ -557,8 +557,8 @@ export async function cloudCall<T>(
       usage.until = new Date(
         Date.now() + Math.max(
           Math.min(86400000, delay(retry)),
-          // A 400 can include a refill timer even with requests remaining.
-          res.status === 429 || remaining === "0" ? resetDelay(reset) : 0,
+          // A 400 can include a refill timer even with requests remaining. A 429 with requests left is a short token limit.
+          remaining === "0" || (res.status === 429 && remaining == null) ? resetDelay(reset) : 0,
           res.status === 429 || h.get("x-ratelimit-remaining-tokens") === "0"
             ? resetDelay(h.get("x-ratelimit-reset-tokens")) : 0,
           res.status === 402 ? 86400000 : 60000,
