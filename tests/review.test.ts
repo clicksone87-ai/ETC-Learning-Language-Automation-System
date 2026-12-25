@@ -38,6 +38,9 @@ test("SYNTHETIC a second review lifts plain rejections and never sellers", () =>
   // Posts that never mention English are not sent.
   const plumber = "SYNTHETIC cerco un idraulico a Milano per domani";
   assert.equal(reviewable(plumber, label(plumber)), false);
+  // English named in the added languages, such as Swahili or Hebrew, is sent too.
+  for (const text of ["SYNTHETIC Kiingereza changu ni dhaifu sana", "SYNTHETIC האנגלית שלי חלשה מאוד"])
+    assert.equal(reviewable(text, label(text)), true, text);
 });
 
 test("SYNTHETIC model picks must be distinct indices of the batch", () => {
