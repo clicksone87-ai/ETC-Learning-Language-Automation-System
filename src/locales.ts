@@ -604,6 +604,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "Անգլերեն Ձեր թիմի համար",
     "Անգլերենը աշխատավայրում",
   ),
+  az: localized(
+    "Salam!",
+    "Hər vaxtınız xeyir!",
+    "İngilis dilinizi təkmilləşdirmək istəyinizlə bağlı yazıram.",
+    "İngilis dili ilə bağlı söhbətimizə qayıdıram.",
+    "Evolving the Conversation-da iş həyatından real vəziyyətlərə əsaslanan söhbətləri məşq edirik.",
+    "İlk olaraq hansı vəziyyəti məşq etmək istərdiniz?",
+    "İngilis dili təcrübəsi",
+    "İngilis dilində iş müsahibələri",
+    "İngilis dilində təqdimatlar",
+    "İngilis dilində görüşlər",
+    "Komandanız üçün ingilis dili",
+    "İş yerində ingilis dili",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1167,6 +1181,17 @@ export const audiences: Record<string, Audience> = {
     "Evolving the Conversation-ում մենք անգլերենը վարժում ենք զրույցի միջոցով և տալիս ենք հետադարձ կապ։",
     "Շնորհակալություն անգլերենի վերաբերյալ Ձեր հարցի համար։",
     "Տեսա, որ Ձեր թիմին օգնություն է պետք անգլերենն օգտագործելու հարցում։",
+  ),
+  az: audience(
+    "Övladınız üçün ingilis dili",
+    "Övladınız üçün ingilis dili dərsləri axtardığınızı gördüm.",
+    "Övladınız ingilis dilində artıq nələri bacarır və nəyi məşq etməsini istərdiniz?",
+    "İngilis dili imtahanına hazırlıq",
+    "İngilis dili imtahanına hazırlaşdığınızı gördüm.",
+    "Hansı imtahana hazırlaşırsınız və nəyi məşq etmək istərdiniz?",
+    "Evolving the Conversation-da ingilis dilini söhbət vasitəsilə məşq edir və rəy bildiririk.",
+    "İngilis dili ilə bağlı sualınız üçün təşəkkür edirəm.",
+    "Komandanızın ingilis dilindən istifadədə köməyə ehtiyacı olduğunu gördüm.",
   ),
 };
 
