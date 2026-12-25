@@ -227,7 +227,7 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
       await pool.query("update source_configs set failures=0,retry_after=null where source='search'");
     }
   });
-  await t.test("SYNTHETIC verified Tavily search asks for 20 results at basic depth",async t=>{
+  await t.test("SYNTHETIC verified Tavily search asks for 20 Facebook group posts at basic depth",async t=>{
     Object.assign(process.env,{TAVILY_PACE_FREE:"true",TAVILY_API_KEY:"SYNTHETIC",CONFIRMED_FREE_SOURCES:"tavily"});
     const requests:string[]=[];
     let body:any;
@@ -247,6 +247,7 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
       assert.equal(body.time_range,"week");
       assert.equal(body.max_results,20);
       assert.equal(body.query,"SYNTHETIC IELTS");
+      assert.deepEqual(body.include_domains,["facebook.com/groups"]);
     } finally {
       delete process.env.TAVILY_PACE_FREE;
       delete process.env.TAVILY_API_KEY;
