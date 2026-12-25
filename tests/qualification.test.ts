@@ -454,10 +454,20 @@ test("SYNTHETIC updates, offerings, other subjects and recruitment stay out of t
     "எனக்கு ஆங்கில ஆசிரியர் வேலை வேண்டும்.",
     "నాకు ఇంగ్లీష్ టీచర్ ఉద్యోగం కావాలి.",
     "دنبال کار تدریس انگلیسی هستم.",
+    "Cerco insegnante di inglese online? Offro diversi corsi di lingua inglese con diverse tariffe.",
+    "Looking for an English tutor? Our tuition services cover spoken English and IELTS.",
+    "Ai cần tìm gia sư IELTS thì liên hệ em qua zalo nhé.",
+    "Cerco lavoro come cameriere, ottimo inglese.",
+    "ஆங்கில ஆசிரியர்கள் தேவை. விண்ணப்பிக்கவும்.",
   ]) {
     const result = classify({ text, synthetic: true });
     assert.equal(result.demand, false, text);
     assert.equal(result.service, null, text);
     assert.equal(result.score, 0, text);
   }
+});
+
+test("SYNTHETIC a learner who is looking for work still asks to learn", () => {
+  const text = "Cerco un corso di inglese perché cerco lavoro all'estero.";
+  assert.equal(classify({ text, synthetic: true }).qualified, true);
 });
