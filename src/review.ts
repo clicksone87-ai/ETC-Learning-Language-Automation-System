@@ -66,18 +66,20 @@ export async function secondOpinion(d: DB, texts: string[], request = fetch) {
   return { picked, read };
 }
 
-// One reading checks both directions. Rule qualifications it read and did not pick are dropped (pages, adverts,
-// news); plausible rejections it picked are lifted. Qualified posts go first so the batch cap never skips them.
+// Reviews both directions. Rule qualifications a model reads and leaves out are dropped (pages, adverts, news);
+// plausible rejections it picks are lifted. Qualified posts go first so the batch cap never skips them.
 export async function reread(d: DB, texts: string[], labels: { demand: boolean; qualified: boolean; reasons: string[] }[],
   request = fetch) {
   const sure = labels.flatMap((l, i) => (l.qualified ? [i] : []));
   const doubtful = labels.flatMap((l, i) => (reviewable(texts[i], l) ? [i] : []));
   const { picked, read } = await secondOpinion(d, [...sure, ...doubtful].map((i) => texts[i]), request);
   const first = sure.filter((_, k) => read.has(k) && !picked.has(k));
-  // A single reading dropped clear one-line requests in other languages. A veto needs a second reading to agree.
-  const again = first.length ? await secondOpinion(d, first.map((i) => texts[i]), request) : { picked, read: new Set<number>() };
+  const raised = doubtful.filter((_, k) => picked.has(sure.length + k));
+  // A single reading dropped clear one-line requests and lifted adverts and events. Either change needs a second reading to agree.
+  const check = [...first, ...raised];
+  const again = check.length ? await secondOpinion(d, check.map((i) => texts[i]), request) : { picked, read: new Set<number>() };
   return {
     veto: first.filter((_, k) => again.read.has(k) && !again.picked.has(k)),
-    lift: doubtful.filter((_, k) => picked.has(sure.length + k)),
+    lift: raised.filter((_, k) => again.picked.has(first.length + k)),
   };
 }
