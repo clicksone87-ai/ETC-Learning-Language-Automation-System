@@ -69,8 +69,9 @@ test("SYNTHETIC Groq ranking uses a strict schema and a refill timer is not a ra
     if (reset.length<60) assert.ok(until>Date.now()+47*3600000);
   }
   await p.generate([]);
-  assert.equal(body.response_format.type,"json_object");
-  assert.equal(body.max_tokens,450);
+  assert.equal(body.response_format.json_schema.name,"draft");
+  assert.deepEqual(body.response_format.json_schema.schema.required,["subject","body"]);
+  assert.equal(body.max_completion_tokens,1600);
 });
 
 test("SYNTHETIC OpenRouter calls leave a reasoning model room to finish its answer",async ()=>{

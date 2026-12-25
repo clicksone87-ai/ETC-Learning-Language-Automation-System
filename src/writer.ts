@@ -372,30 +372,35 @@ export function cloud(name: string, state: State, request = fetch): Provider {
         : name === "mistral"
           ? "https://api.mistral.ai/v1/chat/completions"
           : "https://api.groq.com/openai/v1/chat/completions";
-    const structuredRank = ranking && name === "groq" && /^openai\/gpt-oss-(20|120)b$/.test(model);
+    const structured = name === "groq" && /^openai\/gpt-oss-(20|120)b$/.test(model);
     const body = gem
       ? {
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
             responseMimeType: "application/json",
-            maxOutputTokens: 450,
+            // A reply in a non-Latin script needs several hundred tokens.
+            maxOutputTokens: ranking ? 450 : 1024,
           },
         }
       : {
           model,
           messages: [{ role: "user", content: prompt }],
-          ...(structuredRank ? {
-            // GPT-OSS counts reasoning against the completion budget. A strict schema keeps the reply to the array.
-            reasoning_effort: "low", include_reasoning: false, max_completion_tokens: 1200,
-            response_format: { type: "json_schema", json_schema: {
+          ...(structured ? {
+            // GPT-OSS counts reasoning against the completion budget. A strict schema keeps the reply to the object.
+            reasoning_effort: "low", include_reasoning: false, max_completion_tokens: ranking ? 1200 : 1600,
+            response_format: { type: "json_schema", json_schema: ranking ? {
               name: "rank_phrases", strict: true,
               schema: { type: "object", additionalProperties: false, required: ["picks"],
                 properties: { picks: { type: "array", items: { type: "integer" } } } },
+            } : {
+              name: "draft", strict: true,
+              schema: { type: "object", additionalProperties: false, required: ["subject", "body"],
+                properties: { subject: { type: "string" }, body: { type: "string" } } },
             } },
           } : router ? {
             // Free OpenRouter models reason before answering; 450 tokens cut 29 of 44 replies short.
             response_format: { type: "json_object" }, max_tokens: 1500, reasoning: { effort: "low", exclude: true },
-          } : { response_format: { type: "json_object" }, max_tokens: 450 }),
+          } : { response_format: { type: "json_object" }, max_tokens: ranking ? 450 : 1024 }),
           ...(router
             ? {
                 provider: {
