@@ -419,6 +419,14 @@ function resetDelay(value: string | null) {
 // Discovery and drafting share the same durable attempt accounting and provider waits.
 export async function cloudCall<T>(
   p: Provider, send: () => Promise<Response>, accept: (value: any) => T | undefined,
+// Some free models wrap the JSON object in prose or a code fence. Valid JSON is parsed unchanged.
+export function parseReply(raw: string) {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+  }
+}
   record: (u: Usage, reservation?: number) => Promise<void>,
   reserve?: (u: Usage) => Promise<number>,
 ): Promise<T | undefined> {
@@ -478,11 +486,7 @@ export async function cloudCall<T>(
       // Malformed metadata must never roll back the successful fallback draft.
       if (Number.isSafeInteger(tokens) && tokens > 0 && tokens <= 100000)
         usage.tokens = tokens;
-      const value = JSON.parse(
-        v.candidates?.[0]?.content?.parts?.[0]?.text ??
-          v.choices?.[0]?.message?.content,
-      );
-      out = accept(value);
+      out = accept(parseReply(v.candidates?.[0]?.content?.parts?.[0]?.text ?? v.choices?.[0]?.message?.content));
       if (out !== undefined) usage.status = "ok";
     }
   } catch (e) {
