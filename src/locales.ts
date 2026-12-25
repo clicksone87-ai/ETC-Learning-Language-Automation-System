@@ -814,6 +814,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "Ingles para sa iyong team",
     "Ingles sa trabaho",
   ),
+  he: localized(
+    "שלום!",
+    "היי!",
+    "ראיתי את הבקשה שלך לשפר את האנגלית.",
+    "רציתי לחזור לשיחה שלנו על אנגלית.",
+    "ב-Evolving the Conversation אנחנו מתרגלים שיחות שמבוססות על מצבים אמיתיים בעבודה.",
+    "איזה מצב היית רוצה לתרגל קודם?",
+    "תרגול אנגלית",
+    "ראיונות עבודה באנגלית",
+    "מצגות באנגלית",
+    "פגישות באנגלית",
+    "אנגלית לצוות שלך",
+    "אנגלית בעבודה",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1542,6 +1556,17 @@ export const audiences: Record<string, Audience> = {
     "Sa Evolving the Conversation, nagsasanay kami ng Ingles sa pamamagitan ng usapan at nagbibigay ng puna.",
     "Salamat sa iyong tanong tungkol sa Ingles.",
     "Nakita ko na kailangan ng iyong team ng tulong sa paggamit ng Ingles.",
+  ),
+  he: audience(
+    "אנגלית לילד או לילדה שלך",
+    "ראיתי את הבקשה שלך לשיעורי אנגלית לילד או לילדה.",
+    "מה הילד או הילדה כבר יודעים באנגלית, ומה היית רוצה שיתרגלו?",
+    "הכנה למבחן באנגלית",
+    "ראיתי את הבקשה שלך להתכונן למבחן באנגלית.",
+    "לאיזה מבחן ההכנה, ומה היית רוצה לתרגל?",
+    "ב-Evolving the Conversation אנחנו מתרגלים אנגלית בשיחה ונותנים משוב.",
+    "תודה על השאלה שלך על אנגלית.",
+    "ראיתי את הבקשה לעזרה עם אנגלית לצוות.",
   ),
 };
 
