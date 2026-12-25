@@ -42,6 +42,27 @@ test("SYNTHETIC accelerated searches need verified remaining account and key cre
   await assert.rejects(tavilyAllowance(async()=>new Response(null,{status:429,headers:{"Retry-After":"172800"}})),/429/);
 });
 
+test("SYNTHETIC languages without leads in two weeks of searches wait behind productive ones",async t=>{
+  assert.equal(new URL(process.env.DATABASE_URL!).pathname,"/etc_test");
+  await migrate();
+  const d=await pool.connect();
+  t.after(async()=>{await d.query("rollback"); d.release();});
+  await d.query("begin");
+  await d.query("update sources set enabled=(id='tavily')");
+  await d.query("update source_configs set retry_after=null, last_poll=null where source='tavily'");
+  await d.query("update worker_jobs set state='done' where source='tavily'");
+  await d.query("update discovery_queries set enabled=false where source='tavily'");
+  const add=async(lang:string)=>(await one(d,"insert into discovery_queries(source,lang,phrase,enabled) values('tavily',$1,'SYNTHETIC '||$1,true) returning id",[lang])).id;
+  const idle=await add("ro"), busy=await add("ja");
+  // Forty empty searches two days ago, then forty that each found a lead an hour ago.
+  await d.query("insert into discovery_runs(source,query_id,created) select 'tavily',$1,now()-interval '2 days' from generate_series(1,40)",[idle]);
+  await d.query("insert into discovery_runs(source,query_id,created,qualified) select 'tavily',$1,now()-interval '1 hour',1 from generate_series(1,40)",[busy]);
+  assert.equal((await dueQueries(d))[0].lang,"ja");
+  // A language that was never searched still goes first.
+  await add("sw");
+  assert.equal((await dueQueries(d))[0].lang,"sw");
+});
+
 test("SYNTHETIC cross-engine diversity and capped search pacing respect deferrals",async t=>{
   assert.equal(new URL(process.env.DATABASE_URL!).pathname,"/etc_test");
   await migrate();
