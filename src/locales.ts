@@ -996,6 +996,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "Èdè Gẹ̀ẹ́sì fún ẹgbẹ́ yín",
     "Èdè Gẹ̀ẹ́sì níbi iṣẹ́",
   ),
+  zu: localized(
+    "Sawubona!",
+    "Sanibonani!",
+    "Ngikubhalela mayelana nesicelo sakho sokuthuthukisa isiNgisi sakho.",
+    "Ngilandela ingxoxo yethu mayelana nesiNgisi.",
+    "E-Evolving the Conversation sijwayela izingxoxo ezisekelwe ezimweni zangempela zasemsebenzini.",
+    "Yisiphi isimo ongathanda ukusijwayela kuqala?",
+    "Ukuzijwayeza isiNgisi",
+    "Izinhlolokhono zomsebenzi ngesiNgisi",
+    "Izethulo ngesiNgisi",
+    "Imihlangano ngesiNgisi",
+    "IsiNgisi sethimba lakho",
+    "IsiNgisi emsebenzini",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1867,6 +1881,17 @@ export const audiences: Record<string, Audience> = {
     "Ní Evolving the Conversation, a ń kọ́ èdè Gẹ̀ẹ́sì nípasẹ̀ ìjíròrò, a sì ń fún yín ní ìmọ̀ràn.",
     "Ẹ ṣé fún ìbéèrè yín nípa èdè Gẹ̀ẹ́sì.",
     "Mo rí i pé ẹgbẹ́ yín nílò ìrànlọ́wọ́ láti lo èdè Gẹ̀ẹ́sì.",
+  ),
+  zu: audience(
+    "IsiNgisi sengane yakho",
+    "Ngibonile ukuthi ufuna izifundo zesiNgisi zengane yakho.",
+    "Ingane yakho isingakwazi ukwenzani ngesiNgisi, futhi ungathanda ukuthi izijwayeze ini?",
+    "Ukulungiselela ukuhlolwa kwesiNgisi",
+    "Ngibonile ukuthi ulungiselela ukuhlolwa kwesiNgisi.",
+    "Ulungiselela ukuhlolwa kuphi, futhi ungathanda ukuzijwayeza ini?",
+    "E-Evolving the Conversation sijwayela isiNgisi ngokuxoxa futhi sinikeze impendulo.",
+    "Ngiyabonga ngombuzo wakho mayelana nesiNgisi.",
+    "Ngibonile ukuthi ithimba lakho lidinga usizo lokusebenzisa isiNgisi.",
   ),
 };
 

@@ -191,6 +191,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   kn: t => `“${t}” ವಿಷಯದಲ್ಲಿ ನಿಮಗೆ ಯಾವುದು ಹೆಚ್ಚು ಕಷ್ಟವೆನಿಸುತ್ತದೆ?`,
   ml: t => `“${t}” എന്ന വിഷയത്തിൽ നിങ്ങൾക്ക് ഏറ്റവും ബുദ്ധിമുട്ടായി തോന്നുന്നത് എന്താണ്?`,
   yo: t => `Kí ló ṣòro jù fún yín nínú “${t}”?`,
+  zu: t => `Kuyini okukunzima kakhulu kuwe ku-“${t}”?`,
 };
 
 function question(c: Context) {
