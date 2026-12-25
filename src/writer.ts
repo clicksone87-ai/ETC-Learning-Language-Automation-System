@@ -171,6 +171,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   uz: t => `“${t}” mavzusida siz uchun eng qiyini nima?`,
   mn: t => `«${t}» сэдвийн хувьд танд юу хамгийн хэцүү байдаг вэ?`,
   ps: t => `د «${t}» په برخه کې تاسو ته تر ټولو ستونزمن څه دی؟`,
+  ne: t => `“${t}” मा तपाईंलाई सबैभन्दा गाह्रो के लाग्छ?`,
 };
 
 function question(c: Context) {
