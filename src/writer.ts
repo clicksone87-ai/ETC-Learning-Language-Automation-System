@@ -161,6 +161,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   sq: t => `Çfarë ju duket më e vështirë te tema „${t}“?`,
   mk: t => `Што ви е најтешко во темата „${t}“?`,
   et: t => `Mis on teie jaoks teema „${t}“ juures kõige raskem?`,
+  ka: t => `რა გიჭირთ ყველაზე მეტად თემაში „${t}“?`,
 };
 
 function question(c: Context) {
