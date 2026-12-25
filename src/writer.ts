@@ -192,6 +192,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   ml: t => `“${t}” എന്ന വിഷയത്തിൽ നിങ്ങൾക്ക് ഏറ്റവും ബുദ്ധിമുട്ടായി തോന്നുന്നത് എന്താണ്?`,
   yo: t => `Kí ló ṣòro jù fún yín nínú “${t}”?`,
   zu: t => `Kuyini okukunzima kakhulu kuwe ku-“${t}”?`,
+  ku: t => `Di mijara “${t}” de çi ji bo we herî dijwar e?`,
 };
 
 function question(c: Context) {

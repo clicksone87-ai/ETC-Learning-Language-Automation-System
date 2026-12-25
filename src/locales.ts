@@ -1010,6 +1010,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "IsiNgisi sethimba lakho",
     "IsiNgisi emsebenzini",
   ),
+  ku: localized(
+    "Silav!",
+    "Rojbaş!",
+    "Ez li ser daxwaza we ya pêşxistina îngilîziyê dinivîsim.",
+    "Ez vedigerim ser axaftina me ya li ser îngilîziyê.",
+    "Li Evolving the Conversation em axaftinên li ser bingeha rewşên rastîn ên kar pratîk dikin.",
+    "Hûn dixwazin pêşî kîjan rewşê pratîk bikin?",
+    "Pratîka îngilîzî",
+    "Hevpeyvînên kar bi îngilîzî",
+    "Pêşkêşkirin bi îngilîzî",
+    "Civîn bi îngilîzî",
+    "Îngilîzî ji bo tîma we",
+    "Îngilîzî li kar",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1892,6 +1906,17 @@ export const audiences: Record<string, Audience> = {
     "E-Evolving the Conversation sijwayela isiNgisi ngokuxoxa futhi sinikeze impendulo.",
     "Ngiyabonga ngombuzo wakho mayelana nesiNgisi.",
     "Ngibonile ukuthi ithimba lakho lidinga usizo lokusebenzisa isiNgisi.",
+  ),
+  ku: audience(
+    "Îngilîzî ji bo zarokê we",
+    "Min dît ku hûn ji bo zarokê xwe li dersên îngilîzî digerin.",
+    "Zarokê we niha bi îngilîzî dikare çi bike û hûn dixwazin ew çi pratîk bike?",
+    "Amadekariya ji bo ezmûna îngilîzî",
+    "Min dît ku hûn ji bo ezmûneke îngilîzî amade dibin.",
+    "Hûn ji bo kîjan ezmûnê amade dibin û hûn dixwazin çi pratîk bikin?",
+    "Li Evolving the Conversation em îngilîziyê bi axaftinê pratîk dikin û nêrînan didin.",
+    "Spas ji bo pirsa we ya li ser îngilîziyê.",
+    "Min dît ku tîma we di bikaranîna îngilîziyê de pêwîstî bi alîkariyê heye.",
   ),
 };
 
