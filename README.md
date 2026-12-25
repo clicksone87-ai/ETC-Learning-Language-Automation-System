@@ -139,7 +139,7 @@ Keep Docker Desktop running and stop the PC from sleeping. The containers restar
 |---|---|---|
 | **Facebook** | Your groups · Facebook search | Uses your own exported cookies |
 | **Google results** | SearXNG · SerpApi · SearchApi · Serper · Firecrawl | Looks for posts on Facebook and Reddit and X |
-| **AI search** | Tavily · Exa · You.com · Jina · context.dev | Open web results inside the free tier |
+| **AI search** | Tavily · Exa · You.com · Jina · context.dev | Tavily reads only Facebook group posts. The others read the open web inside the free tier |
 | **Open networks** | Bluesky · Mastodon · Lemmy · Hacker News · Stack Exchange | Read public feeds, including recent English Language Learners questions. Observe API backoff. |
 | **Procurement** | Tenders Electronic Daily (TED) | Look back 7 days for open competitions. Keep English training requests up to 14 days from publication or the earliest submission deadline, whichever comes first. |
 | **Apify** | Facebook · LinkedIn · X · Instagram posts | Spending is spread over the month's free credit |
