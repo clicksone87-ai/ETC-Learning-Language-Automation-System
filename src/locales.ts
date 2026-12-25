@@ -534,6 +534,20 @@ export const localizedTemplates: Record<string, Parts> = {
     "Enska fyrir teymið þitt",
     "Enska í vinnunni",
   ),
+  sq: localized(
+    "Përshëndetje!",
+    "Tungjatjeta!",
+    "Ju shkruaj në lidhje me kërkesën tuaj për të përmirësuar anglishten.",
+    "Po ju shkruaj përsëri për bisedën tonë rreth anglishtes.",
+    "Te Evolving the Conversation ushtrojmë biseda të bazuara në situata reale pune.",
+    "Cilën situatë dëshironi ta ushtroni së pari?",
+    "Ushtrime në anglisht",
+    "Intervista pune në anglisht",
+    "Prezantime në anglisht",
+    "Takime në anglisht",
+    "Anglisht për ekipin tuaj",
+    "Anglishtja në punë",
+  ),
 };
 
 export const romanTemplate = localized(
@@ -1042,6 +1056,17 @@ export const audiences: Record<string, Audience> = {
     "Hjá Evolving the Conversation æfum við ensku í samtölum og gefum endurgjöf.",
     "Takk fyrir spurninguna um ensku.",
     "Ég sá að teymið þitt vill fá aðstoð við að nota ensku.",
+  ),
+  sq: audience(
+    "Anglisht për fëmijën tuaj",
+    "Pashë kërkesën tuaj për mësime anglishteje për fëmijën tuaj.",
+    "Çfarë di tashmë fëmija juaj në anglisht dhe çfarë dëshironi të ushtrojë?",
+    "Përgatitje për provimin e anglishtes",
+    "Pashë që po përgatiteni për një provim anglishteje.",
+    "Për cilin provim po përgatiteni dhe çfarë dëshironi të ushtroni?",
+    "Te Evolving the Conversation ushtrojmë anglishten përmes bisedës dhe japim komente.",
+    "Faleminderit për pyetjen tuaj rreth anglishtes.",
+    "Pashë kërkesën tuaj për ndihmë me anglishten për ekipin.",
   ),
 };
 
