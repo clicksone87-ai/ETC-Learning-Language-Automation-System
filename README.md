@@ -34,7 +34,7 @@ These examples illustrate learner interest. A match still needs review before it
 | **Search** | The scheduler rotates searches across 77 languages, covering the main language of every country, while the host is awake. Languages that find nothing for two weeks are searched less often. Availability depends on access, quotas and provider health. |
 | **Understand** | Match learner, guardian and team requests while filtering offers, recruitment and unrelated subjects |
 | **Collect** | Keep contact evidence separate from consent. A profile alone requires review. |
-| **Draft** | Prepare a reply in the learner's language for the contact they posted or for the post itself. Every approved draft goes to Gmail Drafts when connected. |
+| **Draft** | A free AI model writes a reply to the post in the learner's language for the contact they posted or for the post itself. Every approved draft goes to Gmail Drafts when connected. |
 | **Wait** | Nothing is sent. You open Gmail and press Send yourself |
 
 ### Who counts as a lead
@@ -68,7 +68,7 @@ flowchart LR
   end
   subgraph Act["3 · Act"]
     C1[Keep the posted contact<br/>or reply on the post]
-    C2[Draft in their language]
+    C2[AI writes the reply<br/>in their language]
     C3[Check permission and approval]
   end
   A1 & A2 & A3 & A4 & A5 --> B1 --> B2 --> B3 --> C1 --> C2 --> C3
@@ -153,8 +153,8 @@ Treat forum questions and tender notices as leads for review. Use only the state
 
 | Route | Used for |
 |---|---|
-| Gemini · Groq · OpenRouter free tiers | Natural replies in the learner's language for all 77 languages |
-| Offline rule writer | Always ready. Used when AI is busy or not set up |
+| Gemini · Groq · OpenRouter free tiers | Write each reply from the learner's post in their language. A reply with a link or a price or in the wrong language is replaced |
+| Offline rule writer | Approved wording for all 77 languages. Used when every AI service is busy or not set up |
 
 ---
 
