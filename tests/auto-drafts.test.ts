@@ -59,6 +59,12 @@ test("SYNTHETIC learner with no posted contact gets a reply on the post unless i
     assert.deepEqual([saved?.to, saved?.subject], ["", "Reply on reddit.com · Lessons"]);
     assert.ok(saved?.body.startsWith(item.url + "\n\n"));
 
+    // The same request on an article or listing a search engine returned has no post to answer.
+    const page = await ingest(d, "serpapi", [{ ...post("I need an English teacher for my job interview " + randomUUID().slice(0, 8)),
+      url: "https://example.org/blog/" + randomUUID().slice(0, 8) }]);
+    assert.equal(page.qualified, 1);
+    assert.equal(await one(d, "select 1 from channels where opportunity=$1 and channel='Platform reply'", [page.id]), undefined);
+
     const chat = await ingest(d, "manual", [post("I want to start English speaking practice with a teacher. WhatsApp +52 55 1234 5678")]);
     const whatsapp = await one(d, "select id from channels where opportunity=$1 and allowed and channel='WhatsApp'", [chat.id]);
     assert.equal(await one(d, "select 1 from channels where opportunity=$1 and channel='Platform reply'", [chat.id]), undefined);
