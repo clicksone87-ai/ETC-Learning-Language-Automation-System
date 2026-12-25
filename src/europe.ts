@@ -384,6 +384,15 @@ export const european: Language[] = [
     wants: ["Ngifuna ukufunda isiNgisi", "izifundo zesiNgisi ku-inthanethi", "uhlelo lokusebenza lokufunda isiNgisi"],
     marker: /\benglish\b/,
   },
+  {
+    seed: ["ku", "Kurmanji Kurdish", "Ez li", "ingiliz", "mamosteyekî îngilîzî digerim", "kursa îngilîzî ji bo kar digerim", "dersên îngilîzî ji bo hevpeyvîna kar digerim"],
+    exam: "Ez ji bo amadekariya IELTS li mamosteyekî digerim",
+    request: /\b(?:digerim|digerin|dixwazim|dixwazin|pêwîstiya min|hewcedarim|hewce dikim|ji kerema xwe|pêşniyar bikin)\b/, goal: /mamoste|hînker|kurs|ders|fêr bibim|fêrbûn|fêr bibe|hîn bibim|hînbûn|perwerde|amadekari|pratîk/,
+    exclude: /\b(?:naxwazim|nagerim|ez ders didim|em ders didin|wergerandin|wergêr)\b|ji bo dibistana me|ji bo navenda me|cihê vala|serlêdan/,
+    wants: ["Ez dixwazim îngilîzî fêr bibim", "kursa îngilîzî ya online", "sepana fêrbûna îngilîzî"],
+    // Some write inglîzî or englîzî. Uzbek ingliz has no final vowel.
+    marker: /\b(?:inglîzî|englîzî)|\benglish\b/,
+  },
 ];
 
 // Patterns use ordinary spelling and are folded like the text. Classification already turns the dotless i into i.
