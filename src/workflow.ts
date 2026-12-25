@@ -245,20 +245,17 @@ export const dataset = (d: DB, n: number) =>
   );
 // One approval and permission check for retries, saving and logging. Locked while Drafts is checked.
 export async function approvedDraft(d: DB, draft: number) {
-  const m = await one(d, `select c.subject,r.correction as body,h.channel,h.contact_ref,c.gmail_state,l.source,l.body request_body,l.need,l.url
+  const m = await one(d, `select c.subject,r.correction as body,h.contact_ref,c.gmail_state,l.source,l.body request_body,l.need,l.url
     from communication_drafts c join communication_reviews r on r.draft=c.id and r.decision='Approved'
     join channels h on h.id=c.channel_id and h.opportunity=c.opportunity
     join leads l on l.id=c.opportunity join valid_services k on k.id=l.service
-    where c.id=$1 and c.status='Approved' and h.allowed
+    where c.id=$1 and c.status='Approved' and h.channel='Email' and h.allowed
     and l.qualified and l.contactable and not l.synthetic and l.contacted_at is null for update of c`, [draft]);
   if (!m || !reviewDestination({ ...m, body: m.request_body })) return;
-  if (m.channel === "Email") return { to: m.contact_ref, subject: m.subject, body: m.body, gmail_state: m.gmail_state };
-  // Other drafts have no recipient. The link on top opens the chat, profile or post to paste into.
-  const link = m.channel === "WhatsApp" ? "https://wa.me/" + m.contact_ref.replace(/\D/g, "") : m.contact_ref;
-  const where = m.channel === "Platform reply" ? "Reply on " + new URL(m.contact_ref).hostname : m.channel + " message";
-  return { to: "", subject: where + " · " + m.need, body: link + "\n\n" + m.body, gmail_state: m.gmail_state };
+  return { to: m.contact_ref, subject: m.subject, body: m.body, gmail_state: m.gmail_state };
 }
-// Approved drafts are queued for Gmail Drafts. Nothing is ever sent from here.
+// Only approved emails are queued for Gmail Drafts. Post, WhatsApp and social replies are copied from the dashboard.
+// Nothing is ever sent from here.
 async function decide(d: DB, draft: number, lead: number, decision: "Approved" | "Rejected", body: string) {
   // A writer may have waited for a provider while permission or a deadline changed.
   if (decision === "Approved") {
