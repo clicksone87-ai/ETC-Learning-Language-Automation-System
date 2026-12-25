@@ -34,7 +34,7 @@ These examples illustrate learner interest. A match still needs review before it
 | **Search** | The scheduler rotates searches across 77 languages, covering the main language of every country, while the host is awake. Languages that find nothing for two weeks are searched less often. Availability depends on access, quotas and provider health. |
 | **Understand** | Match learner, guardian and team requests while filtering offers, recruitment and unrelated subjects |
 | **Collect** | Keep contact evidence separate from consent. A profile alone requires review. |
-| **Draft** | A free AI model writes a reply to the post in the learner's language for the contact they posted or for the post itself. Every approved draft goes to Gmail Drafts when connected. |
+| **Draft** | A free AI model reads the whole post first. Adverts and teachers and listings and articles are archived with no reply. For a real learner it writes a reply in their language for the contact they posted or for the post itself. Every approved draft goes to Gmail Drafts when connected. |
 | **Wait** | Nothing is sent. You open Gmail and press Send yourself |
 
 ### Who counts as a lead
@@ -128,6 +128,8 @@ Keep Docker Desktop running and stop the PC from sleeping. The containers restar
 | `APIFY_BUDGET_USD` | The monthly Apify limit. Default is 4.5 |
 | `GMAIL_USER` and `GMAIL_APP_PASSWORD` | The Gmail account that receives the drafts |
 | `AUTO_APPROVE_DRAFTS` | Approves drafts on their own so every reply reaches Gmail Drafts without a click |
+| `AI_WRITER_REQUIRED` | Holds a draft for up to 12 hours while every AI model is busy instead of using template copy |
+| `GEMINI_MODEL` and `GROQ_MODEL` | One model or a list. Each model has its own free quota and the next one answers when one is used up |
 
 ---
 
@@ -153,14 +155,14 @@ Treat forum questions and tender notices as leads for review. Use only the state
 
 | Route | Used for |
 |---|---|
-| Gemini · Groq · OpenRouter free tiers | Write each reply from the learner's post in their language. A reply with a link or a price or in the wrong language is replaced |
-| Offline rule writer | Approved wording for all 77 languages. Used when every AI service is busy or not set up |
+| Gemini · Groq · OpenRouter free tiers | Check that the post comes from a learner and then write the reply in their language. A reply with a link or a price or in the wrong language is replaced |
+| Offline rule writer | Approved wording for all 77 languages. Used when no AI service is set up or a held draft waited 12 hours |
 
 ---
 
 ## Rules it always keeps
 
-- **Manual sending.** Gmail Drafts holds every approved reply. Email drafts are addressed to the learner. WhatsApp and post replies have no recipient and start with the link to paste into. Nothing is sent for you.
+- **Manual sending.** Gmail Drafts holds every approved reply. Email drafts are addressed to the learner. WhatsApp and post replies have no recipient and start with the link to paste into. A withdrawn draft is removed from Gmail Drafts again. Nothing is sent for you.
 - **Contact review.** Keep permission evidence for each channel. For child lessons, verify the adult parent or guardian and their permission. A minor’s own post cannot authorize a draft.
 - **Opt-outs.** Suppressed contacts stay blocked, including recognized aliases of the same profile. A grant on one request does not grant permission on another.
 - **Fresh posts only.** Up to 7 days for social posts and 14 days for web pages.
