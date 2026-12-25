@@ -11,7 +11,9 @@ $db = 'restore_' + (Get-Date -Format 'yyyyMMddHHmmssfff')
 docker cp $archive.FullName "${container}:/tmp/restore.dump"
 if ($LASTEXITCODE -ne 0) { throw 'Copy failed' }
 if ($ReplaceLive) {
-  & "$PSScriptRoot/backup.ps1"
+  # A new laptop's empty database has nothing to keep, and backup.ps1 cannot dump tables that do not exist.
+  $tables = Invoke-Stack exec -T postgres psql -U etc -d etc -Atc "select count(*) from pg_tables where schemaname='public'"
+  if ([int]$tables -gt 0) { & "$PSScriptRoot/backup.ps1" }
   Invoke-Stack stop worker web
   $db = 'etc'
 } else {
