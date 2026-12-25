@@ -34,7 +34,7 @@ These examples illustrate learner interest. A match still needs review before it
 | **Search** | The scheduler rotates searches across 77 languages, covering the main language of every country, while the host is awake. Languages that find nothing for two weeks are searched less often. Availability depends on access, quotas and provider health. |
 | **Understand** | Match learner, guardian and team requests while filtering offers, recruitment and unrelated subjects |
 | **Collect** | Keep contact evidence separate from consent. A profile alone requires review. |
-| **Draft** | Prepare a localized reply for an eligible channel. Approved email goes to Gmail Drafts when connected. |
+| **Draft** | Prepare a reply in the learner's language for the contact they posted or for the post itself. Every approved draft goes to Gmail Drafts when connected. |
 | **Wait** | Nothing is sent. You open Gmail and press Send yourself |
 
 ### Who counts as a lead
@@ -67,7 +67,7 @@ flowchart LR
     B3[Learner or seller?]
   end
   subgraph Act["3 · Act"]
-    C1[Keep the posted contact]
+    C1[Keep the posted contact<br/>or reply on the post]
     C2[Draft in their language]
     C3[Check permission and approval]
   end
@@ -127,7 +127,7 @@ Keep Docker Desktop running and stop the PC from sleeping. The containers restar
 | `AI_PROVIDER_PRIORITY` | The order in which AI services are tried |
 | `APIFY_BUDGET_USD` | The monthly Apify limit. Default is 4.5 |
 | `GMAIL_USER` and `GMAIL_APP_PASSWORD` | The Gmail account that receives the drafts |
-| `AUTO_APPROVE_DRAFTS` | Approves AI drafts on their own so emails reach Gmail Drafts without a click |
+| `AUTO_APPROVE_DRAFTS` | Approves drafts on their own so every reply reaches Gmail Drafts without a click |
 
 ---
 
@@ -160,7 +160,7 @@ Treat forum questions and tender notices as leads for review. Use only the state
 
 ## Rules it always keeps
 
-- **Manual sending.** Gmail saves drafts. WhatsApp and social replies open for review.
+- **Manual sending.** Gmail Drafts holds every approved reply. Email drafts are addressed to the learner. WhatsApp and post replies have no recipient and start with the link to paste into. Nothing is sent for you.
 - **Contact review.** Keep permission evidence for each channel. For child lessons, verify the adult parent or guardian and their permission. A minor’s own post cannot authorize a draft.
 - **Opt-outs.** Suppressed contacts stay blocked, including recognized aliases of the same profile. A grant on one request does not grant permission on another.
 - **Fresh posts only.** Up to 7 days for social posts and 14 days for web pages.
