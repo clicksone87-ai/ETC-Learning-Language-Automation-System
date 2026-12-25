@@ -166,6 +166,7 @@ const topicQuestions: Record<string, (topic: string) => string> = {
   az: t => `“${t}” mövzusunda sizə ən çətin gələn nədir?`,
   kk: t => `«${t}» тақырыбында сізге не ең қиын?`,
   ky: t => `«${t}» темасында сизге эмне эң кыйын?`,
+  tg: t => `Дар мавзӯи «${t}» чӣ барои шумо аз ҳама душвортар аст?`,
 };
 
 function question(c: Context) {
