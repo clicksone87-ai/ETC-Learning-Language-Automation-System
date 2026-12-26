@@ -488,6 +488,10 @@ export function cloud(name: string, state: State, request = fetch): Provider {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeout),
       redirect: "error",
+    }).catch((e) => {
+      // A model that hangs rests five minutes so the next one answers instead of the provider stalling on it.
+      if (e?.name === "TimeoutError" && models.length > 1) resting.set(name + " " + model, Date.now() + 300000);
+      throw e;
     });
     if ((res.status !== 429 && res.status !== 503) || models.length < 2) return res;
     resting.set(name + " " + model, Date.now() + Math.max(15000,
