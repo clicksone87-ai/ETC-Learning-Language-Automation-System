@@ -23,6 +23,12 @@ test("SYNTHETIC past-week searches distinguish missing labels from old, impossib
   }
 });
 
+test("SYNTHETIC a Serper page dated only in another language returns nothing instead of failing", () => {
+  const rows = ["2 ditë më parë", "3 дні тому"].map((date, i) => ({ title: "SYNTHETIC English class", link: "https://example.org/post/" + i, date }));
+  assert.deepEqual(adapter("google").normalize({ organic: rows }), []);
+  assert.throws(() => adapter("google").normalize({ organic: [{ title: "SYNTHETIC English class", link: "notaurl" }] }), /Invalid source format/);
+});
+
 test("SYNTHETIC new sources need no keys and keep their freshness classes", () => {
   for (const id of ["stackexchange", "wordreference", "tenders"]) assert.deepEqual(missing(id), [], id);
   assert.equal(ageLimit("wordreference", "https://forum.wordreference.com/threads/synthetic.1/"), 7);
