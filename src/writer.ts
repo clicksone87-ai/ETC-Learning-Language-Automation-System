@@ -443,6 +443,8 @@ export function cloud(name: string, state: State, request = fetch): Provider {
           generationConfig: {
             // Gemma answers in a fenced block without JSON mode, and parseReply reads it.
             ...(model.startsWith("gemma-") ? {} : { responseMimeType: "application/json" }),
+            // Flash models spent the whole reply budget thinking. Lite models do not think and keep their request unchanged.
+            ...(/^gemini-(?!.*lite)/.test(model) ? { thinkingConfig: { thinkingLevel: "minimal" } } : {}),
             // A reply in a non-Latin script needs several hundred tokens.
             maxOutputTokens: ranking ? 450 : 1024,
           },
