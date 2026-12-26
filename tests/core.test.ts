@@ -341,6 +341,7 @@ test("a Gemma draft is asked without JSON mode and read past its reasoning", asy
   });
   assert.equal((await route(c, [p], async () => {})).provider, "gemini");
   assert.equal(asked[0].generationConfig.responseMimeType, undefined);
+  assert.equal(asked[0].generationConfig.thinkingConfig.thinkingLevel, "minimal");
 });
 test("a Gemini model that times out rests and flash models are asked to skip thinking", async () => {
   mockSetup();
