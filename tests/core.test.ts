@@ -329,6 +329,18 @@ test("paid and unconfirmed paths fail closed, invalid output falls back", async 
   process.env.CONFIRMED_FREE_PROVIDERS = "";
   assert.equal(p.health(), false);
 });
+test("a Gemma draft is asked without JSON mode and read past its reasoning", async () => {
+  mockSetup();
+  process.env.GEMINI_MODEL = "gemma-4-test-it";
+  const asked: any[] = [];
+  const text = "```json\n" + JSON.stringify(write(c, 1)) + "\n```";
+  const p = cloud("gemini", state, async (_url, init) => {
+    asked.push(JSON.parse(String(init?.body)));
+    return Response.json({ candidates: [{ content: { parts: [{ text: "Plan: {draft}", thought: true }, { text }] } }] });
+  });
+  assert.equal((await route(c, [p], async () => {})).provider, "gemini");
+  assert.equal(asked[0].generationConfig.responseMimeType, undefined);
+});
 test("approved output for each provider and offline multilingual drafts", async () => {
   mockSetup();
   for (const n of names) {
