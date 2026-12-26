@@ -130,3 +130,9 @@ test("SYNTHETIC exam advertisements, registration, fraud, results and jobs stay 
     assert.equal(classify({ text, synthetic: true }).qualified, false, text);
   }
 });
+
+test("SYNTHETIC LF short for looking for opens an exam request", () => {
+  for (const text of ["LF PTE Tutor.", "LF IELTS speaking partner, band 6 now"])
+    assert.equal(examRequest(text)?.lang, "en", text);
+  assert.equal(examRequest("LF PTE students. DM for classes"), undefined);
+});
