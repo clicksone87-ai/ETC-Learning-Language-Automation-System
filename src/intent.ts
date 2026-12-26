@@ -760,7 +760,8 @@ const exchangeLanguages = new Set(library.map(row => row[1].toLowerCase()).conca
 function seeksEnglishExchange(text: string) {
   const offered = /\boffering\s*:\s*(?:native )?([a-z]+)\b/.exec(text)?.[1];
   return !!offered && offered !== "english" && exchangeLanguages.has(offered) &&
-    /\bseeking\s*:\s*english(?=\s*(?:$|[|,;.(\[\n]))/.test(text);
+    // "Seeking: English or Japanese" still names English first.
+    /\bseeking\s*:\s*english(?=\s*(?:$|[|,;.(\[\n/]|(?:or|and)\s+[a-z]+\b))/.test(text);
 }
 
 // Respect explicit refusals even when the same text also contains a solicitation.
