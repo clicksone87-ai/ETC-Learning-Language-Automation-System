@@ -596,6 +596,11 @@ export async function cloudCall<T>(
         ),
       );
     }
+    // A model that used its last request rests alone. The provider waits only once every model rests.
+    if (res.ok && remaining === "0" && usage.until && p.getModels().length > 1) {
+      resting.set(name + " " + usage.model, +usage.until);
+      if (p.getModels().some((m) => (resting.get(name + " " + m) ?? 0) <= Date.now())) usage.until = undefined;
+    }
     // A valid server deadline can exceed the fallback window on long outages.
     const deadline = new ProviderHttpError(res.status, retry).retryAt;
     if (deadline && (!usage.until || deadline > usage.until)) usage.until = deadline;
