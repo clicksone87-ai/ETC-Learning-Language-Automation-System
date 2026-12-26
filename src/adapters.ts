@@ -283,6 +283,8 @@ export function actorInput(id: string, q: Query, now = Date.now()) {
     case "apifyrd": return { urls: subreddits(q.phrase).map(s => "https://www.reddit.com/r/" + s + "/new/"),
       sort: "new", maxPostsPerSource: 25, postedAfter: redditSince(q.checkpoint, now),
       includeComments: false, includeNsfw: false, deduplicatePosts: true };
+    case "apifyrs": return { searchQueries: redditSearches(q.phrase), sort: "new", timeFilter: "week", maxPostsPerSource: 25,
+      postedAfter: redditSince(q.checkpoint, now), includeComments: false, includeNsfw: false, deduplicatePosts: true };
     case "apifyfg": return { startUrls: groupBatch(q.phrase).map(g => ({ url: "https://www.facebook.com/groups/" + g + "/" })),
       maxItems: 10, viewOption: "CHRONOLOGICAL", onlyPostsNewerThanHours: 72, monitoringMode: true,
       compact: true, excludeEmptyFields: true };
@@ -291,6 +293,8 @@ export function actorInput(id: string, q: Query, now = Date.now()) {
 }
 // A query phrase names its subreddits; anything else could reach an arbitrary Reddit URL.
 export const subreddits = (phrase: string) => phrase.split(/[\s,]+/).filter(s => /^\w{2,21}$/.test(s));
+// "|" separates the searches of one run, since every run pays a start fee.
+export const redditSearches = (phrase: string) => phrase.split("|").map(s => s.trim()).filter(s => s.length > 1 && s.length <= 100);
 // Only posts after the newest one already bought, never older than a day on the first run.
 export function redditSince(checkpoint: string | undefined, now = Date.now()) {
   const t = checkpoint?.startsWith("t:") ? Date.parse(checkpoint.slice(2)) : NaN;
