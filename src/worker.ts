@@ -64,7 +64,10 @@ export async function dueQueries(d: DB) {
     )
     select distinct on(m.source) m.*,s.priority,
       case when s.kind in ('feed','page') and m.phrase='' and m.lang='und' and m.interval_min=360
-        then f.interval_min else m.interval_min end as poll_minutes
+        then f.interval_min
+        -- A paid actor query that read forty posts without one lead runs a quarter as often.
+        when m.source like 'apify%' and m.results>=40 and m.qualified=0 then m.interval_min*4
+        else m.interval_min end as poll_minutes
     from rotation m left join web_history h on m.source=any($3::text[]) and m.lang=h.lang and m.phrase=h.phrase
     join sources s on m.source=s.id join source_configs f on f.source=s.id join source_credentials_metadata c on c.source=s.id
     where s.enabled and c.authorized and m.enabled
