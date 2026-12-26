@@ -121,7 +121,7 @@ Keep Docker Desktop running and stop the PC from sleeping. The containers restar
 | Setting | What it controls |
 |---|---|
 | `DISCOVERY_ENABLED` | Turns lead searching on or off |
-| `FACEBOOK_COOKIES` and `FACEBOOK_GROUPS` | Your cookie file name and the groups to read |
+| `FACEBOOK_COOKIES` and `FACEBOOK_GROUPS` | Your cookie file name and the public groups to read. Apify reads them six at a time |
 | `CONFIRMED_FREE_SOURCES` | Allowlist for search providers that need free-tier confirmation. Public feeds have separate access settings. |
 | `CONFIRMED_FREE_PROVIDERS` | The AI services allowed to write drafts |
 | `AI_PROVIDER_PRIORITY` | The order in which AI services are tried |
