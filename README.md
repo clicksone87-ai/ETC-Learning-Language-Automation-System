@@ -143,7 +143,7 @@ Keep Docker Desktop running and stop the PC from sleeping. The containers restar
 | **AI search** | Tavily · Exa · You.com · Jina · context.dev | Tavily reads only Facebook group posts. The others read the open web inside the free tier |
 | **Open networks** | Bluesky · Mastodon · Lemmy · Hacker News · Stack Exchange | Read public feeds, including recent English Language Learners questions. Observe API backoff. |
 | **Procurement** | Tenders Electronic Daily (TED) | Look back 7 days for open competitions. Keep English training requests up to 14 days from publication or the earliest submission deadline, whichever comes first. |
-| **Apify** | Facebook posts · Facebook groups · Reddit learner communities · Reddit search | Reddit search looks for learners' own words in 12 languages. Spending is spread over the month's free credit |
+| **Apify** | Facebook posts · Facebook groups · Reddit learner communities · Reddit search | Reddit search looks for learners' own words in 12 languages. Spending is spread over the month's free credit unless `APIFY_PACING` is false |
 | **Your own data** | CSV import · manual URL · website enquiries | For leads you already have |
 
 Supported web engines alternate broader searches with Facebook group searches. A direct Facebook session is separate from search engine results. WordReference stays disabled. YouTube is excluded.
