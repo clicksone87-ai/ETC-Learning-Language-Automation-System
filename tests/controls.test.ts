@@ -360,6 +360,23 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
       await pool.query("update source_configs set retry_after=null,failures=0 where source='tavily'");
     }
   });
+  await t.test("SYNTHETIC a DuckDuckGo engine refusal pauses minutes and moves to another phrase", async t => {
+    const q = await one(pool, "select id from discovery_queries where source='duckduckgo' and enabled limit 1");
+    process.env.SCRAPERS_URL = "http://synthetic.invalid";
+    t.mock.method(globalThis,"fetch",async () => Response.json({error:"Source request failed"},{status:502}));
+    try {
+      for (const [failures,minutes] of [[0,10],[2,40],[5,60]]) {
+        await pool.query("update source_configs set failures=$1,retry_after=null where source='duckduckgo'",[failures]);
+        const attempt = await enqueue(pool, "discovery", {query:q.id}, randomUUID(), 10000, "duckduckgo");
+        await execute();
+        assert.deepEqual(await one(pool, `select w.state,w.error,round(extract(epoch from f.retry_after-now())/60)::int as minutes
+          from worker_jobs w join source_configs f on f.source=w.source where w.id=$1`,[attempt.id]),
+          {state:"dead",error:"HTTP 502",minutes});
+      }
+    } finally {
+      await pool.query("update source_configs set retry_after=null,failures=0 where source='duckduckgo'");
+    }
+  });
   await t.test("competing actors cannot reuse a stale balance", async () => {
     const attempts = await Promise.allSettled([reserveActor(4.40,4.5),reserveActor(4.40,4.5)]);
     assert.equal(attempts.filter(x => x.status === "fulfilled").length,1);
