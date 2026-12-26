@@ -83,6 +83,17 @@ test("SYNTHETIC a reply invitation supports an explicit learning goal without cr
   assert.equal(request("I want to learn English. Please don't contact me.").qualified, false);
 });
 
+test("SYNTHETIC people asking for the best coaching count while page titles and adverts do not", () => {
+  for (const text of ["Best IELTS coaching in Pune?", "Which is the best spoken English institute in Lucknow?",
+    "Can anyone please suggest good IELTS coaching centers?", "Suggest me the best platform to prepare for IELTS"])
+    assert.equal(request(text).qualified, true, text);
+  for (const text of ["Best IELTS coaching in Lahore", "Best IELTS coaching? Join our batch today", "Best IELTS coaching center in Dhaka. Contact us"])
+    assert.equal(request(text).qualified, false, text);
+  const page = classify({ text: "Which is the best IELTS coaching in Delhi? Top 10 institutes compared", synthetic: true,
+    published: new Date(now - day).toISOString() }, false, 50, undefined, now, "tavily");
+  assert.equal(page.qualified, false);
+});
+
 test("SYNTHETIC wanna requests count like want to and adverts asking you do not", () => {
   for (const text of ["I wanna learn English.", "Chinese guy, wanna learn English. Hi everyone!", "wanna improve my english", "I wanna practice my English with someone"])
     assert.equal(request(text).qualified, true, text);
