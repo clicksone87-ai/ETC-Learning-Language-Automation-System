@@ -78,6 +78,25 @@ test("SYNTHETIC Groq ranking uses a strict schema and a refill timer is not a ra
   assert.equal(body.max_completion_tokens,1600);
 });
 
+test("SYNTHETIC a model that used its last daily request rests without pausing the other models",async ()=>{
+  Object.assign(process.env,{GROQ_API_KEY:"synthetic",GROQ_MODEL:"synthetic-c, synthetic-d",AI_FREE_ONLY:"true",CONFIRMED_FREE_PROVIDERS:"groq"});
+  const sent:string[]=[];
+  const last=()=>Response.json({choices:[{message:{content:'{"picks":[]}'}}]},{headers:{
+    "x-ratelimit-remaining-requests":"0","x-ratelimit-reset-requests":"24h0m0s"}});
+  const p=cloud("groq",{rpm:0,rpd:0,tpm:0,tpd:0},async (_url,init)=>{sent.push(JSON.parse(String(init?.body)).model);return last();});
+  const usage:Usage[]=[];
+  await cloudCall(p,()=>p.rank!("SYNTHETIC"),(v)=>v,async u=>{usage.push(u);});
+  assert.equal(usage[0].until,undefined);
+  await cloudCall(p,()=>p.rank!("SYNTHETIC"),(v)=>v,async u=>{usage.push(u);});
+  assert.deepEqual(sent,["synthetic-c","synthetic-d"]);
+  // Once every model has used its allowance the provider waits for the reset.
+  assert.ok(+(usage[1].until??0)>Date.now()+23*3600000);
+  Object.assign(process.env,{GROQ_MODEL:"synthetic-e"});
+  const one=cloud("groq",{rpm:0,rpd:0,tpm:0,tpd:0},async ()=>last());
+  await cloudCall(one,()=>one.rank!("SYNTHETIC"),(v)=>v,async u=>{usage.push(u);});
+  assert.ok(+(usage[2].until??0)>Date.now()+23*3600000);
+});
+
 test("SYNTHETIC a model at its limit rests while the next model of the provider answers",async ()=>{
   Object.assign(process.env,{GROQ_API_KEY:"synthetic",GROQ_MODEL:"synthetic-a, synthetic-b",AI_FREE_ONLY:"true",CONFIRMED_FREE_PROVIDERS:"groq"});
   const sent:string[]=[];
