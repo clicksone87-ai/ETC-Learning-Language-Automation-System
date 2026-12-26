@@ -126,6 +126,7 @@ Keep Docker Desktop running and stop the PC from sleeping. The containers restar
 | `CONFIRMED_FREE_PROVIDERS` | The AI services allowed to write drafts |
 | `AI_PROVIDER_PRIORITY` | The order in which AI services are tried |
 | `APIFY_BUDGET_USD` | The monthly Apify limit. Default is 4.5 |
+| `APIFY_PACING` | `false` spends the Apify budget as fast as the actors find posts. The monthly limit still holds |
 | `GMAIL_USER` and `GMAIL_APP_PASSWORD` | The Gmail account that receives the drafts |
 | `AUTO_APPROVE_DRAFTS` | Approves drafts on their own so every email draft reaches Gmail Drafts without a click |
 | `AI_WRITER_REQUIRED` | Holds a draft for up to 12 hours while every AI model is busy instead of using template copy |
