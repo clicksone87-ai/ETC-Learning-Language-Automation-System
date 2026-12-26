@@ -616,7 +616,10 @@ export async function cloudCall<T>(
       // Malformed metadata must never roll back the successful fallback draft.
       if (Number.isSafeInteger(tokens) && tokens > 0 && tokens <= 100000)
         usage.tokens = tokens;
-      out = accept(parseReply(v.candidates?.[0]?.content?.parts?.[0]?.text ?? v.choices?.[0]?.message?.content));
+      out = accept(parseReply(
+        // Gemma returns its reasoning as a separate part before the answer.
+        v.candidates?.[0]?.content?.parts?.filter((part: any) => !part.thought).map((part: any) => part.text ?? "").join("") ??
+        v.choices?.[0]?.message?.content));
       if (out !== undefined) usage.status = "ok";
     }
   } catch (e) {
