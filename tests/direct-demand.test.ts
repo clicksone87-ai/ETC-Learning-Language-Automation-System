@@ -101,6 +101,19 @@ test("SYNTHETIC wanna requests count like want to and adverts asking you do not"
     assert.equal(request(text).qualified, false, text);
 });
 
+test("SYNTHETIC exchange posts may list English after other languages they seek", () => {
+  for (const text of ["Seeking: Italian, Russian, English (+C1) | Offering: Portuguese (Brazilian), English (B2)",
+    "Offering: Russian (Native), Ukrainian | Seeking: Chinese (Mandarin), English", "Offering: Korean | Seeking: Japanese and English"]) {
+    const result = request(text);
+    assert.equal(result.qualified, true, text);
+    assert.equal(result.peerPractice, true, text);
+  }
+  for (const text of ["Offering: Spanish | Seeking: Japanese, English is my native language", "Offering: Spanish | Seeking: French or English speakers",
+    "Offering: Spanish | Seeking: Italian (Priority), German, Japanese", "Offering: Spanish | Seeking: Japanese, English (native)",
+    "Offering: English | Seeking: Japanese, English"])
+    assert.equal(request(text).demand, false, text);
+});
+
 test("SYNTHETIC contact tokens and URLs cannot supply intent, a language or professional needs", () => {
   for (const suffix of ["office@fixture.invalid", "teacher@fixture.invalid", "@interview", "https://fixture.invalid/teacher"]) {
     const text = "I want to learn English. " + suffix;
