@@ -169,6 +169,11 @@ test("SYNTHETIC Reddit and Facebook group rows keep links canonical and drop uns
   assert.equal(ask("Is this correct?", "apifyrd"), true);
   assert.equal(ask("Is this correct?", "apifyrs"), false);
   assert.equal(ask("I want to learn English. Can anyone suggest a tutor?", "apifyrs"), true);
+  // Learners mention translating in their heads or without a tool. Asking for a translation is still not a lesson.
+  assert.equal(ask("SYNTHETIC I need tips to improve my English. I write without translator help.", "apifyrd"), true);
+  assert.equal(ask("SYNTHETIC I translate word for word from Portuguese in my head. Any tips?", "apifyrd"), true);
+  assert.equal(ask("SYNTHETIC can someone translate this sentence for me?", "apifyrd"), false);
+  assert.equal(ask("SYNTHETIC what is the best translation app?", "apifyrd"), false);
   const row = (over: object) => ({ id: "2000000000000042", text: "SYNTHETIC I need an English tutor",
     url: "https://www.facebook.com/groups/100000000000001/permalink/2000000000000042/",
     groupUrl: "https://www.facebook.com/groups/100000000000001/", time: at, author: "Synthetic", authorId: "300000000000001", ...over });
