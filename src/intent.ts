@@ -459,7 +459,7 @@ type LocalRule = {
 };
 const localRules: Record<string, LocalRule | undefined> = {
   en: {
-    request: /\b(?:(?:who (?:can|could|would)|(?:can|could|would) (?:anyone|anybody|somebody|someone|you)) (?:help (?:me|us|with)|recommend|suggest)|(?:any |seeking )recommendations for|where (?:can|could|do) (?:i|we) (?:find|take|get|join|start|attend|sign up for|enroll in))\b|^\s*i(?: want|['’]d like| am trying to find|['’]m trying to find|['’]ve been trying to find)\b/,
+    request: /\b(?:(?:who (?:can|could|would)|(?:can|could|would) (?:anyone|anybody|somebody|someone|you)) (?:help (?:me|us|with)|recommend|suggest)|(?:any |seeking )recommendations for|where (?:can|could|do) (?:i|we) (?:find|take|get|join|start|attend|sign up for|enroll in))\b|^\s*i(?: want|['’]d like| am trying to find|['’]m trying to find|['’]ve been trying to find)\b|(?:^|,)\s*(?:i )?wanna\b/,
     // Require the course or practice goal to be the object of the question.
     objectFollows: true,
     lesson: /^\s+(?:me |us |with |to find )?(?:an? |some |any |my |our )?(?:(?:good|affordable|private|online|evening|local|beginner|business|professional|spoken) ){0,3}(?:english (?:language |conversation |speaking )?(?:tutors?|teachers?|lessons?|classes|courses?|training|coach(?:es|ing)?|instructors?|workshops?)|(?:lessons?|classes|courses?|training|coaching) (?:in|for) (?:business |spoken |professional )?english)\b/,
