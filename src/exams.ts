@@ -43,7 +43,7 @@ const requests: [string, RegExp, RegExp][] = [
   // Shared Roman Hindi/Urdu wording defaults to hi, as in romanLanguage.
   ["ur", /\b(?:mujhy|mujha[ey]|humain|darkar|chahye|rehnumai)\b/, /\b(?:tutor|ustaad|teacher|classes|ta[iy]{1,2}ari|madad|partner|practice)\b/],
   ["hi", /\b(?:cha+h?i?y?e|chahte?|chaht[ai]|karni hai|koi (?:hai|bata))\b/, /\b(?:tutor|teacher|classes|ta[iy]{1,2}ari|madad|partner|practice)\b/],
-  ["en", /\b(?:(?:i|we)(?:'m|'re| am| are)? (?:need|want|would like|looking for|seeking)|i'd like|how (?:do|can|should) i|(?:can|could|would) (?:someone|anyone|you) (?:help me|recommend|suggest|coach me|teach me)|anyone (?:know|recommend|up for)|any recommendations for|who can help me)\b|^(?:looking for|seeking|need)\b/, /\b(?:tutors?|teachers?|instructors?|coaches|coach(?:ing)?|lessons?|classes|class|courses?|training|study partners?|speaking partners?|practice partners?|study group|prep(?:aration|are|aring)?|practi[cs](?:e|ing)|study|someone to (?:help|teach|coach)|help (?:me )?(?:with|for)|feedback on|improve (?:my )?(?:speaking|writing|listening|reading))\b/],
+  ["en", /\b(?:(?:i|we)(?:'m|'re| am| are)? (?:need|want|would like|looking for|seeking)|i'd like|how (?:do|can|should) i|(?:can|could|would) (?:someone|anyone|you) (?:help me|recommend|suggest|coach me|teach me)|anyone (?:know|recommend|up for)|any recommendations for|who can help me)\b|^(?:looking for|lf|seeking|need)\b/, /\b(?:tutors?|teachers?|instructors?|coaches|coach(?:ing)?|lessons?|classes|class|courses?|training|study partners?|speaking partners?|practice partners?|study group|prep(?:aration|are|aring)?|practi[cs](?:e|ing)|study|someone to (?:help|teach|coach)|help (?:me )?(?:with|for)|feedback on|improve (?:my )?(?:speaking|writing|listening|reading))\b/],
 ];
 
 const exclusions = [
@@ -62,7 +62,7 @@ export function examRequest(text: string): { lang: string; matched: string } | u
   for (const part of t.split(/[.!?。！？؟۔।;\n]/u)) {
     const sentence = part.trim();
     // Generic rhetorical headlines are common in tutor advertisements.
-    if (/^(?:need|looking for|seeking)\b/.test(sentence) && t.includes(sentence + "?")) continue;
+    if (/^(?:need|looking for|lf|seeking)\b/.test(sentence) && t.includes(sentence + "?")) continue;
     const match = exam.exec(sentence);
     if (!match) continue;
     const near = sentence.slice(Math.max(0, match.index - 65), match.index + match[0].length + 65);
