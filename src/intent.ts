@@ -1,5 +1,5 @@
 import { european, europeanRequest } from "./europe.ts";
-import { ageLimit, DAY_MS, fresh } from "./freshness.ts";
+import { ageLimit, DAY_MS, fresh, social } from "./freshness.ts";
 import { examRequest, mentionsEnglishExam } from "./exams.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -728,22 +728,26 @@ function practiceRequest(text: string, lang: string) {
 // "Where can I learn English online?" asks others. Question and English goal must share a sentence. Titles and FAQ answers stay out.
 const englishGoal = /\b(?:english|ielts|toefl|toeic|pte|oet|celpip|duolingo english test)\b/;
 const learningObject = /\b(?:learn\w*|improv\w*|practi[cs]\w*|speak\w*|talk\w*|prepar\w* for|preparation|study\w*|fluen\w*|pronunciation|grammar|tutors?|teachers?|coach\w*|class(?:es)?|courses?|lessons?|tuition|institutes?|academ\w+|cent(?:re|er)s?|apps?|books?|help (?:\w+ ){0,2}(?:with|in|for) (?:\w+ ){0,2}(?:english|ielts|toefl|toeic|pte|oet))\b/;
-const learnerAsk = /(?:^|[\s,])(?:(?:where|how) (?:can|could|do|should) (?:i|we|my \w+)|which (?:(?:is|are) the best )?(?:\w+ ){0,2}(?:apps?|books?|courses?|websites?|institutes?|academy|tutors?|teachers?|class(?:es)?|coaching|cent(?:re|er)s?|platforms?)|suggest me (?:the |a |an |some |any )?(?:best |good )?(?:\w+ ){0,2}(?:platforms?|coaching|institutes?|courses?|books?|apps?|websites?|tutors?|teachers?|class(?:es)?|resources|materials?)\b|what(?:['’]s| is) the best (?:way|app|book|course|place|site|website|institute)|(?:does |do )?any(?:one|body)(?: here)? (?:know|recommend|suggest|tried)|(?:can|could) (?:any(?:one|body)|someone|somebody|you) (?:please |pls |kindly )?(?:recommend|suggest|help(?: me| my \w+)?)\b|any (?:good |recommendations? |suggestions? )?(?:\w+ )?(?:tutors?|teachers?|class(?:es)?|courses?|coaching|institutes?|academ\w+|cent(?:re|er)s?)|any (?:recommendations|suggestions)|(?:class(?:es)?|courses?|tutors?|coaching|teachers?) near me)/;
+const learnerAsk = /(?:^|[\s,])(?:(?:where|how) (?:can|could|do|should) (?:i|we|my \w+)|which (?:(?:is|are) the best )?(?:\w+ ){0,2}(?:apps?|books?|courses?|websites?|institutes?|academy|tutors?|teachers?|class(?:es)?|coaching|cent(?:re|er)s?|platforms?)|best (?:\w+ ){0,3}(?:coaching|institutes?|academy|cent(?:re|er)s?|class(?:es)?|courses?|platforms?|tutors?|teachers?)\b|suggest me (?:the |a |an |some |any )?(?:best |good )?(?:\w+ ){0,2}(?:platforms?|coaching|institutes?|courses?|books?|apps?|websites?|tutors?|teachers?|class(?:es)?|resources|materials?)\b|what(?:['’]s| is) the best (?:way|app|book|course|place|site|website|institute)|(?:does |do )?any(?:one|body)(?: here)? (?:know|recommend|suggest|tried)|(?:can|could) (?:any(?:one|body)|someone|somebody|you) (?:please |pls |kindly )?(?:recommend|suggest|help(?: me| my \w+)?)\b|any (?:good |recommendations? |suggestions? )?(?:\w+ )?(?:tutors?|teachers?|class(?:es)?|courses?|coaching|institutes?|academ\w+|cent(?:re|er)s?)|any (?:recommendations|suggestions)|(?:class(?:es)?|courses?|tutors?|coaching|teachers?) near me)/;
 const notLearnerQuestion = /\b(?:you|your|our|we offer|teaching|jobs?|hiring|students|pupils|lesson plans?|worksheets?|curriculum|translat\w*|results?|certificates?|my (?:\w+ )?(?:class(?:es)?|lessons?|course|tutor|teacher)|not (?:\w+ ){0,2}(?:english|ielts))\b|[|#»]|\benglish[- ]speaking (?!(?:partner|practice|class(?:es)?|courses?|tutors?|teachers?|skills?|club)\b)/;
 const answer = /\b(?:you (?:can|could|should|will|may|need|might)|our|we (?:offer|provide|teach))\b/;
 // "English tutor required for my 10 year old." names the learner.
 const forLearner = /(?:^|[.!?\n]\s*)(?:an? )?(?:[a-z]+ (?:and|&) )?(?:(?:good|private|home|online|experienced|qualified|female|male|native) )*(?:spoken |business )?(?:english|ielts|toefl|toeic|pte|oet)(?: language| speaking)? (?:tutor|teacher|coach|trainer|tuition|classes|coaching)s? (?:needed|required)\b(?=[^.!?\n]{0,40}\bfor (?:me|myself|my|our (?:son|daughter|kids?|child|children)))/;
 // "I'm practising my English, please correct my mistakes." asks for help.
 const correction = /\b(?:correct|check|fix) my (?:\w+ )?(?:english|grammar|mistakes)\b|\bfeedback on my (?:\w+ )?english\b/;
-function learnerQuestion(text: string, lang: string) {
+function learnerQuestion(text: string, lang: string, byPerson = false) {
   if (lang !== "en" || /\b\d+ (?:best|top|free|ways|tips|easy|simple)\b|\btop \d+\b|\bno (?:paid )?(?:tutors?|teachers?|lessons?)\b|\bpeer only\b|\blanguage exchange\b/.test(text)) return;
   const sentences = text.split(/(?<=[.!?\n])/);
   const goal = (s = "", asker = "") => englishGoal.test(s) && learningObject.test(s) && !notLearnerQuestion.test(s.replace(asker, " "));
   for (const [i, sentence] of sentences.entries()) {
     const question = learnerAsk.exec(sentence);
     // Impersonal "which"/"what is the best" forms are typical page titles; require the writer.
-    const personal = !/^[\s,]*(?:which|what)/.test(question?.[0] ?? "") || /\b(?:i|me|my|i['’]m)\b/.test(sentence + " " + (sentences[i - 1] ?? ""));
-    if (question && personal && sentence.length < 220 && !answer.test(sentences[i + 1] ?? "") &&
+    // A person's own post may ask "which" or "best" plainly. "What is the best way" stays a listicle phrase there too.
+    const personal = (byPerson && !/^[\s,]*what/.test(question?.[0] ?? "")) || !/^[\s,]*(?:which|what|best)/.test(question?.[0] ?? "") ||
+      /\b(?:i|me|my|i['’]m)\b/.test(sentence + " " + (sentences[i - 1] ?? ""));
+    // "Best IELTS coaching in Pune!" opens adverts. A learner asks it as a question.
+    const asking = !/^[\s,]*best/.test(question?.[0] ?? "") || /\?/.test(sentence);
+    if (question && personal && asking && sentence.length < 220 && !answer.test(sentences[i + 1] ?? "") &&
         (goal(sentence, question[0]) || (goal(sentences[i - 1]) && (learningObject.test(sentence) || /\bhelp(?: me| us)?\s*\?/.test(sentence)))))
       return { matched: question[0].trim(), lesson: true };
     const other = forLearner.exec(sentence) ?? (englishGoal.test(text) ? correction.exec(sentence) : null);
@@ -917,7 +921,7 @@ export function classify(
   const practiceAsk = !exam ? practiceRequest(requests, lang) : undefined;
   const rehearsal = !exam && !exchange ? rehearsalRequest(requests, lang) : undefined;
   // Uses the full text so an exam named in the goal sentence still counts.
-  const asked = !exchange ? learnerQuestion(requestSentences(t), lang) : undefined;
+  const asked = !exchange ? learnerQuestion(requestSentences(t), lang, social.includes(source)) : undefined;
   const training = lang === "en" && requestsTraining.exec(requests);
   const local = explicit ?? practiceAsk ?? rehearsal ?? asked ?? childRequest(requests) ??
     (training ? { matched: training[0], lesson: true } : undefined);
