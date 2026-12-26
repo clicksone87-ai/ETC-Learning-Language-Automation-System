@@ -356,6 +356,8 @@ export async function execute(get = safeGet, queues?: string[]) {
       /^http:\/\/searxng:8080\/search$/.test(process.env.SEARX_URL ?? "") &&
       ["Source timeout","Local source unavailable","Search engines timed out","Invalid search response",
         "Invalid source JSON","Invalid source format"].includes(reason);
+    // Tavily documents 429 as its per-minute limit, so it pauses briefly like a local transport error.
+    const brief = localSearch || (job.source === "tavily" && reason === "HTTP 429");
     const dead =
       localSearch || reason === "Search engine access restricted" || job.attempts >= 3 ||
       ["Disabled", "Source quota exhausted", "Free plan not verified", "HTTP 401", "HTTP 402", "HTTP 403", "HTTP 407", "HTTP 429", "HTTP 451"].includes(reason);
@@ -382,7 +384,7 @@ export async function execute(get = safeGet, queues?: string[]) {
                 when failures>=2 or $2 then 1440 else 30 end),
               $3::timestamptz)
             where source=$1`,
-          [job.source, dead, e instanceof ProviderHttpError ? e.retryAt ?? null : null, localSearch],
+          [job.source, dead, e instanceof ProviderHttpError ? e.retryAt ?? null : null, brief],
         );
         // These three actors share one token, account allowance and plan checks.
         if (actorSources.includes(job.source) && ["HTTP 402", "HTTP 429", "HTTP 503"].includes(reason)) {
