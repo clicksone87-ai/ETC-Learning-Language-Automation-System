@@ -40,6 +40,7 @@ export const brands: Record<string, { path: string; hex: string }> = {
   apifyxs: siX,
   apifyig: siInstagram,
   apifyrd: siReddit,
+  apifyrs: siReddit,
   apifyfg: siFacebook,
   xcommunity: siX,
   bluesky: siBluesky,
