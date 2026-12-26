@@ -114,6 +114,13 @@ test("SYNTHETIC exchange posts may list English after other languages they seek"
     assert.equal(request(text).demand, false, text);
 });
 
+test("SYNTHETIC also and really still ask to practise English", () => {
+  for (const text of ["Looking for a go partner. I'd also like to practice my English while we chat.", "I'd really like to practise my English with someone patient."])
+    assert.equal(request(text).qualified, true, text);
+  for (const text of ["I'd also like to practice my Spanish while we chat.", "I also want a partner who speaks English."])
+    assert.equal(request(text).qualified, false, text);
+});
+
 test("SYNTHETIC contact tokens and URLs cannot supply intent, a language or professional needs", () => {
   for (const suffix of ["office@fixture.invalid", "teacher@fixture.invalid", "@interview", "https://fixture.invalid/teacher"]) {
     const text = "I want to learn English. " + suffix;
