@@ -42,6 +42,17 @@ test("SYNTHETIC tutor marketplace pages are sellers, not learners", async () => 
   assert.equal(classify({ text, url: "https://www.preply.com/en/tutor/1", synthetic: true }).demand, false);
 });
 
+test("SYNTHETIC Russian and Ukrainian tutor marketplaces and listing titles are sellers", async () => {
+  const { classify } = await import("../src/intent.ts");
+  const text = "SYNTHETIC Ищу репетитора по английскому для взрослых.";
+  for (const url of ["https://profi.ru/repetitor/english/", "https://buki.com.ua/uk/teachers/english/", "https://www.repetit.ru/repetitors/angliyskiy-yazyk/"])
+    assert.equal(classify({ text, url, synthetic: true }).demand, false, url);
+  for (const listing of ["SYNTHETIC 3428 лучших репетиторов по английскому. Репетитор по английскому для взрослых от 600 руб./ч!",
+    "SYNTHETIC 13 808 лучших индивидуальных репетиторов по английскому в Москве", "SYNTHETIC Ищу репетитора по английскому. Занятия от 450 рублей/ч"])
+    assert.equal(classify({ text: listing, url: "https://fixture.invalid/tutors", synthetic: true }).demand, false, listing);
+  assert.equal(classify({ text, url: "https://fixture.invalid/post", synthetic: true }).demand, true);
+});
+
 test("SYNTHETIC learners in the owner's Facebook groups are leads, academy posts are not", async () => {
   const { classify } = await import("../src/intent.ts");
   const now = Date.parse("2026-12-20T00:00:00Z");
