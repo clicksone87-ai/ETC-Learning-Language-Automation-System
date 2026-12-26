@@ -49,6 +49,7 @@ function sourceGuidance(id: string, status: string, failure: string | null) {
       case "Search engine access restricted": return "An upstream search engine issued a challenge or refusal. ETC will wait before retrying.";
       case "Search engines timed out": return "The search engines timed out. Local search will retry with a different phrase.";
       case "Search engines unavailable": return "SearXNG is reachable, but upstream engines did not return usable results.";
+      case "Network unavailable": return "This PC could not reach the internet. Searching tries again within minutes.";
     }
   }
   if (status === "Missing dates") return "Results without a required publication time were excluded.";
@@ -232,7 +233,7 @@ export function app() {
             plan: plans.find(p => p.provider === id)})),
       sources: sources.map((s) => {
         let status = health(s);
-        if (status === "Degraded" && /^(?:HTTP [0-9]{3}|Search engines unavailable|Search engines timed out|Search engine access restricted|Source quota exhausted|Free plan not verified)$/.test(s.failure))
+        if (status === "Degraded" && /^(?:HTTP [0-9]{3}|Network unavailable|Search engines unavailable|Search engines timed out|Search engine access restricted|Source quota exhausted|Free plan not verified)$/.test(s.failure))
           status += " · " + s.failure;
         if (status === "Healthy" && s.results === 0) {
           status = s.fetched && s.fresh === 0
