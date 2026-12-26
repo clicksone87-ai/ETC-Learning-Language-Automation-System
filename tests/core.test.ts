@@ -341,6 +341,27 @@ test("a Gemma draft is asked without JSON mode and read past its reasoning", asy
   assert.equal((await route(c, [p], async () => {})).provider, "gemini");
   assert.equal(asked[0].generationConfig.responseMimeType, undefined);
 });
+test("a Gemini model that times out rests and flash models are asked to skip thinking", async () => {
+  mockSetup();
+  process.env.GEMINI_MODEL = "gemini-slow-test,gemini-fast-test,gemini-lite-test";
+  const asked: any[] = [];
+  const text = JSON.stringify(write(c, 1));
+  const p = cloud("gemini", state, async (url, init) => {
+    asked.push({ url: String(url), config: JSON.parse(String(init?.body)).generationConfig });
+    if (String(url).includes("slow")) throw new DOMException("The operation timed out.", "TimeoutError");
+    return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+  });
+  await assert.rejects(p.generate("SYNTHETIC"), { name: "TimeoutError" });
+  await p.generate("SYNTHETIC");
+  assert.match(asked[1].url, /gemini-fast-test/);
+  assert.equal(asked[1].config.thinkingConfig.thinkingLevel, "minimal");
+  process.env.GEMINI_MODEL = "gemini-lite-test";
+  await cloud("gemini", state, async (url, init) => {
+    asked.push({ url: String(url), config: JSON.parse(String(init?.body)).generationConfig });
+    return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+  }).generate("SYNTHETIC");
+  assert.equal(asked[2].config.thinkingConfig, undefined);
+});
 test("approved output for each provider and offline multilingual drafts", async () => {
   mockSetup();
   for (const n of names) {
