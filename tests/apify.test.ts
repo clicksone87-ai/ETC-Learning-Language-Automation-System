@@ -201,6 +201,9 @@ test("SYNTHETIC pacing spreads the cap over the cycle and never exceeds it", () 
   assert.equal(apifyPace(4.41, 0.10, 4.5, start, end, end + 5 * DAY), false);
   // Before the cycle starts nothing is allowed.
   assert.equal(apifyPace(0, 0.01, 4.5, start, end, start - 2 * DAY), false);
+  // Without pacing the whole cap is open on day one, and never more.
+  assert.equal(apifyPace(4.40, 0.10, 4.5, start, end, start, 0, false), true);
+  assert.equal(apifyPace(4.41, 0.10, 4.5, start, end, start, 0, false), false);
 });
 
 test("SYNTHETIC usage cycle comes from Apify, else the UTC calendar month", () => {
