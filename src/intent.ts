@@ -764,6 +764,8 @@ function seeksEnglishExchange(text: string) {
     /\bseeking\s*:?\s*(?:(?:american|british|australian|canadian|spoken|conversational|fluent|better) )?english\b(?!\s*(?:speakers?|learners?|students?)\b)/.test(text);
 }
 
+const reciprocalHelp = /\bi can (?:also )?help you (?:with |practi[cs]e |learn )?(?:your )?([a-z]+)\b(?!\s*(?:and|or|&|,)\s*english)/g;
+
 // Respect explicit refusals even when the same text also contains a solicitation.
 export function refusesContact(value: string) {
   const text = strip(value.toLowerCase()).replace(/\s+/g," ");
@@ -933,8 +935,9 @@ export function classify(
     /\b(?:quiero (?:ser|convertirme en) (?:un |una )?profesor[a]? de ingles|quero (?:ser|me tornar) (?:um |uma )?professor[a]? de ingles|voglio (?:diventare|essere) (?:un |una )?insegnante (?:di inglese|d['’]inglese)|(?:want|hope) to become an english (?:teacher|tutor))\b/.test(t) ||
     refusesContact(words) ||
     unrelated.test(t) ||
-    // A learner asking where to sign up is distinct from an enrolment ad.
-    negative.test(t.replace(/\bwhere (?:can|could|do) (?:i|we) (?:sign up for|enroll in)\b/g, "")) ||
+    // A learner asking where to sign up is distinct from an enrolment ad. An exchange post offers its own language in return.
+    negative.test((exchange ? t.replace(reciprocalHelp, (offer, l) => exchangeLanguages.has(l) && l !== "english" ? "" : offer) : t)
+      .replace(/\bwhere (?:can|could|do) (?:i|we) (?:sign up for|enroll in)\b/g, "")) ||
     rule?.exclude.test(t) ||
     // Covers tutor directories, translated example sentences and first-person vacancies.
     /(?:先生|講師|教師|教員|スクール|英語).{0,36}(?:募集|求人|給与|時給|正社員)|(?:求人|給与|時給|正社員).{0,36}(?:先生|講師|教師|英語)/.test(t) ||
