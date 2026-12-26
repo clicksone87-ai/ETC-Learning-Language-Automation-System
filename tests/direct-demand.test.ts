@@ -130,6 +130,14 @@ test("SYNTHETIC people asking which is better for exam preparation count while p
   assert.equal(page.qualified, false);
 });
 
+test("SYNTHETIC don't want to refuses lessons only when it names learning or buying", () => {
+  for (const text of ["Offering: Chinese | Seeking: English. I'm looking for a long-term English language partner. I don't want to give up.",
+    "I need an English tutor before my visa interview. I don't want to miss my chance.", "Looking for an English speaking partner. I don’t want to be shy anymore."])
+    assert.equal(request(text).qualified, true, text);
+  for (const text of ["I don't want to learn English.", "I don't want to take English classes again.", "I don't want to speak English with anyone."])
+    assert.equal(request(text).demand, false, text);
+});
+
 test("SYNTHETIC contact tokens and URLs cannot supply intent, a language or professional needs", () => {
   for (const suffix of ["office@fixture.invalid", "teacher@fixture.invalid", "@interview", "https://fixture.invalid/teacher"]) {
     const text = "I want to learn English. " + suffix;
