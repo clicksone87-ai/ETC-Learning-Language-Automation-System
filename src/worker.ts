@@ -363,10 +363,12 @@ export async function execute(get = safeGet, queues?: string[]) {
       /^http:\/\/searxng:8080\/search$/.test(process.env.SEARX_URL ?? "") &&
       ["Source timeout","Local source unavailable","Search engines timed out","Invalid search response",
         "Invalid source JSON","Invalid source format"].includes(reason);
+    // ddgs answers 502 when every engine came back empty and one of them refused. That is a quiet week, not an outage.
+    const metaSearch = job.queue === "discovery" && job.source === "duckduckgo" && reason === "HTTP 502";
     // Tavily documents 429 as its per-minute limit, so it pauses briefly like a local transport error.
-    const brief = localSearch || offline || (job.source === "tavily" && reason === "HTTP 429");
+    const brief = localSearch || offline || metaSearch || (job.source === "tavily" && reason === "HTTP 429");
     const dead =
-      localSearch || offline || reason === "Search engine access restricted" || job.attempts >= 3 ||
+      localSearch || offline || metaSearch || reason === "Search engine access restricted" || job.attempts >= 3 ||
       ["Disabled", "Source quota exhausted", "Free plan not verified", "HTTP 401", "HTTP 402", "HTTP 403", "HTTP 407", "HTTP 429", "HTTP 451"].includes(reason);
     await tx(async (d) => {
       await d.query(
