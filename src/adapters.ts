@@ -238,9 +238,10 @@ const actorCost: Record<string, { cost: number; limit: number }> = {
 };
 // Spread the cap over the usage cycle: a run starts only if usage plus its charge fits in cap × elapsed fraction.
 // Two days of lead let a busy day's Reddit backlog run without stopping until the next morning.
+// APIFY_PACING=false spends as fast as the actors find posts. The cap still holds.
 export function apifyPace(used: number, charge: number, cap: number, start: number, end: number,
-  now = Date.now(), headroom = 0) {
-  const f = Math.min(1, Math.max(0, (now - start + 2 * DAY_MS) / (end - start)));
+  now = Date.now(), headroom = 0, paced = env.APIFY_PACING !== "false") {
+  const f = paced ? Math.min(1, Math.max(0, (now - start + 2 * DAY_MS) / (end - start))) : 1;
   return used + charge + headroom <= cap * f + 1e-9;
 }
 // Apify reports its own cycle. Fall back to the UTC calendar month if absent or implausible.
