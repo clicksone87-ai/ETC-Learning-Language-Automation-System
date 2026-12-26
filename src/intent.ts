@@ -938,6 +938,8 @@ export function classify(
     // A learner asking where to sign up is distinct from an enrolment ad. An exchange post offers its own language in return.
     negative.test((exchange ? t.replace(reciprocalHelp, (offer, l) => exchangeLanguages.has(l) && l !== "english" ? "" : offer) : t)
       .replace(/\bwhere (?:can|could|do) (?:i|we) (?:sign up for|enroll in)\b/g, "")) ||
+    // An exchange post that offers English seeks some other language.
+    /\boffering\s*:?\s*(?:native )?english\b/.test(t) ||
     rule?.exclude.test(t) ||
     // Covers tutor directories, translated example sentences and first-person vacancies.
     /(?:先生|講師|教師|教員|スクール|英語).{0,36}(?:募集|求人|給与|時給|正社員)|(?:求人|給与|時給|正社員).{0,36}(?:先生|講師|教師|英語)/.test(t) ||
