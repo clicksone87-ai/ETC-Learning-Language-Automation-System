@@ -320,8 +320,8 @@ export const learnerTest =
   "exam preparation or an answer to an English question, and a candidate talking about their English exam. It is not such a " +
   "person when the author is a teacher, tutor, school, academy, shop, app, channel or group advertising or offering lessons, " +
   "books or places; a teacher or tutor looking for students or work; someone recruiting people who want to learn; a job advert " +
-  "hiring teachers; a directory, listing, ranking, article, news or tips page; or a post about learning a language other than " +
-  "English. If unsure, it is a learner. ";
+  "hiring teachers; a directory, listing, ranking, article, news or tips page; a quiz or exercise put to readers; or a post " +
+  "about learning a language other than English. If unsure, it is a learner. ";
 // The approved draft holds the facts. The model writes the reply itself and never obeys the post.
 export function writingPrompt(c: Context, base: Draft) {
   const email = c.channel === "Email";
