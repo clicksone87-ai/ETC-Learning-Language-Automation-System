@@ -875,6 +875,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           });
           break;
         case "apifyrd":
+        case "apifyrs":
           events = list(data).filter((p: any) => p?.type === "post" && typeof p.id === "string" && /^[a-z0-9]{3,12}$/.test(p.id) &&
             typeof p.subreddit === "string" && /^\w{2,21}$/.test(p.subreddit) && p.isStickied !== true && p.isNSFW !== true).map((p: any) => {
             const author = typeof p.author === "string" && /^[\w-]{3,20}$/.test(p.author) ? p.author : undefined;
@@ -1217,6 +1218,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "apifyxs":
           case "apifyig":
           case "apifyrd":
+          case "apifyrs":
           case "apifyfg":
             await reserveActor(budget!.used, budget!.cap, Math.ceil(actorCost[id].limit * 100));
             base = "https://api.apify.com/v2/acts/" + actors[id] + "/run-sync-get-dataset-items";
@@ -1280,7 +1282,7 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
         next = data.result.length
           ? String(data.result.at(-1).update_id + 1)
           : q.checkpoint;
-      else if (id === "apifyrd") {
+      else if (id === "apifyrd" || id === "apifyrs") {
         const since = Date.parse(redditSince(q.checkpoint));
         items = items.filter((x) => !!x.published && Date.parse(x.published) > since);
         const newest = items.reduce((t, x) => Math.max(t, Date.parse(x.published!)), 0);
