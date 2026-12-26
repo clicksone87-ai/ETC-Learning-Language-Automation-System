@@ -63,6 +63,27 @@ test("SYNTHETIC languages without leads in two weeks of searches wait behind pro
   assert.equal((await dueQueries(d))[0].lang,"sw");
 });
 
+test("SYNTHETIC a paid actor query that read forty posts without a lead runs a quarter as often",async t=>{
+  assert.equal(new URL(process.env.DATABASE_URL!).pathname,"/etc_test");
+  await migrate();
+  const d=await pool.connect();
+  t.after(async()=>{await d.query("rollback"); d.release();});
+  await d.query("begin");
+  await d.query("update sources set enabled=(id='apifyfg')");
+  await d.query("update source_configs set retry_after=null, last_poll=null where source='apifyfg'");
+  await d.query("update worker_jobs set state='done' where source='apifyfg'");
+  await d.query("update discovery_queries set enabled=false where source='apifyfg'");
+  const q=(await one(d,"insert into discovery_queries(source,lang,phrase,enabled,interval_min) values('apifyfg','und','groups 99',true,120) returning id")).id;
+  const run=(results:number,qualified=0)=>d.query("insert into discovery_runs(source,query_id,results,qualified) values('apifyfg',$1,$2,$3)",[q,results,qualified]);
+  await run(39);
+  assert.equal((await dueQueries(d))[0].poll_minutes,120);
+  await run(1);
+  assert.equal((await dueQueries(d))[0].poll_minutes,480);
+  // One lead puts it back on its own interval.
+  await run(5,1);
+  assert.equal((await dueQueries(d))[0].poll_minutes,120);
+});
+
 test("SYNTHETIC cross-engine diversity and capped search pacing respect deferrals",async t=>{
   assert.equal(new URL(process.env.DATABASE_URL!).pathname,"/etc_test");
   await migrate();
