@@ -156,6 +156,7 @@ services:
       SCRAPINGANT_API_KEY: "${SCRAPINGANT_API_KEY:-}"
       APIFY_TOKEN: "${APIFY_TOKEN:-}"
       APIFY_BUDGET_USD: "${APIFY_BUDGET_USD:-}"
+      APIFY_PACING: "${APIFY_PACING:-}"
       # The Apify group actor needs the real list; the shared block only says whether it is set.
       FACEBOOK_GROUPS: "${FACEBOOK_GROUPS:-}"
       WORKER_LANES: "${WORKER_LANES:-1}"
