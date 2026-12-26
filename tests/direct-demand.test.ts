@@ -40,6 +40,12 @@ test("SYNTHETIC paired exchange titles identify the language sought without prom
     "Offering: Italian. Seeking: English (B2). My work hours vary.",
     "Offering: Korean (native) / Seeking: English or Japanese",
     "Offering: Polish | Seeking: English/German",
+    "Offering: Chinese(Mandarin)|Seeking: English:) Hi!",
+    "Offering: Japanese (Native) | Seeking: American English & Friendship",
+    "Offering spanish/seeking english",
+    "Offering: Portuguese | Seeking: english I'm 19 years old.",
+    "(Offering: Chinese | Seeking: English) hello",
+    "Offering Arabic : seeking English. I can help you with Arabic too.",
   ]) {
     const result = request(text);
     assert.equal(result.qualified, true, text);
@@ -52,6 +58,9 @@ test("SYNTHETIC paired exchange titles identify the language sought without prom
     "Offering: translation | Seeking: English",
     "Offering: Spanish | Seeking: English speakers",
     "Offering: English | Seeking: English",
+    "Offering: Spanish | Seeking: English learners",
+    "Offering: Spanish lessons. I can help you with Spanish and English. Seeking: English",
+    "Offering english/seeking korean. I'm looking for partners looking to learn english that will teach me korean",
   ]) assert.equal(request(text).demand, false, text);
 });
 
