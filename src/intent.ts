@@ -422,7 +422,7 @@ const negated =
   /\b(not looking for|no (?:busco|buscamos|necesitamos)|nao (?:procuro|quero)|pas besoin|(?:suche|brauche) kein\w*|non cerco|nie szukam)\b|لا (?:احتاج|اريد|ابحث)|ضرورت نہیں|نہیں چاہیے|नहीं चाहिए|जरूरत नहीं|не (?:ищу|нуж|хочу)|不(?:需要|想学)/;
 // A page can quote a learner's question while advertising a directory, a job or a teacher.
 const teacherListings =
-  /\b(?:english (?:language )?(?:teacher|tutor|instructor|teaching)[- ](?:jobs?|positions?|vacancies)|(?:jobs?|position|work) (?:as an? (?:english|esl|efl) (?:teacher|tutor|instructor)|teaching english)|(?:english )?(?:teacher|tutor) director(?:y|ies)|browse (?:our |all )?(?:english )?tutors?|compare (?:english )?tutor profiles)\b|(?:講師|教師|教員)(?:を)?募集|求人情報|応募資格/;
+  /\b(?:english (?:language )?(?:teacher|tutor|instructor|teaching)[- ](?:jobs?|positions?|vacancies)|(?:jobs?|position|work) (?:as an? (?:english|esl|efl) (?:teacher|tutor|instructor)|teaching english)|(?:english )?(?:teacher|tutor) director(?:y|ies)|browse (?:our |all )?(?:english )?tutors?|compare (?:english )?tutor profiles)\b|(?:講師|教師|教員)(?:を)?募集|求人情報|応募資格|\d[\d\s]*\s(?:лучш|проверенн)[а-я]*\s(?:[а-я]+\s)?(?:репетитор|преподавател)|от \d[\d\s]* (?:руб[а-я.]*|₽|грн[а-я.]*)\s*\/\s*(?:ч|час)/;
 const teachingOffer =
   /\b(?:i|we)(?:['’]ll| will| can)? help (?:you|students|learners) (?:to )?(?:improve|learn|speak|master) (?:your )?(?:\w+ ){0,2}english\b/;
 
