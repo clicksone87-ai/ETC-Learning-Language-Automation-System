@@ -758,10 +758,10 @@ const selling = /\b(?:(?:contact|message|email|dm) me (?:to (?:book|join|registe
 // Exchange titles name both sides. Requiring both stops an offer to teach being read as a request.
 const exchangeLanguages = new Set(library.map(row => row[1].toLowerCase()).concat("chinese"));
 function seeksEnglishExchange(text: string) {
-  const offered = /\boffering\s*:\s*(?:native )?([a-z]+)\b/.exec(text)?.[1];
+  const offered = /\boffering\s*:?\s*(?:native )?([a-z]+)\b/.exec(text)?.[1];
   return !!offered && offered !== "english" && exchangeLanguages.has(offered) &&
-    // "Seeking: English or Japanese" still names English first.
-    /\bseeking\s*:\s*english(?=\s*(?:$|[|,;.(\[\n/]|(?:or|and)\s+[a-z]+\b))/.test(text);
+    // English comes first after "Seeking". English speakers or learners are an audience, not the language sought.
+    /\bseeking\s*:?\s*(?:(?:american|british|australian|canadian|spoken|conversational|fluent|better) )?english\b(?!\s*(?:speakers?|learners?|students?)\b)/.test(text);
 }
 
 // Respect explicit refusals even when the same text also contains a solicitation.
