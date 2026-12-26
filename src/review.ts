@@ -27,6 +27,7 @@ const prompt = (posts: { i: number; text: string }[]) =>
   "answer to an English language question. Posts may be short and in any language: a one-line request such as " +
   '"looking for a private English teacher" counts, and so does a learner asking what an English word or sentence ' +
   "means or how to say something, or an IELTS or TOEFL candidate posting about their test or results. " +
+  'A language exchange post that offers another language and seeks English, such as "Offering: Korean | Seeking: English", counts too. ' +
   "Never pick tutors, teachers, schools, apps, shops, channels or groups offering lessons, books or places, " +
   "teachers or tutors looking for students or work, anyone recruiting people who want to learn, job adverts, " +
   "directory or listing pages, news, articles, posts that only share tips or posts about learning another language. " +
