@@ -629,6 +629,8 @@ export async function cloudCall<T>(
       if (out !== undefined) usage.status = "ok";
     }
   } catch (e) {
+    // The rotation may have moved on before the failure, so log the model that was asked.
+    usage.model = p.model;
     if (e instanceof Error && e.name === "TimeoutError")
       usage.status = "Timeout";
     else if (usage.status === "error") usage.status = "Unavailable";
