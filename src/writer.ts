@@ -441,7 +441,8 @@ export function cloud(name: string, state: State, request = fetch): Provider {
       ? {
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
-            responseMimeType: "application/json",
+            // Gemma answers in a fenced block without JSON mode, and parseReply reads it.
+            ...(model.startsWith("gemma-") ? {} : { responseMimeType: "application/json" }),
             // A reply in a non-Latin script needs several hundred tokens.
             maxOutputTokens: ranking ? 450 : 1024,
           },
