@@ -422,7 +422,7 @@ export function cloud(name: string, state: State, request = fetch): Provider {
     !!env.CONFIRMED_FREE_PROVIDERS?.split(",").includes(name) &&
     models.length > 0 &&
     models.every((model) => /^[\w.:\-/]+$/.test(model) && !model.includes("..") &&
-      (!router || model.endsWith(":free")) && (!gem || /^gemini-[\w.-]+$/.test(model))) &&
+      (!router || model.endsWith(":free")) && (!gem || /^(?:gemini|gemma)-[\w.-]+$/.test(model))) &&
     ["gemini", "groq", "openrouter", "mistral"].includes(name);
   const submit = async (prompt: string, timeout: number, ranking = false): Promise<Response> => {
     if (!validateConfiguration()) throw Error("Provider disabled");
