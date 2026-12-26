@@ -344,7 +344,11 @@ export async function execute(get = safeGet, queues?: string[]) {
       });
       return true;
     }
-    const reason = /^HTTP \d{3}$/.test(msg)
+    // DNS and unreachable network errors are this PC's connection, not the source.
+    const code = (e as { code?: string; cause?: { code?: string } })?.code ?? (e as { cause?: { code?: string } })?.cause?.code;
+    const offline = job.queue === "discovery" &&
+      (msg === "DNS timeout" || ["EAI_AGAIN", "ENOTFOUND", "ENETUNREACH", "EHOSTUNREACH", "ENETDOWN"].includes(code ?? ""));
+    const reason = offline ? "Network unavailable" : /^HTTP \d{3}$/.test(msg)
       ? msg
       : ["Disabled", "Source quota exhausted", "Free plan not verified", "Search engines unavailable",
           "Search engines timed out", "Search engine access restricted",
@@ -360,9 +364,9 @@ export async function execute(get = safeGet, queues?: string[]) {
       ["Source timeout","Local source unavailable","Search engines timed out","Invalid search response",
         "Invalid source JSON","Invalid source format"].includes(reason);
     // Tavily documents 429 as its per-minute limit, so it pauses briefly like a local transport error.
-    const brief = localSearch || (job.source === "tavily" && reason === "HTTP 429");
+    const brief = localSearch || offline || (job.source === "tavily" && reason === "HTTP 429");
     const dead =
-      localSearch || reason === "Search engine access restricted" || job.attempts >= 3 ||
+      localSearch || offline || reason === "Search engine access restricted" || job.attempts >= 3 ||
       ["Disabled", "Source quota exhausted", "Free plan not verified", "HTTP 401", "HTTP 402", "HTTP 403", "HTTP 407", "HTTP 429", "HTTP 451"].includes(reason);
     await tx(async (d) => {
       await d.query(
