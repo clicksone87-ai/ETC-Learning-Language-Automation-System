@@ -121,6 +121,15 @@ test("SYNTHETIC also and really still ask to practise English", () => {
     assert.equal(request(text).qualified, false, text);
 });
 
+test("SYNTHETIC people asking which is better for exam preparation count while pages do not", () => {
+  for (const text of ["Santa AI or TestAdmit? Which is better for TOEFL preparation?", "Which one is better for IELTS preparation, British Council or IDP?"])
+    assert.equal(request(text).qualified, true, text);
+  assert.equal(request("Which is better for TOEFL preparation? Join our academy today").qualified, false);
+  const page = classify({ text: "Which is better for IELTS preparation: online or offline coaching? Read our guide", synthetic: true,
+    published: new Date(now - day).toISOString() }, false, 50, undefined, now, "tavily");
+  assert.equal(page.qualified, false);
+});
+
 test("SYNTHETIC contact tokens and URLs cannot supply intent, a language or professional needs", () => {
   for (const suffix of ["office@fixture.invalid", "teacher@fixture.invalid", "@interview", "https://fixture.invalid/teacher"]) {
     const text = "I want to learn English. " + suffix;
