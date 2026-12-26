@@ -186,16 +186,16 @@ test("SYNTHETIC Reddit and Facebook group rows keep links canonical and drop uns
 
 test("SYNTHETIC pacing spreads the cap over the cycle and never exceeds it", () => {
   const start = Date.UTC(2026, 11, 1), end = Date.UTC(2027, 0, 1), month = end - start;
-  // Day one: one day of lead (4.5 / 31 = 0.145) admits a single 10-cent run.
-  assert.equal(apifyPace(0, 0.10, 4.5, start, end, start), true);
-  assert.equal(apifyPace(0.05, 0.10, 4.5, start, end, start), false);
+  // Day one: two days of lead (4.5 × 2 / 31 = 0.290) admit two 10-cent runs but not a third.
+  assert.equal(apifyPace(0.19, 0.10, 4.5, start, end, start), true);
+  assert.equal(apifyPace(0.20, 0.10, 4.5, start, end, start), false);
   // Mid-cycle the allowance follows the elapsed fraction.
-  const mid = start + month / 2, allowed = 4.5 * (month / 2 + DAY) / month;
+  const mid = start + month / 2, allowed = 4.5 * (month / 2 + 2 * DAY) / month;
   assert.equal(apifyPace(allowed - 0.10, 0.10, 4.5, start, end, mid), true);
   assert.equal(apifyPace(allowed - 0.09, 0.10, 4.5, start, end, mid), false);
   // Headroom kept for a better-yielding actor.
   assert.equal(apifyPace(allowed - 0.10, 0.01, 4.5, start, end, mid, 0.10), false);
-  // The last day releases the whole cap, but never more, even after the cycle ends.
+  // The last two days release the whole cap, but never more, even after the cycle ends.
   assert.equal(apifyPace(4.40, 0.10, 4.5, start, end, end - DAY), true);
   assert.equal(apifyPace(4.41, 0.10, 4.5, start, end, end - DAY), false);
   assert.equal(apifyPace(4.41, 0.10, 4.5, start, end, end + 5 * DAY), false);

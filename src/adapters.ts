@@ -237,9 +237,10 @@ const actorCost: Record<string, { cost: number; limit: number }> = {
   apifyfg: { cost: 0.06, limit: 0.10 },
 };
 // Spread the cap over the usage cycle: a run starts only if usage plus its charge fits in cap × elapsed fraction.
+// Two days of lead let a busy day's Reddit backlog run without stopping until the next morning.
 export function apifyPace(used: number, charge: number, cap: number, start: number, end: number,
   now = Date.now(), headroom = 0) {
-  const f = Math.min(1, Math.max(0, (now - start + DAY_MS) / (end - start)));
+  const f = Math.min(1, Math.max(0, (now - start + 2 * DAY_MS) / (end - start)));
   return used + charge + headroom <= cap * f + 1e-9;
 }
 // Apify reports its own cycle. Fall back to the UTC calendar month if absent or implausible.
