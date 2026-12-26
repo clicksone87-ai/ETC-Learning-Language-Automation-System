@@ -38,6 +38,8 @@ test("SYNTHETIC paired exchange titles identify the language sought without prom
     "Offering: Spanish (native) | Seeking: English",
     "Seeking: English, Offering: Arabic",
     "Offering: Italian. Seeking: English (B2). My work hours vary.",
+    "Offering: Korean (native) / Seeking: English or Japanese",
+    "Offering: Polish | Seeking: English/German",
   ]) {
     const result = request(text);
     assert.equal(result.qualified, true, text);
