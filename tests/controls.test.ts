@@ -322,6 +322,24 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
       await pool.query("update source_configs set retry_after=null,failures=0 where source like 'apify%'");
     }
   });
+  await t.test("SYNTHETIC a Tavily rate limit pauses for minutes instead of a day", async t => {
+    const q = await one(pool, "select id from discovery_queries where source='tavily' and enabled limit 1");
+    process.env.CONFIRMED_FREE_SOURCES = "searchapi,tavily";
+    process.env.TAVILY_API_KEY = "SYNTHETIC";
+    t.mock.method(globalThis,"fetch",async () => new Response(null, { status:429 }));
+    try {
+      await pool.query("update source_configs set retry_after=null,failures=0 where source='tavily'");
+      const attempt = await enqueue(pool, "discovery", {query:q.id}, randomUUID(), 10000, "tavily");
+      await execute();
+      assert.deepEqual(await one(pool, `select w.state,w.error,round(extract(epoch from f.retry_after-now())/60)::int as minutes
+        from worker_jobs w join source_configs f on f.source=w.source where w.id=$1`,[attempt.id]),
+        {state:"dead",error:"HTTP 429",minutes:10});
+    } finally {
+      delete process.env.TAVILY_API_KEY;
+      process.env.CONFIRMED_FREE_SOURCES = "searchapi";
+      await pool.query("update source_configs set retry_after=null,failures=0 where source='tavily'");
+    }
+  });
   await t.test("competing actors cannot reuse a stale balance", async () => {
     const attempts = await Promise.allSettled([reserveActor(4.40,4.5),reserveActor(4.40,4.5)]);
     assert.equal(attempts.filter(x => x.status === "fulfilled").length,1);
