@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { classify, phrases, canonical, itemSchema, library } from "../src/intent.ts";
 import {
   cloud,
+  cloudCall,
   route,
   write,
   templates,
@@ -361,6 +362,17 @@ test("a Gemini model that times out rests and flash models are asked to skip thi
     return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
   }).generate("SYNTHETIC");
   assert.equal(asked[2].config.thinkingConfig, undefined);
+});
+test("a timed-out AI call is logged under the model that hung", async () => {
+  mockSetup();
+  process.env.GEMINI_MODEL = "gemini-full-test,gemini-hung-test";
+  const p = cloud("gemini", state, async (url) => {
+    if (String(url).includes("full")) return new Response("{}", { status: 429, headers: { "retry-after": "3600" } });
+    throw new DOMException("The operation timed out.", "TimeoutError");
+  });
+  const logged: Usage[] = [];
+  await cloudCall(p, () => p.generate("SYNTHETIC"), (v) => v, async (u) => { logged.push(u); });
+  assert.deepEqual([logged[0].model, logged[0].status], ["gemini-hung-test", "Timeout"]);
 });
 test("approved output for each provider and offline multilingual drafts", async () => {
   mockSetup();
