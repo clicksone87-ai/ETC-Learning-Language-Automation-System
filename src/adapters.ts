@@ -962,8 +962,9 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
       .map((x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v != null && v !== "")))
       .map((x: any) => itemSchema.safeParse({ ...x, text: x.text?.slice(0, 6000), published: x.published && String(x.published).slice(0, 50) }))
       .flatMap((x) => (x.success ? [x.data] : []));
+    // Date labels in another language leave a page with nothing usable. The search worked, so it must not pause the source.
     if (events.length && !items.length && !(["search", "google"].includes(id) &&
-        Array.isArray(data?.results) && events.every(row => row.published === "invalid")))
+        (Array.isArray(data?.results) || Array.isArray(data?.organic)) && events.every(row => row.published === "invalid")))
       throw Error("Invalid source format");
     return items;
   }
