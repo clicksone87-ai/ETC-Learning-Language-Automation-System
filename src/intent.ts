@@ -777,7 +777,7 @@ export function refusesContact(value: string) {
 }
 
 // Tutor marketplaces list sellers, not learners.
-const sellerHost = /(^|\.)(?:superprof\.[a-z.]+|preply\.com|italki\.com|amazingtalker\.com|cambly\.com|verbling\.com|wyzant\.com|apprentus\.[a-z.]+|lingoda\.com|tutorhunt\.com|engoo\.[a-z.]+)$/i;
+const sellerHost = /(^|\.)(?:superprof\.[a-z.]+|preply\.com|italki\.com|amazingtalker\.com|cambly\.com|verbling\.com|wyzant\.com|apprentus\.[a-z.]+|lingoda\.com|tutorhunt\.com|engoo\.[a-z.]+|profi\.ru|profi-bel\.by|buki\.com\.ua|repetit\.ru|ya-repetitor\.ru)$/i;
 export function sellerPage(url?: string) {
   try { return !!url && sellerHost.test(new URL(url).hostname); } catch { return false; }
 }
