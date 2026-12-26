@@ -87,6 +87,9 @@ test("SYNTHETIC second opinion batches posts, hides contacts and keeps rules on 
     assert.equal(prompts.length, 2);
     for (const p of prompts) assert.doesNotMatch(p, /@|https?:|555/);
     assert.match(prompts[1], /Post count: 2\./);
+    // Quizzes, how-to pages and admissions posts were lifted as learners before the prompt named them.
+    for (const kind of [/how-to pages even when their title is a question/, /quizzes or exercises put to readers/, /admissions, scholarships, visas or study abroad/])
+      assert.match(prompts[0], kind);
     assert.equal((await one(pool, "select count(*)::int n from ai_usage where model='gemini-synthetic-review' and status='ok'")).n, 2);
     // An out-of-range pick is invalid output: nothing is lifted and the provider rests before the next batch.
     reply = { picks: [12] };
