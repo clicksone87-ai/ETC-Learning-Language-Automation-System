@@ -83,6 +83,13 @@ test("SYNTHETIC a reply invitation supports an explicit learning goal without cr
   assert.equal(request("I want to learn English. Please don't contact me.").qualified, false);
 });
 
+test("SYNTHETIC wanna requests count like want to and adverts asking you do not", () => {
+  for (const text of ["I wanna learn English.", "Chinese guy, wanna learn English. Hi everyone!", "wanna improve my english", "I wanna practice my English with someone"])
+    assert.equal(request(text).qualified, true, text);
+  for (const text of ["If you wanna learn English join my class", "Do you wanna learn English? Message me", "You wanna learn English? We teach it."])
+    assert.equal(request(text).qualified, false, text);
+});
+
 test("SYNTHETIC contact tokens and URLs cannot supply intent, a language or professional needs", () => {
   for (const suffix of ["office@fixture.invalid", "teacher@fixture.invalid", "@interview", "https://fixture.invalid/teacher"]) {
     const text = "I want to learn English. " + suffix;
