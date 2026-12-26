@@ -764,8 +764,8 @@ const exchangeLanguages = new Set(library.map(row => row[1].toLowerCase()).conca
 function seeksEnglishExchange(text: string) {
   const offered = /\boffering\s*:?\s*(?:native )?([a-z]+)\b/.exec(text)?.[1];
   return !!offered && offered !== "english" && exchangeLanguages.has(offered) &&
-    // English comes first after "Seeking". English speakers or learners are an audience, not the language sought.
-    /\bseeking\s*:?\s*(?:(?:american|british|australian|canadian|spoken|conversational|fluent|better) )?english\b(?!\s*(?:speakers?|learners?|students?)\b)/.test(text);
+    // English may follow other languages in the "Seeking" list. English speakers or learners are an audience, not the language sought.
+    /\bseeking\s*:?\s*(?:[a-z]+(?: [a-z]+)?(?: \([^)]{1,20}\))?\s*(?:,|\/|&|\band\b|\bor\b)\s*){0,4}(?:(?:american|british|australian|canadian|spoken|conversational|fluent|better) )?english\b(?!\s*(?:(?:speakers?|learners?|students?|is|native)\b|\((?:native|fluent|c2)))/.test(text);
 }
 
 const reciprocalHelp = /\bi can (?:also )?help you (?:with |practi[cs]e |learn )?(?:your )?([a-z]+)\b(?!\s*(?:and|or|&|,)\s*english)/g;
