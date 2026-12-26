@@ -1,7 +1,8 @@
 // SYNTHETIC fixtures in each actor's dataset shape. No request leaves the process.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actorHeadroom, actorInput, adapter, apifyPace, fresh, groupBatch, redditSince, subreddits, usageCycle } from "../src/adapters.ts";
+import { actorHeadroom, actorInput, adapter, apifyPace, fresh, groupBatch, redditSearches, redditSince, subreddits, usageCycle } from "../src/adapters.ts";
+import { classify } from "../src/intent.ts";
 import { migrate, one, pool } from "../src/db.ts";
 
 const NOW = Date.UTC(2026, 11, 19, 12);
@@ -124,6 +125,11 @@ test("SYNTHETIC Reddit and Facebook group batches never reach an arbitrary URL",
     urls: ["https://www.reddit.com/r/EnglishLearning/new/", "https://www.reddit.com/r/IELTS/new/"],
     sort: "new", maxPostsPerSource: 25, postedAfter: since(NOW - DAY),
     includeComments: false, includeNsfw: false, deduplicatePosts: true });
+  // One run carries several searches. Empty and oversized searches are dropped.
+  assert.deepEqual(redditSearches('"learn English" | title:ielts || x | ' + "a".repeat(101)), ['"learn English"', "title:ielts"]);
+  assert.deepEqual(actorInput("apifyrs", { phrase: '"learn English" | title:ielts', lang: "en", checkpoint: "t:" + since(NOW - 2 * HOUR) }), {
+    searchQueries: ['"learn English"', "title:ielts"], sort: "new", timeFilter: "week", maxPostsPerSource: 25,
+    postedAfter: since(NOW - 2 * HOUR), includeComments: false, includeNsfw: false, deduplicatePosts: true });
   // Batches of six wrap around the list; invalid entries are dropped.
   const list = "1,2,3,4,5,6,7,8";
   assert.deepEqual(groupBatch("groups 1", list), ["1", "2", "3", "4", "5", "6"]);
@@ -155,6 +161,14 @@ test("SYNTHETIC Reddit and Facebook group rows keep links canonical and drop uns
   assert.equal(rd[0].authorUrl, "https://www.reddit.com/user/synthetic_user");
   // A name Reddit would not issue is kept out of the profile link.
   assert.equal(rd[1].authorUrl, undefined);
+  // Search results come from any community, profile posts included, in the same shape.
+  const rs = adapter("apifyrs").normalize([post({ subreddit: "u_synthetic_user" }), post({ id: "syn012", subreddit: "../evil" })]);
+  assert.deepEqual(rs.map(i => i.url), ["https://www.reddit.com/r/u_synthetic_user/comments/syn006/"]);
+  // Only learner communities let a bare language question count; a search result must ask for help itself.
+  const ask = (text: string, source: string) => classify({ text, synthetic: true, published: at }, false, 50, undefined, NOW, source).qualified;
+  assert.equal(ask("Is this correct?", "apifyrd"), true);
+  assert.equal(ask("Is this correct?", "apifyrs"), false);
+  assert.equal(ask("I want to learn English. Can anyone suggest a tutor?", "apifyrs"), true);
   const row = (over: object) => ({ id: "2000000000000042", text: "SYNTHETIC I need an English tutor",
     url: "https://www.facebook.com/groups/100000000000001/permalink/2000000000000042/",
     groupUrl: "https://www.facebook.com/groups/100000000000001/", time: at, author: "Synthetic", authorId: "300000000000001", ...over });
