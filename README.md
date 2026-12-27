@@ -2,7 +2,7 @@
 
 # Global English Lead Intelligence
 
-**Evolving the Conversation** · lead finder for English training
+**Evolving the Conversation** · lead finder for English trainings and learners
 
 Finds people who say they want to learn English.
 It checks recent public requests, records available contact evidence and prepares replies for a person to send.
