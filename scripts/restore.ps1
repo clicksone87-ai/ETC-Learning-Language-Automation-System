@@ -19,11 +19,13 @@ if ($ReplaceLive) {
 } else {
  Invoke-Stack exec -T postgres createdb -U etc $db
 }
+$validated = $false
 try {
  Invoke-Stack exec -T postgres pg_restore -U etc -d $db --clean --if-exists --no-owner --single-transaction /tmp/restore.dump
  Invoke-Stack exec -T postgres psql -U etc -d $db -v ON_ERROR_STOP=1 -c "DELETE FROM sessions; SELECT count(*) AS opportunities FROM opportunities; SELECT count(*) AS services FROM company_knowledge;"
+ $validated = $true
  Write-Output "Restored $db"
 } finally {
  Invoke-Stack exec -T postgres rm /tmp/restore.dump
- if ($ReplaceLive) { Invoke-Stack up -d --wait }
+ if ($ReplaceLive -and $validated) { Invoke-Stack up -d --wait }
 }
