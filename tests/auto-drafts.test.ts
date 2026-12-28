@@ -90,12 +90,12 @@ test("SYNTHETIC learner with no posted contact gets a reply on the post unless i
   }), /SYNTHETIC rollback/);
 });
 
-test("SYNTHETIC an advert the AI writer flags is archived and a post no model has read waits for one", async () => {
+test("SYNTHETIC an explicit negative learner decision archives a lead and a required cloud selection can wait", async () => {
   await migrate();
   const original = globalThis.fetch, env = { ...process.env };
   Object.assign(process.env, { AI_FREE_ONLY: "true", CONFIRMED_FREE_PROVIDERS: "mistral", AI_PROVIDER_PRIORITY: "mistral,rules",
     AI_LIMIT_MODE: "provider", MISTRAL_API_KEY: "synthetic", MISTRAL_MODEL: "synthetic-" + randomUUID() });
-  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '{"learner":false,"subject":"","body":""}' } }] });
+  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '{"learner":false,"choice":-1}' } }] });
   const learner = (d: Parameters<typeof generate>[0]) => ingest(d, "manual", [{ synthetic: true, published: new Date().toISOString(),
     text: "SYNTHETIC. I want to improve my spoken English. Can anyone help me? Email me at " + randomUUID() + "@fixture.invalid" }]);
   try {

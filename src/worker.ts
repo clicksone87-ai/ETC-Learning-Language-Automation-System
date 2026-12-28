@@ -16,14 +16,14 @@ import { webEngines } from "./freshness.ts";
 import { planSearches } from "./query-plan.ts";
 import { conversationPhrases, learnerQueries, workplacePhrases } from "./searches.ts";
 import { mentionsEnglishExam } from "./exams.ts";
-import { classify, itemSchema, norm, sha } from "./intent.ts";
+import { classify, itemSchema, norm, requestText, sha } from "./intent.ts";
 import { ProviderHttpError } from "./http.ts";
 import { actorSources, adapter, missing, safeGet, fresh } from "./adapters.ts";
 import { ingest } from "./ingest.ts";
 import { reread } from "./review.ts";
 import { enrich } from "./reader.ts";
 import { train, generate, approvedDraft } from "./workflow.ts";
-import { gmailReady, removeDraft, saveDraft } from "./gmail.ts";
+import { draftKey, gmailReady, mailboxPresence, removeDraft, saveDraft } from "./gmail.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 const examPhrases = learnerQueries.filter(q => mentionsEnglishExam(q.phrase)).map(q => q.phrase);
@@ -53,7 +53,7 @@ export async function dueQueries(d: DB) {
     ), lang_yield as (
       select q.lang, count(*) runs, coalesce(sum(r.qualified),0) qualified
       from discovery_runs r join discovery_queries q on q.id=r.query_id join sources s on s.id=r.source
-      where s.kind='search' and not r.synthetic and r.created>now()-interval '14 days'
+      where s.kind='search' and not r.synthetic and r.failure is null and r.created>now()-interval '14 days'
       group by q.lang
     ), rotation as (
       select m.*, l.last_attempt, coalesce(l.attempts,0) attempts, coalesce(t.total,0) total,
@@ -138,11 +138,28 @@ export async function schedule() {
     }
   });
 }
+export async function scheduleMailboxChecks(d: DB) {
+  const window = Math.floor(Date.now() / 3_600_000);
+  for (const r of await rows(d, `select c.id, (c.status='Revoked' or h.channel<>'Email') as remove
+    from communication_drafts c join contact_channels h on h.id=c.channel_id join opportunities o on o.id=c.opportunity
+    where not o.synthetic and c.gmail_presence is distinct from 'Sent match'
+      and ((c.gmail_state in ('In Gmail','Failed') and (c.status='Revoked' or h.channel<>'Email'))
+        or (c.status='Approved' and c.gmail_state='In Gmail' and h.channel='Email'
+          and coalesce(c.gmail_checked_at,'epoch')<now()-interval '50 minutes'))
+      and not exists(select 1 from worker_jobs w where w.queue='gmail' and w.payload->>'draft'=c.id::text
+        and w.state in ('ready','running'))
+    order by c.id limit 100`)) {
+    const action = r.remove ? "remove" : "check";
+    await enqueue(d, "gmail", { draft: r.id, [action]: true }, "gmail-" + action + ":" + r.id + ":" + window, 3);
+  }
+}
 // Extra lanes take only lead pipeline jobs, so drafts, Gmail and training still run one at a time.
 export const pipeline = ["discovery", "normalization", "classification", "dedup"];
 export async function execute(get = safeGet, queues?: string[]) {
-  const job = await one(
-    pool,
+  const job = await tx(async d => {
+    // Serialize selection only. Release the lock before any provider or pipeline work.
+    await d.query("select pg_advisory_xact_lock(6125)");
+    return one(d,
     `update worker_jobs set attempts=attempts+1,lease=now()+interval '4 minutes',state='running' where id=(
  select id from worker_jobs w where state='ready' and run_at<=now() and not (select value::boolean from settings where key='paused') and not exists(select 1 from worker_jobs j where j.state='running' and j.source=w.source)
  and (w.queue<>'discovery' or not exists(select 1 from source_configs f
@@ -151,8 +168,8 @@ export async function execute(get = safeGet, queues?: string[]) {
  -- Ingest holds one global lock. A second one would only queue on it and time out.
  and (w.queue<>'dedup' or not exists(select 1 from worker_jobs j where j.state='running' and j.queue='dedup'))
  order by priority desc,run_at,id limit 1 for update skip locked) returning *`,
-    [queues ?? null],
-  );
+    [queues ?? null]);
+  });
   if (!job) return false;
   const start = performance.now();
   try {
@@ -235,7 +252,7 @@ export async function execute(get = safeGet, queues?: string[]) {
             classify(x, false, cfg.min_score, cfg.weights, Date.now(), job.source, reviewed, vetoed);
           const labels = items.map((x) => label(x));
           // Rules miss some requests and pass some pages and adverts. A free model rereads both kinds.
-          const { lift, veto } = await reread(d, items.map((x) => x.text), labels);
+          const { lift, veto } = await reread(d, items.map((x) => requestText(x.text)), labels);
           for (const i of lift) labels[i] = label(items[i], true);
           for (const i of veto) labels[i] = label(items[i], false, true);
           await d.query("update staging set labels=$2 where id=$1", [
@@ -273,10 +290,7 @@ export async function execute(get = safeGet, queues?: string[]) {
       } else if (job.queue === "maintenance") {
         const cfg = await settings(d);
         // A draft withdrawn for any reason leaves Gmail Drafts too, and so does any copy that is not an email.
-        if (gmailReady())
-          for (const r of await rows(d, `select c.id from communication_drafts c join contact_channels h on h.id=c.channel_id
-            where c.gmail_state='In Gmail' and (c.status='Revoked' or h.channel<>'Email') order by c.id limit 200`))
-            await enqueue(d, "gmail", { draft: r.id, remove: true }, "gmail-remove:" + r.id, 3);
+        if (gmailReady()) await scheduleMailboxChecks(d);
         await d.query(
           "delete from staging where created<now()-interval '24 hours' and not exists(select 1 from worker_jobs w where (w.payload->>'batch')::int=staging.id and w.state in ('ready','running'))",
         );
@@ -285,7 +299,7 @@ export async function execute(get = safeGet, queues?: string[]) {
           "delete from worker_jobs where state='done' and created<now()-interval '14 days'",
         );
         const removed = await d.query(
-          "delete from duplicate_clusters where id in(select cluster from opportunities where stage in ('Archived','Suppressed','Not interested') and created<now()-make_interval(days=>$1))",
+          "delete from duplicate_clusters where id in(select cluster from opportunities where stage in ('Archived','Suppressed','Not interested') and created<now()-make_interval(days=>$1) and not exists(select 1 from communication_drafts d where d.opportunity=opportunities.id and d.gmail_state in ('In Gmail','Failed') and d.gmail_presence is distinct from 'Sent match'))",
           [cfg.retention_days],
         );
         if (removed.rowCount)
@@ -299,21 +313,31 @@ export async function execute(get = safeGet, queues?: string[]) {
       } else if (job.queue === "gmail") {
         await d.query("select pg_advisory_xact_lock(6124)");
         const id = job.payload.draft;
-        const gone = job.payload.remove && await one(d, `select h.channel,h.contact_ref from communication_drafts c
-          join contact_channels h on h.id=c.channel_id where c.id=$1 and c.gmail_state='In Gmail'
+        const gone = job.payload.remove && await one(d, `select h.channel,h.contact_ref,c.gmail_message_id from communication_drafts c
+          join contact_channels h on h.id=c.channel_id where c.id=$1 and c.gmail_state in ('In Gmail','Failed') and c.gmail_presence is distinct from 'Sent match'
           and (c.status='Revoked' or h.channel<>'Email') for update of c`, [id]);
         if (gone) {
           // The copy was saved with the learner's address only for email.
-          await removeDraft(gone.channel === "Email" ? gone.contact_ref : "", id);
+          await removeDraft(gone.channel === "Email" ? gone.contact_ref : "", id, undefined, gone.gmail_message_id ?? undefined);
           await d.query("update communication_drafts set gmail_state='Removed' where id=$1", [id]);
         }
         const m = job.payload.remove ? undefined : await approvedDraft(d, id);
-        if (m?.gmail_state === "Queued") {
+        if (job.payload.check && m?.gmail_state === "In Gmail") {
+          const saved = await one(d, "select gmail_message_id,created from communication_drafts where id=$1", [id]);
+          const key = saved.gmail_message_id ?? draftKey(m.to, id);
+          const presence = await mailboxPresence({ to: m.to, subject: m.subject, key, since: saved.created });
+          await d.query("update communication_drafts set gmail_presence=$2,gmail_message_id=$3,gmail_checked_at=now() where id=$1",
+            [id, presence, key]);
+          await d.query("select pg_notify('leads','draft')");
+        }
+        if (!job.payload.check && m?.gmail_state === "Queued") {
+          const key = draftKey(m.to, id);
+          await d.query("update communication_drafts set gmail_message_id=$2 where id=$1", [id, key]);
           try {
             if (!gmailReady()) throw Error("Gmail unavailable");
-            await saveDraft(m.to, m.subject, m.body, id);
+            const presence = await saveDraft(m.to, m.subject, m.body, id);
             await d.query(
-              "update communication_drafts set gmail_state='In Gmail',gmail_error=null where id=$1", [id],
+              "update communication_drafts set gmail_state='In Gmail',gmail_error=null,gmail_presence=$2,gmail_checked_at=now() where id=$1", [id, presence],
             );
           } catch {
             await d.query(
@@ -441,6 +465,7 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   await migrate();
+  if (gmailReady()) await tx(scheduleMailboxChecks);
   // A stopped worker's jobs hold no row lock. Hand them back now rather than after their lease.
   await pool.query(`update worker_jobs set state=case when attempts>=3 then 'dead' else 'ready' end, error='Worker restarted'
     where id in (select id from worker_jobs where state='running' for update skip locked)`);

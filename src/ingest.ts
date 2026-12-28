@@ -1,14 +1,21 @@
 import { check, one, settings, enqueue, type DB } from "./db.ts";
-import { canonical, classify, norm, refusesContact, sha, type Item } from "./intent.ts";
+import { canonical, classify, norm, refusesContact, requestText, sha, type Item } from "./intent.ts";
 import { extract, declaredCountry, requestLink, restrictedSource, reviewDestination } from "./contacts.ts";
 import { fresh, groupPost } from "./adapters.ts";
 import { ageLimit, SOCIAL_DAYS, webEngines } from "./freshness.ts";
 // Author profiles alone cannot authorize a message.
 async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: string, child: boolean, length?: number, url?: string | null) {
-  const original = x.text.slice(0, length);
+  const original = requestText(x.text.slice(0, length));
   if (refusesContact(original)) return;
   const found = source === "tenders" ? extract(x.buyerEmail ?? "").filter(c => c.channel === "Email") :
     extract(original, x.authorUrl);
+  // A blocked identity must never fall through to another posted contact or a new thread.
+  const refs = [...found.map(c => c.ref), x.authorUrl, url].filter(Boolean);
+  if (refs.length && await one(d,
+    "select 1 from unnest($1::text[]) ref where contact_suppressed(ref) limit 1", [refs])) {
+    await d.query("update opportunities set stage='Suppressed',qualified=false where id=$1", [id]);
+    return "suppressed";
+  }
   // Forum references and procurement addresses require individual review.
   const reviewOnly = child || ["forum", "community", "tutor", "rss", "wordreference", "stackexchange", "tenders"].includes(source);
   const posted = new Set(reviewOnly ? [] : extract(original).map((c) => c.ref));
@@ -30,12 +37,6 @@ async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: s
       [id, phone.country, "Phone country code " + phone.ref],
     );
   for (const c of found) {
-    if (
-      await one(d, "select 1 where contact_suppressed($1)", [
-        c.ref,
-      ])
-    )
-      continue;
     const row = await one(
       d,
       "insert into contact_channels(opportunity,channel,contact_ref) values($1,$2,$3) on conflict(opportunity,channel) do nothing returning id",
@@ -56,7 +57,8 @@ async function contacts(d: DB, id: number, x: Item, canDraft: boolean, source: s
   }
   // A public request with no usable posted contact is answered on the post itself.
   // A search engine's article, listing or help page has no author to answer, only its social posts do.
-  const link = webEngines.includes(source) && ageLimit(source, url ?? undefined) !== SOCIAL_DAYS ? null : requestLink(url);
+  const fromSearch = webEngines.includes(source) || ["manual", "csv", "owned", "inbound"].includes(source);
+  const link = fromSearch && ageLimit("google", url ?? undefined) !== SOCIAL_DAYS ? null : requestLink(url);
   if (!canDraft || reviewOnly || !link || await one(d,
     // An allowed contact already has a draft and a blocked one withdraws the whole request.
     "select 1 where contact_suppressed($2) or exists(select 1 from channels where opportunity=$1 and (allowed or not needs_permission))",
@@ -96,8 +98,8 @@ export async function ingest(
     candidates = 0;
   const ids: number[] = [];
   await d.query("select pg_advisory_xact_lock(6123)");
-  // Whole texts over 92% alike keep at least 60% of their opening trigrams.
-  await d.query("set local pg_trgm.similarity_threshold = 0.6");
+  // Compare whole posts, including reposts with different introductions.
+  await d.query("set local pg_trgm.similarity_threshold = 0.92");
   for (const [i, x] of items.entries()) {
     const only = restrictedSource(x.url);
     if (only && only !== source) {
@@ -121,7 +123,7 @@ export async function ingest(
       (text.length > 65 &&
         (await one(
           d,
-          `select o.id,'Similar text' reason from duplicate_clusters c join opportunities o on o.cluster=c.id where c.head % left($1,200) and similarity(c.normalized,$1)>.92 and o.synthetic=$2 order by similarity(c.normalized,$1) desc limit 1`,
+          `select o.id,'Similar text' reason from duplicate_clusters c join opportunities o on o.cluster=c.id where c.normalized % $1 and similarity(c.normalized,$1)>.92 and o.synthetic=$2 order by similarity(c.normalized,$1) desc limit 1`,
           [text, x.synthetic],
         )));
     let id = match?.id;
@@ -186,9 +188,10 @@ export async function ingest(
       const originalLength = metrics?.original_lengths?.[sha(x.text)];
       const original = x.text.slice(0, originalLength);
       const adultRequest = reviewDestination({source, body: original, need: c.need, url});
-      if (c.demand && !c.peerPractice && adultRequest)
-        await contacts(d, id, x, c.qualified && !!service, source, c.need === "Child lessons", originalLength, url);
-      if (c.qualified) await d.query("select pg_notify('leads',$1)", [String(id)]);
+      const blocked = c.demand && !c.peerPractice && adultRequest &&
+        await contacts(d, id, x, c.qualified && !!service, source, c.need === "Child lessons", originalLength, url) === "suppressed";
+      if (c.qualified && blocked) qualified--;
+      if (c.qualified && !blocked) await d.query("select pg_notify('leads',$1)", [String(id)]);
     }
     const r = await one(
       d,

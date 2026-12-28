@@ -90,10 +90,9 @@ test("PostgreSQL migrations, origin-guarded API, CRM, quota jobs and restart rec
     ).duplicates,
     1,
   );
-  // The automatic reply on the post is tested in auto-drafts. Remove it to test contacts added by hand.
-  assert.ok(await one(pool, "select 1 from channels where opportunity=$1 and channel='Platform reply' and allowed", [lead]));
-  await pool.query("delete from worker_jobs where queue='writing' and payload->>'lead'=$1", [String(lead)]);
-  await pool.query("delete from contact_channels where opportunity=$1 and channel='Platform reply'", [lead]);
+  // Generic manual links carry no evidence of an invitation to reply.
+  assert.equal(await one(pool, "select 1 from channels where opportunity=$1 and channel='Platform reply'", [lead]), undefined);
+  assert.equal(await one(pool, "select 1 from worker_jobs where queue='writing' and payload->>'lead'=$1", [String(lead)]), undefined);
   const detail = async () =>
     (await (await call("leads/" + lead)).json()) as any;
   assert.equal((await detail()).contactable, false);

@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { canonical, mentionsChildLearner, isGuardianRequest, refusesContact, selfIdentifiedMinor } from "./intent.ts";
+import { canonical, learnerEvidence, requestText, mentionsChildLearner, isGuardianRequest, refusesContact, selfIdentifiedMinor } from "./intent.ts";
 
+import { webEngines } from "./freshness.ts";
 import { findPhoneNumbersInText, getCountries } from "libphonenumber-js";
 
 // Search engines may return the same resource as a more restrictive connector.
@@ -16,6 +17,16 @@ export function restrictedSource(url?: string | null) {
 
 export function reviewDestination(r: {source: string; body: string; need?: string | null; url?: string | null}) {
   const only = restrictedSource(r.url);
+  if (webEngines.includes(r.source)) {
+    const post = requestText(r.body);
+    // Direct details split off by a missing section, a comment or a regional
+    // contact list cannot be tied to the requester. Keep the lead for review.
+    const parts = post.split(/(?:\.{3,}|…)/);
+    if (post.length < r.body.length && extract(r.body.slice(post.length)).length) return false;
+    if (parts.length > 1 && parts.some(part => extract(part).length && !learnerEvidence(part, r.source))) return false;
+    const direct = extract(post).filter(c => c.channel !== "Social");
+    if (direct.length !== new Set(direct.map(c => c.channel)).size) return false;
+  }
   return r.source !== "wordreference" && (!only || only === r.source) &&
     !refusesContact(r.body) && !selfIdentifiedMinor(r.body) &&
     ((r.need !== "Child lessons" && !mentionsChildLearner(r.body)) || isGuardianRequest(r.body));

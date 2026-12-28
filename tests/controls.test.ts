@@ -56,15 +56,24 @@ test("SYNTHETIC keys alone do not enable metered routes, reserve full charge", a
     await assert.rejects(apifyBudget(balance(0,plan)),/Free plan not verified/);
   for (const limit of [null,0,"5",-1])
     await assert.rejects(apifyBudget(balance(0,free,limit)),/Free plan not verified/);
-  // Under the default budget the free credit binds, whatever the account limit.
-  await apifyBudget(balance(4.4));
+  // The local budget can be lower than either provider limit.
+  assert.equal((await apifyBudget(balance(4.4))).cap,4.5);
   await apifyBudget(balance(4.4,free,10));
   for (const used of [4.41, 5, -1, null, ""]) await assert.rejects(apifyBudget(balance(used)));
-  // A raised account limit admits spend up to APIFY_BUDGET_USD; a lower account limit still binds.
+  // Increasing the budget and account limit does not authorize paid usage.
   process.env.APIFY_BUDGET_USD = "9.5";
-  await apifyBudget(balance(9.4,free,10));
-  await assert.rejects(apifyBudget(balance(9.41,free,10)),/quota exhausted/);
-  await assert.rejects(apifyBudget(balance(4.95,free,5)),/quota exhausted/);
+  assert.equal((await apifyBudget(balance(4.9,free,10))).cap,5);
+  await assert.rejects(apifyBudget(balance(4.91,free,10)),/quota exhausted/);
+  await assert.rejects(apifyBudget(balance(9.4,free,10)),/quota exhausted/);
+  assert.equal((await apifyBudget(balance(1.9,free,2))).cap,2);
+  await assert.rejects(apifyBudget(balance(1.91,free,2)),/quota exhausted/);
+  assert.equal((await apifyBudget(balance(4.99,free,10),1)).cap,5);
+  await assert.rejects(apifyBudget(balance(4.99001,free,10),1),/quota exhausted/);
+  for (const invalid of ["0","-1","NaN","Infinity"]) {
+    process.env.APIFY_BUDGET_USD = invalid;
+    await assert.rejects(apifyBudget(balance(0)),/quota exhausted/);
+  }
+  process.env.APIFY_BUDGET_USD = "4.5";
 });
 
 test("SYNTHETIC email grants never extract a suffix of another address", () => {
@@ -383,9 +392,23 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     // A balance lagging by less than the runs in flight cannot take the last run.
     await assert.rejects(reserveActor(4.30,4.5), /quota exhausted/);
     assert.equal((await one(pool, "select calls from api_usage where provider='apify:cents'")).calls,450);
-    // Runs billed under their limit: the mark settles to the reported balance plus runs in flight.
-    await reserveActor(0,4.5);
-    assert.equal((await one(pool, "select calls from api_usage where provider='apify:cents'")).calls,40);
+    await assert.rejects(reserveActor(0,4.5), /quota exhausted/);
+    await pool.query("delete from api_usage where provider='apify:cents'");
+    const burst = await Promise.allSettled(Array.from({length:8}, () => reserveActor(4.10,4.5)));
+    assert.equal(burst.filter(x => x.status === "fulfilled").length,4);
+    for (const result of burst) if (result.status === "rejected")
+      assert.match(result.reason.message, /Source quota exhausted/);
+    assert.equal((await one(pool, "select calls from api_usage where provider='apify:cents'")).calls,450);
+    // A calendar rollover in the same provider cycle must preserve all holds.
+    await pool.query(`update api_usage set month=date_trunc('month',now())-interval '1 month'
+      where provider='apify:cents'`);
+    await assert.rejects(reserveActor(4.10,4.5), /quota exhausted/);
+    const now = Date.now(), day = 86400000;
+    await pool.query(`update api_usage set apify_held_at=now()-interval '3 days', apify_cycle_end=now()-interval '2 days'
+      where provider='apify:cents'`);
+    await reserveActor(0.02,4.5,8,{start:now-day,end:now+29*day});
+    assert.equal((await one(pool,`select calls from api_usage where provider='apify:cents'
+      order by month desc limit 1`)).calls,10);
     await pool.query("delete from api_usage where provider='apify:cents'");
     await reserveActor(0,4.5,1);
     assert.equal((await one(pool, "select calls from api_usage where provider='apify:cents'")).calls,1);
@@ -494,8 +517,8 @@ test("SYNTHETIC DB controls for budgets, untrusted page text, suppression and re
     for (const [type,contact] of [["Email","sample@fixture.invalid"],["WhatsApp","+12025550179"],
        ["Social","https://instagram.com/synthetic_contact"],["Platform reply",url]]) {
       const grant = {...input,type,contact};
-      // The reply on the post already exists from ingest.
-      if (type !== "Platform reply") await act(grant);
+      // Generic board URLs need their own invitation before a reply can be queued.
+      await act(grant);
       await assert.rejects(act(grant), /already exists/);
       const h = await one(pool, "select * from channels where opportunity=$1 and channel=$2", [lead,type]);
       assert.ok(h.allowed);

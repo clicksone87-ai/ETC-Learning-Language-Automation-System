@@ -154,7 +154,10 @@ export function app() {
   api.post("/api/action", async (req, res) => {
     const out = await tx(async (d) => {
       await d.query("select pg_advisory_xact_lock(6124)");
-      return action(d, req.body);
+      const result = await action(d, req.body);
+      // Deliver permission withdrawals to other tabs after the transaction commits.
+      await d.query("select pg_notify('leads','action')");
+      return result;
     });
     res.json(out);
   });
@@ -260,7 +263,9 @@ export function app() {
           (select count(*)::int from opportunities x where x.contacted_at is not null and not x.synthetic) contacted,
           count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='WhatsApp'))::int whatsapp,
           count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Email'))::int email,
-          count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel in ('Social','Platform reply')))::int dm
+          count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Social'))::int dm,
+          count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel='Platform reply'))::int replies,
+          count(*) filter(where o.contacted_at is null and exists(select 1 from channels h where h.opportunity=o.id and h.allowed and h.channel in ('Social','Platform reply')))::int "socialTotal"
          from leads o join opportunities review on review.id=o.id where ${real}`,
       ),
       one(pool, `select count(*)::int qualified,
@@ -330,7 +335,7 @@ export function app() {
         coalesce((select json_agg(json_build_object('id',h.id,'channel',h.channel,'ref',h.contact_ref,
           'allowed',coalesce(h.allowed and o.qualified,false),'needsPermission',h.needs_permission and o.qualified,'draft',
           (select json_build_object('id',x.id,'subject',x.subject,'body',x.body,'status',x.status,
-            'correction',v.correction,'gmail',x.gmail_state,'error',case when x.gmail_state='Failed' then 'Gmail save failed' end)
+            'correction',v.correction,'gmail',x.gmail_state,'presence',x.gmail_presence,'error',case when x.gmail_state='Failed' then 'Gmail save failed' end)
            from communication_drafts x left join communication_reviews v on v.draft=x.id
            where x.channel_id=h.id and x.status<>'Revoked' and h.allowed and o.qualified and k.id is not null
            order by x.id desc limit 1)) order by h.channel)

@@ -5,7 +5,7 @@ import { sha, itemSchema, norm, refusesContact, romanLanguage } from "./intent.t
 import { ingest } from "./ingest.ts";
 import { parseCSV, missing } from "./adapters.ts";
 import { one, rows, check, audit, enqueue, ledgerTx, type DB } from "./db.ts";
-import { cloud, limit, providerLimits, redact, route, templates, type Context, type Usage } from "./writer.ts";
+import { cloud, limit, providerLimits, route, templates, type Context, type Usage } from "./writer.ts";
 import { fit, evaluate, predict } from "./model.ts";
 const env = process.env;
 export async function mailboxConfigured(d: DB) {
@@ -93,12 +93,17 @@ export function usageLedger(d: DB) {
       );
       check(updated.rowCount === 1, "Missing provider reservation");
       await conn.query(
-        "insert into quota_windows values($1,$2,$3,$4,$5) on conflict(provider) do update set until_at=$2,remaining=$3,reset_info=$4,retry_after=$5",
+        "insert into quota_windows values($1,$2,$3,$4,$5) on conflict(provider) do update set until_at=greatest(quota_windows.until_at,$2),remaining=$3,reset_info=$4,retry_after=$5",
         [u.name, u.until, u.remaining, u.reset, u.retry],
       );
     });
   };
-  return { record, reserve: (u: Usage) => ledgerTx(conn => insertUsage(conn, u)) };
+  return { record, reserve: (u: Usage) => ledgerTx(async conn => {
+    // Reviewers, planners and writers can run concurrently in separate processes.
+    await conn.query("select pg_advisory_xact_lock(6112,hashtext($1))", [u.name]);
+    if (!(await providers(conn)).some(p => p.id === u.name && p.available)) return;
+    return insertUsage(conn, u);
+  }) };
 }
 // A lead that is no learner or repeats one leaves the list and its drafts are withdrawn.
 async function withdraw(d: DB, lead: number, reason: string) {
@@ -138,11 +143,11 @@ export async function generate(d: DB, payload: any, wait = false) {
   ));
   check(kind !== "Follow-up" || previous, "A prior conversation is required");
   const roman = (l.lang === "hi" || l.lang === "ur") && romanLanguage(l.body);
-  // Free models read the post without its links, emails or phone numbers so the reply answers it.
+  // The writer receives the verified topic and local copy only. Keep private requests local.
   const ctx: Context = {
     lang: l.lang, need: l.need, service: l.service, channel: l.channel,
     wording: l.wording, cta: l.cta, parts: roman && l.version === 1 ? romanTemplate : l.parts,
-    kind, previous, post: redact(l.body ?? ""),
+    kind, previous,
   };
   await d.query("select pg_advisory_xact_lock(6111)");
   const list = (await providers(d)).map((s) => cloud(s.id, s));
@@ -240,7 +245,7 @@ export async function train(d: DB, run: number) {
 export const dataset = (d: DB, n: number) =>
   rows(
     d,
-    "select input,output,lang,service,channel,split from dataset_rows r join training_examples e on e.id=r.example where r.dataset=$1 and e.eligible order by e.id",
+    "select input,output,lang,service,channel,split from dataset_rows r join training_examples e on e.id=r.example where r.dataset=$1 and e.eligible and not exists(select 1 from communication_drafts c where c.id=e.draft and c.status='Revoked') order by e.id",
     [n],
   );
 // One approval and permission check for retries, saving and logging. Locked while Drafts is checked.
@@ -732,7 +737,7 @@ export async function action(d: DB, a: any) {
         [short.parse(a.name)],
       );
       const count = await d.query(
-        "insert into dataset_rows select $1,id,case row_number() over(partition by output order by digest) % 5 when 0 then 'test' when 4 then 'validation' else 'train' end from training_examples where eligible",
+        "insert into dataset_rows select $1,id,case row_number() over(partition by output order by digest) % 5 when 0 then 'test' when 4 then 'validation' else 'train' end from training_examples e where eligible and not exists(select 1 from communication_drafts c where c.id=e.draft and c.status='Revoked')",
         [row.id],
       );
       check(count.rowCount, "No eligible examples");
