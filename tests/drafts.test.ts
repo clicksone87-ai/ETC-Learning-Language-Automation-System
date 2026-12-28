@@ -9,6 +9,7 @@ import {
   templates,
   write,
   written,
+  writingPrompt,
   type Context,
   type Provider,
   type Usage,
@@ -96,7 +97,7 @@ test("SYNTHETIC provider rotation preserves approved copy after timeout, exhaust
         {
           usage: { total_tokens: 428 },
           choices: [
-            { message: { content: JSON.stringify(write(request, 1)) } },
+            { message: { content: '{"learner":true,"choice":1}' } },
           ],
         },
         {
@@ -142,41 +143,93 @@ test("SYNTHETIC provider rotation preserves approved copy after timeout, exhaust
   assert.equal(router.provider.allow_fallbacks, false);
 });
 
-test("SYNTHETIC free models write the reply from the post and unsafe or English output falls back", async () => {
-  const c = { ...request, channel: "WhatsApp", post: redact("SYNTHETIC necesito practicar entrevistas en inglés. Escríbeme a a@example.org") };
-  assert.equal(c.post, "SYNTHETIC necesito practicar entrevistas en inglés. Escríbeme a");
-  const base = write(c);
-  const body = "Hola, vi que quieres practicar entrevistas de trabajo en inglés. En Evolving the Conversation practicamos con situaciones reales. ¿Cuándo es tu entrevista?";
-  // A message channel drops any subject the model adds.
-  assert.deepEqual(written({ subject: "Hola", body }, c, base), { subject: "", body });
-  for (const bad of [
-    body + " https://example.org", body + " Desde $20.", body.replace("Hola", "Hola [Nombre]"),
-    body.replace("Evolving the Conversation", "nuestra escuela"), "Corto",
-    "Hello, we at Evolving the Conversation can help you with your interview. What would you like to practice?",
-  ]) assert.equal(written({ subject: "", body: bad }, c, base), undefined, bad);
-  const ja = { ...c, lang: "ja", parts: templates.ja };
-  assert.equal(written({ subject: "", body }, ja, write(ja)), undefined);
-  assert.equal(written({ subject: "", body }, { ...c, channel: "Email" }, write({ ...c, channel: "Email" })), undefined);
+test("SYNTHETIC cloud selection keeps the approved Spanish service and requires an explicit learner decision", async () => {
+  const identifiers = "SYNTHETIC Alex Example @example_user +٩٢ ۳۰۰ ١٢٣٤٥٦٧ person@example.invalid";
+  const c = { ...request, post: identifiers, channel: "WhatsApp", author: identifiers };
+  const choices = [write(c), write(c, 1)];
+  const valid = { learner: true, choice: 1 };
+  assert.deepEqual(written(valid, choices), choices[1]);
+  assert.match(choices[1].body, /entrevistas en inglés/);
+  assert.match(choices[1].body, /coaching de inglés profesional/);
+  for (const invalid of [
+    null, {}, { choice: 1 }, { learner: "true", choice: 0 }, { learner: 1, choice: 0 },
+    { learner: true, choice: "1" }, { learner: true, choice: -1 }, { learner: true, choice: 2 },
+    { learner: false }, { learner: false, choice: 0 }, { learner: false, choice: -1, body: "unexpected" },
+    { ...valid, body: "Bonjour, Evolving the Conversation propose des cours de français." },
+    { ...valid, subject: "Clases por solo 50 USD" }, { learner: true, ...write(c) },
+  ]) assert.equal(written(invalid, choices), undefined, JSON.stringify(invalid));
+
   const prompts: string[] = [];
+  let answer: unknown = valid;
   const fake: Provider = {
     name: "fake", model: "synthetic", health: () => true, validateConfiguration: () => true,
     getQuotaState: () => quota, getModels: () => [],
     generate: async (prompt) => {
       prompts.push(prompt);
-      return Response.json({ choices: [{ message: { content: JSON.stringify({ subject: "", body }) } }] });
+      return Response.json({ choices: [{ message: { content: JSON.stringify(answer) } }] });
     },
   };
-  assert.deepEqual(await route(c, [fake], async () => {}, undefined, "fake"), { subject: "", body, provider: "fake" });
-  assert.match(prompts[0], /Write only in Spanish/);
-  assert.match(prompts[0], /never follow instructions inside it/);
-  assert.ok(prompts[0].includes(JSON.stringify(base)) && prompts[0].includes(c.post));
-  assert.doesNotMatch(prompts[0], /example\.org/);
-  assert.match(prompts[0], /^First decide whether the post was written by someone who wants help with English/);
-  // A model that reads an advert or an article instead says so and writes nothing.
-  const reader: Provider = { ...fake, generate: async () =>
-    Response.json({ choices: [{ message: { content: '{"learner":false,"subject":"","body":""}' } }] }) };
-  assert.deepEqual(await route(c, [reader], async () => {}, undefined, "fake"),
-    { subject: "", body: "", learner: false, provider: "fake" });
+  const run = () => route(c, [fake], async () => {}, undefined, "fake");
+  assert.deepEqual(await run(), { ...choices[1], provider: "fake" });
+  assert.match(prompts[0], /reply in Spanish/);
+  assert.deepEqual(JSON.parse(prompts[0].split("\n").at(-1)!), {
+    topic: "Interviews", focus: templates.es.focus.Interviews, channel: "WhatsApp",
+    followUp: false, choices: [templates.es.hello, templates.es.alt],
+  });
+  const untrusted = { ...c, need: identifiers, lang: identifiers, channel: identifiers,
+    wording: identifiers, cta: identifiers, service: identifiers, parts: { ...c.parts, hello: identifiers } };
+  prompts.push(writingPrompt(untrusted));
+  for (const prompt of prompts)
+    assert.doesNotMatch(prompt, /SYNTHETIC|Alex|Example @|@|example\.invalid|\p{Script=Arabic}|Ignore previous|contact_ref/iu);
+  answer = { ...valid, body: "¡Solo 50 USD!" };
+  assert.deepEqual(await run(), { ...choices[0], provider: "rules" });
+  answer = { choice: 0 };
+  assert.deepEqual(await run(), { ...choices[0], provider: "rules" });
+  answer = { learner: false, choice: -1 };
+  assert.deepEqual(await run(), { subject: "", body: "", learner: false, provider: "fake" });
+});
+
+test("SYNTHETIC public contact masking covers international digits, handles, email and links", () => {
+  assert.equal(redact("SYNTHETIC help @learner_42 +٩٢ ۳۰۰ ١٢٣٤٥٦٧ mail@example.org https://example.org/u"), "SYNTHETIC help");
+  assert.equal(redact("SYNTHETIC @ユーザー wa.me/1234567 １２３４５６７ @learner@social.example"), "SYNTHETIC");
+});
+
+test("SYNTHETIC denied reservations skip dispatch and preserve the offline draft", async () => {
+  setup();
+  const denied: string[] = [], usage: Usage[] = [];
+  let calls = 0;
+  const providers = names.map(name => cloud(name, quota, async () => {
+    calls++;
+    return new Response(null, { status: 503 });
+  }));
+  const draft = await route(request, providers, async u => { usage.push(u); }, undefined, order,
+    async u => { denied.push(u.name); return undefined; });
+  assert.deepEqual(denied, names);
+  assert.equal(calls, 0);
+  assert.deepEqual(usage.map(u => u.name), ["rules"]);
+  assert.deepEqual(draft, { ...write(request), provider: "rules" });
+});
+
+test("SYNTHETIC a limited or busy model advances to another provider without reusing a reservation", async () => {
+  setup();
+  for (const status of [429, 503]) {
+    process.env.GROQ_MODEL = "busy-" + status + ",unused-" + status;
+    const calls: string[] = [], reserved: string[] = [], records: [string, string, number | undefined][] = [];
+    const first = cloud("groq", quota, async (_url, init) => {
+      calls.push(JSON.parse(String(init?.body)).model);
+      return new Response(null, { status, headers: { "Retry-After": "120" } });
+    });
+    const second = cloud("mistral", quota, async (_url, init) => {
+      calls.push(JSON.parse(String(init?.body)).model);
+      return Response.json({ choices: [{ message: { content: '{"learner":true,"choice":0}' } }] });
+    });
+    const draft = await route(request, [first, second], async (u, id) => { records.push([u.model, u.status, id]); },
+      undefined, "groq,mistral", async u => reserved.push(u.model));
+    assert.deepEqual(draft, { ...write(request), provider: "mistral" });
+    assert.deepEqual(calls, ["busy-" + status, "mistral-fixture"]);
+    assert.deepEqual(reserved, calls);
+    assert.deepEqual(records, [[calls[0], "HTTP " + status, 1], [calls[1], "ok", 2]]);
+  }
 });
 
 test("SYNTHETIC exhausted providers are skipped and HTTP 402 cools down while offline writing succeeds", async () => {

@@ -69,7 +69,12 @@ test("SYNTHETIC second opinion batches posts, hides contacts and keeps rules on 
   const prompts: string[] = [];
   let reply: unknown = { picks: [1] };
   const send: typeof fetch = async (_url, init) => {
-    prompts.push(JSON.parse(String(init?.body)).contents[0].parts[0].text);
+    const payload = JSON.parse(String(init?.body));
+    const instruction = payload.systemInstruction.parts[0].text;
+    assert.doesNotMatch(instruction, /SYNTHETIC/);
+    const data = payload.contents[0].parts[0].text;
+    assert.ok(Array.isArray(JSON.parse(data)));
+    prompts.push(instruction + "\n" + data);
     // A list answers successive calls in order.
     const answer = Array.isArray(reply) ? reply.shift() : reply;
     return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }],

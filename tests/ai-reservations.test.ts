@@ -39,13 +39,13 @@ test("SYNTHETIC cloud reservations and cooldowns survive draft rollback", async 
     if (dispatched.length > 1)
       return new Response(null, { status: 429, headers: { "Retry-After": "3600" } });
     const prompt = JSON.parse(String(options?.body)).messages[0].content;
-    const { approved_draft: choice, post } = JSON.parse(prompt.slice(prompt.indexOf("\n") + 1));
-    // The model reads the request but never the contact details in it.
-    assert.match(post, /job interview/);
-    assert.doesNotMatch(post, /fixture\.invalid/);
+    const data = JSON.parse(prompt.split("\n").at(-1));
+    assert.equal(data.topic, "Interviews");
+    assert.equal(data.choices.length, 2);
+    assert.doesNotMatch(prompt, /fixture\.invalid|SYNTHETIC|I need an English teacher|Email me at/i);
     return Response.json({
       usage: { total_tokens: 421 },
-      choices: [{ message: { content: JSON.stringify(choice) } }],
+      choices: [{ message: { content: '{"learner":true,"choice":0}' } }],
     });
   };
 

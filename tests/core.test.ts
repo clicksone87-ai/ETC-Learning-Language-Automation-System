@@ -334,7 +334,7 @@ test("a Gemma draft is asked without JSON mode and read past its reasoning", asy
   mockSetup();
   process.env.GEMINI_MODEL = "gemma-4-test-it";
   const asked: any[] = [];
-  const text = "```json\n" + JSON.stringify(write(c, 1)) + "\n```";
+  const text = "```json\n" + JSON.stringify({learner: true, choice: 1}) + "\n```";
   const p = cloud("gemini", state, async (_url, init) => {
     asked.push(JSON.parse(String(init?.body)));
     return Response.json({ candidates: [{ content: { parts: [{ text: "Plan: {draft}", thought: true }, { text }] } }] });
@@ -347,7 +347,7 @@ test("a Gemini model that times out rests and flash models are asked to skip thi
   mockSetup();
   process.env.GEMINI_MODEL = "gemini-slow-test,gemini-fast-test,gemini-lite-test";
   const asked: any[] = [];
-  const text = JSON.stringify(write(c, 1));
+  const text = JSON.stringify({learner: true, choice: 1});
   const p = cloud("gemini", state, async (url, init) => {
     asked.push({ url: String(url), config: JSON.parse(String(init?.body)).generationConfig });
     if (String(url).includes("slow")) throw new DOMException("The operation timed out.", "TimeoutError");
@@ -364,7 +364,7 @@ test("a Gemini model that times out rests and flash models are asked to skip thi
   }).generate("SYNTHETIC");
   assert.equal(asked[2].config.thinkingConfig, undefined);
 });
-test("a timed-out AI call is logged under the model that hung", async () => {
+test("SYNTHETIC each limited or timed-out model has its own recorded attempt", async () => {
   mockSetup();
   process.env.GEMINI_MODEL = "gemini-full-test,gemini-hung-test";
   const p = cloud("gemini", state, async (url) => {
@@ -372,13 +372,16 @@ test("a timed-out AI call is logged under the model that hung", async () => {
     throw new DOMException("The operation timed out.", "TimeoutError");
   });
   const logged: Usage[] = [];
-  await cloudCall(p, () => p.generate("SYNTHETIC"), (v) => v, async (u) => { logged.push(u); });
-  assert.deepEqual([logged[0].model, logged[0].status], ["gemini-hung-test", "Timeout"]);
+  const attempt = () => cloudCall(p, () => p.generate("SYNTHETIC"), (v) => v, async (u) => { logged.push(u); });
+  await attempt();
+  assert.deepEqual(logged.map(u => [u.model, u.status]), [["gemini-full-test", "HTTP 429"]]);
+  await attempt();
+  assert.deepEqual([logged[1].model, logged[1].status], ["gemini-hung-test", "Timeout"]);
 });
 test("approved output for each provider and offline multilingual drafts", async () => {
   mockSetup();
   for (const n of names) {
-    const text = JSON.stringify(write(c, 1));
+    const text = JSON.stringify({learner: true, choice: 1});
     const p = cloud(n, state, async () =>
       Response.json(
         n === "gemini"
@@ -386,7 +389,7 @@ test("approved output for each provider and offline multilingual drafts", async 
           : { choices: [{ message: { content: text } }] },
       ),
     );
-    assert.equal((await route(c, [p], async () => {})).provider, n);
+    assert.deepEqual(await route(c, [p], async () => {}), { ...write(c, 1), provider: n });
   }
   for (const [lang, parts] of Object.entries(templates))
     for (const channel of [

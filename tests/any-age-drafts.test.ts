@@ -63,20 +63,36 @@ test("SYNTHETIC parent and exam goals take precedence over legacy workplace assi
   assert.deepEqual(write({ ...parent, lang: "und", parts: templates.it }), write(parent));
 });
 
-test("SYNTHETIC providers write from safe localized copy and cannot inject a service promise", async () => {
+test("SYNTHETIC providers see approved localized copy and cannot inject a service promise", async () => {
   const c = { ...parent, lang: "da", parts: templates.da };
   const usage: string[] = [];
+  const prompts: string[] = [];
   const fake: Provider = {
     name: "fake", model: "synthetic", health: () => true, validateConfiguration: () => true,
     getQuotaState: () => ({ rpm: 0, rpd: 0, tpm: 0, tpd: 0 }), getModels: () => [],
     generate: async prompt => {
-      assert.ok(prompt.includes(audiences.da.kids.intro));
-      assert.match(prompt, /Write only in Danish/);
-      assert.doesNotMatch(prompt, /SYNTHETIC|workplace|Ignore earlier/);
-      return Response.json({choices: [{message: {content: JSON.stringify({ ...write(c), body: "Guaranteed results" })}}]});
+      prompts.push(prompt);
+      return Response.json({choices: [{message: {content: JSON.stringify({ learner: true, choice: 0, body: "Guaranteed results" })}}]});
     },
   };
   const draft = await route(c, [fake], async u => { usage.push(u.status); }, undefined, "fake,rules");
+  assert.ok(prompts[0].includes(audiences.da.kids.intro));
+  assert.match(prompts[0], /reply in Danish/);
+  assert.doesNotMatch(prompts[0], /SYNTHETIC|workplace|Ignore earlier/);
   assert.deepEqual(usage, ["Invalid output", "ok"]);
   assert.deepEqual(draft, {...write(c), provider:"rules"});
+});
+
+test("SYNTHETIC cloud choices preserve approved child-lesson wording in every supported writing language", async () => {
+  const fake: Provider = {
+    name: "fake", model: "synthetic", health: () => true, validateConfiguration: () => true,
+    getQuotaState: () => ({ rpm: 0, rpd: 0, tpm: 0, tpd: 0 }), getModels: () => [],
+    generate: async () => Response.json({ choices: [{ message: { content: '{"learner":true,"choice":1}' } }] }),
+  };
+  for (const [lang, parts] of Object.entries(templates)) {
+    const c = { ...parent, lang, parts };
+    const result = await route(c, [fake], async () => {}, undefined, "fake");
+    assert.deepEqual(result, { ...write(c, 1), provider: "fake" }, lang);
+    assert.ok(result.body.includes(audiences[lang].kids.intro), lang);
+  }
 });
