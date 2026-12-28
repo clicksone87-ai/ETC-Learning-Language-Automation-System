@@ -1,9 +1,10 @@
 // SYNTHETIC fixtures in each actor's dataset shape. No request leaves the process.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actorHeadroom, actorInput, adapter, apifyPace, fresh, groupBatch, redditSearches, redditSince, subreddits, usageCycle } from "../src/adapters.ts";
+import { actorHeadroom, actorInput, adapter, apifyPace, fresh, groupBatch, redditPage, redditSearches, redditSince, subreddits, usageCycle } from "../src/adapters.ts";
 import { classify } from "../src/intent.ts";
 import { migrate, one, pool } from "../src/db.ts";
+import { actorCommitment } from "../src/usage.ts";
 
 const NOW = Date.UTC(2026, 11, 19, 12);
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -117,9 +118,12 @@ test("SYNTHETIC Reddit and Facebook group batches never reach an arbitrary URL",
   assert.deepEqual(subreddits("IELTS TOEFL, PTE ../x r/evil https://evil.example"), ["IELTS", "TOEFL", "PTE"]);
   const since = (ms: number) => new Date(ms).toISOString();
   assert.equal(redditSince(undefined), since(NOW - DAY));
-  assert.equal(redditSince("t:" + since(NOW - 2 * HOUR)), since(NOW - 2 * HOUR));
+  // Replay a day on upgrade. A legacy timestamp belonged to the fastest source.
+  assert.equal(redditSince("t:" + since(NOW - 2 * HOUR)), since(NOW - DAY));
+  assert.equal(redditSince("t:" + since(NOW - 2 * DAY)), since(NOW - 2 * DAY));
   // Stale, future and malformed checkpoints fall back to the last day.
-  for (const bad of ["t:" + since(NOW - 30 * DAY), "t:" + since(NOW + HOUR), "t:garbage", "t3_abc"])
+  for (const bad of ["t:" + since(NOW - 30 * DAY), "t:" + since(NOW + HOUR), "t:garbage", "t3_abc",
+    "rd1:" + (NOW + HOUR) + ":25:v2:"])
     assert.equal(redditSince(bad), since(NOW - DAY));
   assert.deepEqual(actorInput("apifyrd", { phrase: "EnglishLearning IELTS", lang: "en" }), {
     urls: ["https://www.reddit.com/r/EnglishLearning/new/", "https://www.reddit.com/r/IELTS/new/"],
@@ -129,7 +133,7 @@ test("SYNTHETIC Reddit and Facebook group batches never reach an arbitrary URL",
   assert.deepEqual(redditSearches('"learn English" | title:ielts || x | ' + "a".repeat(101)), ['"learn English"', "title:ielts"]);
   assert.deepEqual(actorInput("apifyrs", { phrase: '"learn English" | title:ielts', lang: "en", checkpoint: "t:" + since(NOW - 2 * HOUR) }), {
     searchQueries: ['"learn English"', "title:ielts"], sort: "new", timeFilter: "week", maxPostsPerSource: 25,
-    postedAfter: since(NOW - 2 * HOUR), includeComments: false, includeNsfw: false, deduplicatePosts: true });
+    postedAfter: since(NOW - DAY), includeComments: false, includeNsfw: false, deduplicatePosts: true });
   // Batches of six wrap around the list; invalid entries are dropped.
   const list = "1,2,3,4,5,6,7,8";
   assert.deepEqual(groupBatch("groups 1", list), ["1", "2", "3", "4", "5", "6"]);
@@ -144,6 +148,36 @@ test("SYNTHETIC Reddit and Facebook group batches never reach an arbitrary URL",
       maxItems: 10, viewOption: "CHRONOLOGICAL", onlyPostsNewerThanHours: 72, monitoringMode: true,
       compact: true, excludeEmptyFields: true });
   } finally { restore(); }
+});
+
+test("SYNTHETIC Reddit batches recover overflow, delayed communities and distinct posts at the same second", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
+  const post = (id: number, age: number, subreddit = "IELTS") => ({
+    type: "post", id: "syn" + id, subreddit, title: "SYNTHETIC I need help with English",
+    createdAt: new Date(NOW - age).toISOString(),
+  });
+  for (const source of ["apifyrd", "apifyrs"]) {
+    const a = adapter(source);
+    const q = { phrase: source === "apifyrd" ? "IELTS TOEFL" : "ielts | toefl", lang: "en" };
+    const rows = Array.from({length:25}, (_, i) => post(i, HOUR + i * 1000));
+    const first = redditPage(a.normalize(rows), undefined, rows.length, NOW);
+    assert.equal(first.items.length,25);
+    const start = NOW + 2 * HOUR;
+    const secondRequest = actorInput(source, { ...q, checkpoint: first.checkpoint }, start);
+    assert.ok("maxPostsPerSource" in secondRequest);
+    assert.equal(secondRequest.maxPostsPerSource,50);
+    assert.equal(secondRequest.postedAfter,new Date(NOW - DAY).toISOString());
+    const next = [...rows,post(25,9 * HOUR),post(26,5 * HOUR,"TOEFL"),post(27,HOUR),post(27,HOUR),
+      { ...post(28,HOUR), createdAt: undefined }, post(29,-DAY), post(30,2 * DAY)];
+    const second = redditPage(a.normalize(next),first.checkpoint,next.length,start);
+    assert.deepEqual(second.items.map(i => i.externalId),["t3_syn25","t3_syn26","t3_syn27"]);
+    assert.equal(redditSince(second.checkpoint,start + 2 * HOUR),new Date(NOW).toISOString());
+    const thirdRequest = actorInput(source,{ ...q, checkpoint: second.checkpoint },start + 2 * HOUR);
+    assert.ok("maxPostsPerSource" in thirdRequest);
+    assert.equal(thirdRequest.maxPostsPerSource,25);
+    assert.equal(redditPage(a.normalize(next),second.checkpoint,next.length,start + 2 * HOUR).items.length,0);
+    assert.equal(redditSince(first.checkpoint,NOW + 10 * DAY),new Date(NOW + 3 * DAY).toISOString());
+  }
 });
 
 test("SYNTHETIC Reddit and Facebook group rows keep links canonical and drop unsafe rows", t => {
@@ -189,6 +223,32 @@ test("SYNTHETIC Reddit and Facebook group rows keep links canonical and drop uns
   assert.deepEqual(fg.map(i => fresh("apifyfg", i, NOW)), [true, true, true]);
 });
 
+test("SYNTHETIC a stale Apify balance cannot release any of four unpaid holds", () => {
+  const restore = env({ APIFY_BUDGET_USD: "4.5" });
+  try {
+    const cycle = { start: NOW - 15 * DAY, end: NOW + 15 * DAY };
+    const charge = { used: 4.1, cap: 4.5, run: 10, cycle };
+    let last: ReturnType<typeof actorCommitment> | undefined;
+    for (let i = 1; i <= 4; i++) {
+      last = actorCommitment(charge, last, NOW);
+      assert.equal(last.calls, 410 + 10 * i);
+    }
+    for (const used of [4.10, 4.3, 0]) {
+      assert.throws(() => actorCommitment({ ...charge, used }, last, NOW), /quota exhausted/);
+    }
+    // Crossing Jan 1, a missing period, or an overlapping period cannot clear December charges.
+    const nextMonth = Date.UTC(2027, 0, 1);
+    assert.throws(() => actorCommitment(charge, last, nextMonth), /quota exhausted/);
+    assert.throws(() => actorCommitment({ ...charge, cycle: undefined }, last, nextMonth), /quota exhausted/);
+    const overlap = { start: NOW + DAY, end: NOW + 31 * DAY };
+    assert.throws(() => actorCommitment({ ...charge, cycle: overlap }, last, nextMonth), /quota exhausted/);
+    assert.throws(() => actorCommitment(charge, last, cycle.end), /Source paced/);
+    assert.throws(() => actorCommitment(charge, undefined, cycle.end - 120_000), /Source paced/);
+    const next = { start: cycle.end, end: cycle.end + 30 * DAY };
+    assert.equal(actorCommitment({ ...charge, used: 0.02, cycle: next }, last, next.start).calls,12);
+  } finally { restore(); }
+});
+
 test("SYNTHETIC pacing spreads the cap over the cycle and never exceeds it", () => {
   const start = Date.UTC(2026, 11, 1), end = Date.UTC(2027, 0, 1), month = end - start;
   // Day one: two days of lead (4.5 × 2 / 31 = 0.290) admit two 10-cent runs but not a third.
@@ -216,6 +276,7 @@ test("SYNTHETIC usage cycle comes from Apify, else the UTC calendar month", () =
   assert.deepEqual(usageCycle(cycle, NOW), { start: Date.parse(cycle.startAt), end: Date.parse(cycle.endAt) });
   const month = { start: Date.UTC(2026, 11, 1), end: Date.UTC(2027, 0, 1) };
   for (const bad of [undefined, null, {}, { startAt: "x", endAt: "y" }, { ...cycle, endAt: "2026-12-10T00:00:00Z" },
+    { ...cycle, startAt: "2026-12-05T08:00:00" }, { ...cycle, startAt: "2026-11-35T08:00:00Z" },
     { startAt: "2026-12-20T00:00:00Z", endAt: "2027-01-20T00:00:00Z" }, { startAt: "2026-11-01T00:00:00Z", endAt: "2026-12-01T00:00:00Z" }])
     assert.deepEqual(usageCycle(bad, NOW), month);
 });

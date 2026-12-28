@@ -42,11 +42,13 @@ export async function reserveJina(d: DB) {
     where api_usage.calls<280 returning calls`);
   return !!result.rowCount;
 }
-export async function reserveSearch(source: string, service: string) {
+export async function reserveSearch(source: string, service: string, actor?: ActorCharge) {
   // Commit before dispatch. A later job rollback cannot refund a vendor attempt.
   return tx(async (d) => {
     if (!(await capacity(d, source, service))) return false;
     if (service === "jina" && !(await reserveJina(d))) return false;
+    // A rejected charge must not consume a search slot or vice versa.
+    if (actor) await holdActor(d, actor);
     await d.query(`insert into api_usage(provider,month,calls)
       values('search:'||$1,date_trunc('month',now()),1)
       on conflict(provider,month) do update set calls=api_usage.calls+1`, [source]);
@@ -68,8 +70,8 @@ export async function reserveReader(d: DB, name: string, cap: number): Promise<b
 }
 // Owner-set Apify spend for one usage cycle. Unset keeps the free-credit default.
 export function apifyBudgetUsd() {
-  const v = Number(process.env.APIFY_BUDGET_USD || 4.5);
-  return Number.isFinite(v) && v > 0 ? v : 4.5;
+  const v = Number(process.env.APIFY_BUDGET_USD ?? 4.5);
+  return Number.isFinite(v) && v > 0 ? v : 0;
 }
 export function actorBudget(used: number, cap: number, run = 10) {
   // Normalize binary floating point noise at exact cent boundaries.
@@ -80,15 +82,36 @@ export function actorBudget(used: number, cap: number, run = 10) {
   check(cents + run <= ceiling, "Source quota exhausted");
   return { cents, ceiling };
 }
-// Reservations are run limits, so the mark only ever grew. Runs not yet billed are at most one per actor.
-const inFlight = 30;
-export async function reserveActor(used: number, cap: number, run = 10) {
-  // Reported balance lags. Compare against our committed high-water mark so two actors cannot take the last run.
+type ActorCycle = { start: number; end: number };
+type ActorCharge = { used: number; cap: number; run: number; cycle?: ActorCycle };
+type ActorLedger = { calls: number; held: Date; until: Date | null };
+
+// A dataset response does not attest the final charge. Never release holds on
+// a lagging or smaller balance, a calendar boundary, or an overlapping cycle.
+export function actorCommitment({ used, cap, run, cycle }: ActorCharge, last?: ActorLedger, now = Date.now()) {
   const { cents, ceiling } = actorBudget(used, cap, run);
-  check(await one(pool, `insert into api_usage(provider,month,calls)
-    values('apify:cents',date_trunc('month',now()),$1::int+$3)
-    on conflict(provider,month) do update
-      set calls=greatest(least(api_usage.calls,$1+$4),$1)+$3
-    where greatest(least(api_usage.calls,$1+$4),$1)+$3 <= $2 returning calls`,
-    [cents, ceiling, run, inFlight]), "Source quota exhausted");
+  // Allow the longest actor timeout (165 seconds) to finish in this cycle.
+  if (cycle) check(cycle.start <= now && now + 180_000 < cycle.end, "Source paced");
+  const reset = cycle && last && cycle.start >= last.held.getTime() &&
+    (!last.until || cycle.start >= last.until.getTime());
+  const calls = Math.max(cents, last && !reset ? last.calls : 0) + run;
+  check(calls <= ceiling, "Source quota exhausted");
+  const end = Math.max(cycle?.end ?? 0, last?.until?.getTime() ?? 0);
+  return { calls, held: new Date(now), until: end ? new Date(end) : null };
+}
+async function holdActor(d: DB, charge: ActorCharge) {
+  // Serialize all actors, including the first reservation after month rollover.
+  await d.query("select pg_advisory_xact_lock(6144)");
+  const last = await one(d, `select calls, apify_cycle_end as until,
+      coalesce(apify_held_at, (month+interval '1 month') at time zone 'UTC') as held
+    from api_usage where provider='apify:cents' order by month desc limit 1 for update`);
+  const { calls, held, until } = actorCommitment(charge, last);
+  await d.query(`insert into api_usage(provider,month,calls,apify_held_at,apify_cycle_end)
+    values('apify:cents',date_trunc('month',$2::timestamptz at time zone 'UTC')::date,$1,$2,$3)
+    on conflict(provider,month) do update set calls=excluded.calls,
+      apify_held_at=excluded.apify_held_at, apify_cycle_end=excluded.apify_cycle_end`,
+    [calls, held, until]);
+}
+export async function reserveActor(used: number, cap: number, run = 10, cycle?: ActorCycle) {
+  return tx(d => holdActor(d, { used, cap, run, cycle }));
 }

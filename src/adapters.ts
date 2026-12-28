@@ -10,7 +10,7 @@ import { XMLParser } from "fast-xml-parser";
 import { parse } from "csv-parse/sync";
 import { canonical, sha, itemSchema, type Item } from "./intent.ts";
 import { emailAddress } from "./contacts.ts";
-import { actorBudget, apifyBudgetUsd, reserveActor, reserveSearch, trialCalls } from "./usage.ts";
+import { actorBudget, apifyBudgetUsd, reserveSearch, trialCalls } from "./usage.ts";
 import { check, pool, rows } from "./db.ts";
 
 const env = process.env;
@@ -244,12 +244,20 @@ export function apifyPace(used: number, charge: number, cap: number, start: numb
   const f = paced ? Math.min(1, Math.max(0, (now - start + 2 * DAY_MS) / (end - start))) : 1;
   return used + charge + headroom <= cap * f + 1e-9;
 }
-// Apify reports its own cycle. Fall back to the UTC calendar month if absent or implausible.
-export function usageCycle(cycle: any, now = Date.now()) {
+function accountCycle(cycle: any, now: number) {
+  for (const value of [cycle?.startAt, cycle?.endAt]) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/.test(value)) return;
+    const day = value.slice(0, 10);
+    if (!Number.isFinite(Date.parse(day)) || !new Date(day).toISOString().startsWith(day)) return;
+  }
   const start = Date.parse(cycle?.startAt), end = Date.parse(cycle?.endAt);
   if (start <= now && now < end && end - start >= 27 * DAY_MS && end - start <= 32 * DAY_MS) return { start, end };
+}
+// A calendar fallback can guide pacing. Only a verified cycle can release holds.
+export function usageCycle(cycle: any, now = Date.now()) {
   const d = new Date(now);
-  return { start: Date.UTC(d.getUTCFullYear(), d.getUTCMonth()), end: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1) };
+  return accountCycle(cycle, now) ??
+    { start: Date.UTC(d.getUTCFullYear(), d.getUTCMonth()), end: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1) };
 }
 // Leave room for actors with better qualified-per-dollar yield. Unmeasured actors rank first.
 export function actorHeadroom(id: string, measured: { source: string; qualified: number; runs: number }[]) {
@@ -262,14 +270,16 @@ export function actorHeadroom(id: string, measured: { source: string; qualified:
     .map(s => actorCost[s].limit));
 }
 async function pacedActor(id: string) {
-  const { used, cap, cycle } = await apifyBudget();
+  const run = Math.ceil(actorCost[id].limit * 100);
+  const { used, cap, cycle } = await apifyBudget(fetch, run);
   const measured = await rows(pool, `select source, coalesce(sum(qualified),0)::int qualified, count(*)::int runs
     from discovery_runs where source=any($1) and not synthetic and failure is null
       and created>now()-interval '30 days' group by source`, [actorSources]);
-  const { start, end } = usageCycle(cycle);
-  check(apifyPace(used, actorCost[id].limit, cap, start, end, Date.now(), actorHeadroom(id, measured)),
+  const now = Date.now();
+  const { start, end } = usageCycle(cycle, now);
+  check(apifyPace(used, actorCost[id].limit, cap, start, end, now, actorHeadroom(id, measured)),
     "Source paced");
-  return { used, cap };
+  return { used, cap, run, cycle: accountCycle(cycle, now) };
 }
 export function actorInput(id: string, q: Query, now = Date.now()) {
   const since = new Date(now - SOCIAL_DAYS * DAY_MS);
@@ -282,11 +292,15 @@ export function actorInput(id: string, q: Query, now = Date.now()) {
     // Details give the post's exact time; without them the row stays undated.
     case "apifyig": return { hashtags: [q.phrase], resultsLimit: 20, maxItems: 20, includeDetails: true,
       onlyPostsNewerThan: since.toISOString() };
-    case "apifyrd": return { urls: subreddits(q.phrase).map(s => "https://www.reddit.com/r/" + s + "/new/"),
-      sort: "new", maxPostsPerSource: 25, postedAfter: redditSince(q.checkpoint, now),
-      includeComments: false, includeNsfw: false, deduplicatePosts: true };
-    case "apifyrs": return { searchQueries: redditSearches(q.phrase), sort: "new", timeFilter: "week", maxPostsPerSource: 25,
-      postedAfter: redditSince(q.checkpoint, now), includeComments: false, includeNsfw: false, deduplicatePosts: true };
+    case "apifyrd":
+    case "apifyrs": {
+      const page = redditCursor(q.checkpoint, now);
+      const sources = id === "apifyrd"
+        ? { urls: subreddits(q.phrase).map(s => "https://www.reddit.com/r/" + s + "/new/") }
+        : { searchQueries: redditSearches(q.phrase), timeFilter: "week" };
+      return { ...sources, sort: "new", maxPostsPerSource: page.limit, postedAfter: new Date(page.after).toISOString(),
+        includeComments: false, includeNsfw: false, deduplicatePosts: true };
+    }
     case "apifyfg": return { startUrls: groupBatch(q.phrase).map(g => ({ url: "https://www.facebook.com/groups/" + g + "/" })),
       maxItems: 10, viewOption: "CHRONOLOGICAL", onlyPostsNewerThanHours: 72, monitoringMode: true,
       compact: true, excludeEmptyFields: true };
@@ -297,10 +311,36 @@ export function actorInput(id: string, q: Query, now = Date.now()) {
 export const subreddits = (phrase: string) => phrase.split(/[\s,]+/).filter(s => /^\w{2,21}$/.test(s));
 // "|" separates the searches of one run, since every run pays a start fee.
 export const redditSearches = (phrase: string) => phrase.split("|").map(s => s.trim()).filter(s => s.length > 1 && s.length <= 100);
-// Only posts after the newest one already bought, never older than a day on the first run.
+// A batch has several timelines, and the actor does not identify which searches
+// matched a post. Overlap scheduled polls and deduplicate by post ID. A hit from
+// one community must never set the lower bound for a different community.
+function redditCursor(checkpoint: string | undefined, now: number) {
+  const saved = checkpoint?.match(/^rd1:(\d{13}):(25|50|100):(v2:[0-9a-f,]*)$/);
+  const legacy = checkpoint?.startsWith("t:") ? Date.parse(checkpoint.slice(2)) : NaN;
+  const first = now - DAY_MS;
+  if (!saved || Number(saved[1]) > now) return {
+    after: legacy > now - SOCIAL_DAYS * DAY_MS ? Math.min(legacy, first) : first,
+    limit: 25, seen: undefined,
+  };
+  return {
+    after: Math.max(now - SOCIAL_DAYS * DAY_MS, Number(saved[1])),
+    limit: Number(saved[2]), seen: saved[3],
+  };
+}
 export function redditSince(checkpoint: string | undefined, now = Date.now()) {
-  const t = checkpoint?.startsWith("t:") ? Date.parse(checkpoint.slice(2)) : NaN;
-  return new Date(Number.isFinite(t) && t > now - SOCIAL_DAYS * DAY_MS && t < now ? t : now - DAY_MS).toISOString();
+  return new Date(redditCursor(checkpoint, now).after).toISOString();
+}
+export function redditPage(items: Item[], checkpoint: string | undefined, fetched: number, started: number) {
+  const page = redditCursor(checkpoint, started);
+  const dated = items.filter(x => x.published && Date.parse(x.published) > page.after);
+  const { unseen, checkpoint: seen } = ranked(dated, page.seen, 1200);
+  // A full page may hide older rows. Widen the next scheduled request within
+  // the same charge ceiling. Never issue an immediate follow-up or advance
+  // beyond a truncated page. Sparse pages retain a full poll of overlap.
+  const full = fetched >= page.limit;
+  const limit = full ? Math.min(100, page.limit * 2) : 25;
+  const after = full ? page.after : started - 2 * 3_600_000;
+  return { items: unseen, checkpoint: `rd1:${after}:${limit}:${seen ?? "v2:"}` };
 }
 // "groups 3" is the third batch of six from FACEBOOK_GROUPS, wrapping around the list.
 export function groupBatch(phrase: string, list = env.FACEBOOK_GROUPS ?? "", size = 6) {
@@ -318,7 +358,7 @@ function tweetTime(id: string, value: unknown) {
   return Math.abs(Date.parse(stated) - minted) <= 600_000 ? stated : undefined;
 }
 // Recheck the plan on every attempt. A stale local opt-in must not keep the route open.
-export async function apifyBudget(get = fetch) {
+export async function apifyBudget(get = fetch, run = 10) {
   const read = async (path: string) => {
     const r = await get("https://api.apify.com/v2/users/me" + path, {
       headers: { Authorization: "Bearer " + env.APIFY_TOKEN },
@@ -334,11 +374,11 @@ export async function apifyBudget(get = fetch) {
     "Free plan not verified");
   const usage = await read("/limits");
   const limit = usage?.limits?.maxMonthlyUsageUsd;
-  // The owner's Apify usage limit is the hard ceiling; APIFY_BUDGET_USD keeps a margin under it.
+  // A raised account limit or local budget never grants paid usage.
   check(typeof limit === "number" && Number.isFinite(limit) && limit > 0, "Free plan not verified");
   const used = usage?.current?.monthlyUsageUsd;
-  const cap = Math.min(limit, apifyBudgetUsd());
-  actorBudget(used, cap);
+  const cap = Math.min(limit, plan.monthlyUsageCreditsUsd, apifyBudgetUsd());
+  actorBudget(used, cap, run);
   return { used, cap, cycle: usage?.monthlyUsageCycle };
 }
 // One engine per hour sharing SerpApi's free searches. Only engines with a server-side past-week filter.
@@ -454,10 +494,10 @@ export async function resolveGoogleLinks(data: any, get: typeof fetch = fetch) {
 }
 
 // Pinned or reordered hits are not a cursor. Keep bounded hashes of seen IDs.
-function ranked(items: Item[], previous?: string) {
+function ranked(items: Item[], previous?: string, capacity = 150) {
   const key = (value: string) => sha(value).slice(0, 32);
   const seen = new Set(!previous ? [] : previous.startsWith("v2:")
-    ? previous.slice(3).split(",").filter(h => /^[a-f0-9]{32}$/.test(h)).slice(0, 150)
+    ? previous.slice(3).split(",").filter(h => /^[a-f0-9]{32}$/.test(h)).slice(0, capacity)
     : [key(previous)]);
   const page = new Set<string>();
   const unseen = items.filter(item => {
@@ -468,7 +508,7 @@ function ranked(items: Item[], previous?: string) {
     page.add(hash);
     return !seen.has(hash);
   });
-  const history = [...new Set([...page, ...seen])].slice(0, 150);
+  const history = [...new Set([...page, ...seen])].slice(0, capacity);
   return { unseen, checkpoint: history.length ? "v2:" + history.join(",") : previous };
 }
 const list = (v: any): any[] => (Array.isArray(v) ? v : v ? [v] : []);
@@ -983,12 +1023,13 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
     },
     async discover(q) {
       const t = performance.now();
+      const started = Date.now();
       check(this.validateConfiguration(), "Source configuration missing");
       const service = meter(id);
       if (id === "tavily" && env.TAVILY_PACE_FREE === "true") await tavilyAllowance();
       // Verify the plan and pace before a skipped run can consume a monthly run slot.
       const budget = actors[id] ? await pacedActor(id) : undefined;
-      if (service) check(await reserveSearch(id, service), "Source quota exhausted");
+      if (service) check(await reserveSearch(id, service, budget), "Source quota exhausted");
       let base = "",
         body: any,
         params: Record<string, string> = {},
@@ -1223,12 +1264,11 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           case "apifyrd":
           case "apifyrs":
           case "apifyfg":
-            await reserveActor(budget!.used, budget!.cap, Math.ceil(actorCost[id].limit * 100));
             base = "https://api.apify.com/v2/acts/" + actors[id] + "/run-sync-get-dataset-items";
             // Caps the run's spend even if the actor misbehaves. Several groups need longer than one search.
             base += "?timeout=" + (id === "apifyfg" ? 150 : 100) + "&maxTotalChargeUsd=" + actorCost[id].limit;
             token(env.APIFY_TOKEN!);
-            body = actorInput(id, q);
+            body = actorInput(id, q, started);
             break;
           case "telegram":
             check(/^[\d]+:[\w-]+$/.test(env.TELEGRAM_BOT_TOKEN!));
@@ -1286,10 +1326,9 @@ export function adapter(id: string, get = safeGet): SourceAdapter {
           ? String(data.result.at(-1).update_id + 1)
           : q.checkpoint;
       else if (id === "apifyrd" || id === "apifyrs") {
-        const since = Date.parse(redditSince(q.checkpoint));
-        items = items.filter((x) => !!x.published && Date.parse(x.published) > since);
-        const newest = items.reduce((t, x) => Math.max(t, Date.parse(x.published!)), 0);
-        next = newest ? "t:" + new Date(newest).toISOString() : q.checkpoint;
+        const page = redditPage(items, q.checkpoint, list(data).length, started);
+        items = page.items;
+        next = page.checkpoint;
       } else if (webEngines.includes(id) || ["fbsearch", "fbgroups", "bluesky", "mastodon", "lemmy", "reddit", "apifyxs", "apifyig", "apifyfg",
           "stackexchange", "wordreference", "tenders"].includes(id)) {
         const page = ranked(items, q.checkpoint);
