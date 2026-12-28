@@ -1,12 +1,100 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canonical, classify, isGuardianRequest, itemSchema, selfIdentifiedMinor } from "../src/intent.ts";
+import { canonical, classify, isGuardianRequest, itemSchema, learnerEvidence, selfIdentifiedMinor } from "../src/intent.ts";
 
 const now = Date.UTC(2026, 11, 24, 10);
 const day = 86_400_000;
 const stamp = (delta: number) => new Date(now + delta).toISOString();
 const learner = (text: string, source = "mastodon", age = 1, replyUntil?: string) =>
   classify({ text, synthetic: true, published: stamp(-age), replyUntil }, false, 50, undefined, now, source);
+const reviewed = (text: string, source: string, url?: string) =>
+  classify({ text, url, synthetic: true, published: stamp(-1) }, false, 50, undefined, now, source, true);
+
+test("SYNTHETIC model agreement and venue context cannot supply a learner or a goal", () => {
+  for (const text of [
+    "I got IELTS band 8 today. So happy!",
+    "I passed TOEFL with 111. Anyone else?",
+    "What do these IELTS scores mean?",
+    "Can someone help me with my IELTS score?",
+    "Can anyone help me book my IELTS speaking test?",
+    "Does anyone know a good IELTS test centre in the city?",
+    "How do I get TOEFL results for university admission?",
+    "I need an IELTS score of 7 for a scholarship.",
+    "¿Cuándo llegan los resultados del IELTS?",
+    "Here are my tips for improving your English pronunciation.",
+    "What is your favorite English word?",
+    "English quiz! Which sentence is correct? A) He go B) He goes",
+    "How did you get into an English university?",
+    "What are the best English movies?",
+    "I need a work permit in English.",
+    "We are looking for a native English speaker for our sales team.",
+    "Looking for an English teacher for a school.",
+    "Our academy is seeking an English tutor.",
+    "I'm looking for an English teacher job.",
+    "I want to help you learn English.",
+    "I need an English tutor. Just kidding!",
+    "Offering: Korean | Seeking: English",
+    "I am looking for an English language exchange partner.",
+    "I am offering English lessons. Need a tutor?",
+    "Admissions are open. English classes for every level, contact us today.",
+    "I need an English tutor. Join our batch now.",
+    "דרוש מורה לאנגלית לבית ספר",
+    "מחפשים מורים לאנגלית לבתי ספר",
+    "מגייסים מורים לאנגלית. מחפשים מורה לצוות ההוראה.",
+    "我想学英语。应用商店，立即下载，提供内购。",
+    "دنبال کلاس انگلیسی هستم. دانلود و نصب برنامه، کافه بازار",
+  ]) {
+    for (const source of ["google", "bluesky", "apifyrd", "apifyfg", "stackexchange"]) {
+      const result = reviewed(text, source);
+      assert.equal(learnerEvidence(text, source), false, source + " " + text);
+      assert.equal(result.demand, false, source + " " + text);
+      assert.equal(result.qualified, false, source + " " + text);
+      assert.equal(result.score, 0, source + " " + text);
+      assert.equal(result.service, null, source + " " + text);
+    }
+  }
+});
+
+test("SYNTHETIC storefronts and snippets mixing a tutor's contact block with someone else's request stay out", () => {
+  const text = "I need an English tutor for work.";
+  for (const host of ["cafebazaar.ir", "apps.apple.com", "play.google.com", "app.mi.com", "sj.qq.com"])
+    assert.equal(reviewed(text, "google", "https://" + host + "/synthetic").demand, false, host);
+  for (const snippet of [
+    "Other posts WhatsApp +1 202 555 0110 Email listing@example.invalid #school … I need an English tutor",
+    "Online English tutor A1-B2 Phone +1 202 555 0110 E-mail listing@example.invalid … I’m looking for an English tutor.",
+  ]) {
+    assert.equal(reviewed(snippet, "google").qualified, false, snippet);
+    assert.equal(learnerEvidence(snippet, "google"), false, snippet);
+  }
+  for (const authored of [text, text + " Please email me at learner@example.invalid.", "My phone is +1 202 555 0110. " + text])
+    assert.equal(reviewed(authored, "google", "https://example.invalid/synthetic").qualified, true, authored);
+});
+
+test("SYNTHETIC a separate learning request survives a result announcement, advice request or interview context", () => {
+  for (const text of [
+    "I got my IELTS results. I need a tutor for IELTS writing.",
+    "How do I improve my IELTS speaking score?",
+    "What does this English idiom mean?",
+    "Any tips for how to improve my English?",
+    "I need an English tutor for a visa interview.",
+    "Anyone here know a good English tutor for my son?",
+    "Our team needs English coaching for presentations.",
+    "I am looking for an English speaking partner.",
+    "מחפש מורה פרטי לאנגלית",
+    "דרוש מורה לאנגלית לילד שלי",
+    "Busco clases de inglés para mejorar mi pronunciación.",
+    "我想找一位英语老师。",
+  ]) {
+    for (const source of ["google", "apifyrd", "fbgroups"]) {
+      assert.equal(learnerEvidence(text, source), true, source + " " + text);
+      assert.equal(reviewed(text, source).qualified, true, source + " " + text);
+    }
+  }
+  const italian = "Buongiorno cerco per ragazzo di 3 superiore lezioni anche online di inglese. Grazie";
+  assert.equal(learner(italian, "google").demand, false);
+  assert.equal(reviewed(italian, "google").qualified, true);
+  assert.equal(reviewed("Buongiorno. L'inglese è la mia materia preferita.", "google").qualified, false);
+});
 
 test("SYNTHETIC guardians can request lessons in their own language", () => {
   for (const [language, text] of [

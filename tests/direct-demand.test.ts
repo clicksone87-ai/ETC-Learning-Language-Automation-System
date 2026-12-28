@@ -33,7 +33,7 @@ test("SYNTHETIC explicit learner questions and regional conversation requests", 
   }
 });
 
-test("SYNTHETIC paired exchange titles identify the language sought without promising a commercial service", () => {
+test("SYNTHETIC exchange listings alone do not establish a request for English instruction", () => {
   for (const text of [
     "Offering: Spanish (native) | Seeking: English",
     "Seeking: English, Offering: Arabic",
@@ -46,13 +46,15 @@ test("SYNTHETIC paired exchange titles identify the language sought without prom
     "Offering: Portuguese | Seeking: english I'm 19 years old.",
     "(Offering: Chinese | Seeking: English) hello",
     "Offering Arabic : seeking English. I can help you with Arabic too.",
+    "Offering: Chinese | Seeking: English. I'm looking for a long-term English language partner. I don't want to give up.",
   ]) {
     const result = request(text);
-    assert.equal(result.qualified, true, text);
+    assert.equal(result.demand, false, text);
+    assert.equal(result.qualified, false, text);
     assert.equal(result.service, null, text);
-    assert.equal(result.peerPractice, true, text);
     assert.equal(result.breakdown["Service match"], 0, text);
   }
+  assert.equal(request("Offering: Spanish | Seeking: English. I also need lessons. I need a private English tutor.").qualified, true);
   for (const text of [
     "Offering: English (native) | Seeking: Portuguese",
     "Offering: translation | Seeking: English",
@@ -101,12 +103,12 @@ test("SYNTHETIC wanna requests count like want to and adverts asking you do not"
     assert.equal(request(text).qualified, false, text);
 });
 
-test("SYNTHETIC exchange posts may list English after other languages they seek", () => {
+test("SYNTHETIC English in a list of exchange languages is insufficient", () => {
   for (const text of ["Seeking: Italian, Russian, English (+C1) | Offering: Portuguese (Brazilian), English (B2)",
     "Offering: Russian (Native), Ukrainian | Seeking: Chinese (Mandarin), English", "Offering: Korean | Seeking: Japanese and English"]) {
     const result = request(text);
-    assert.equal(result.qualified, true, text);
-    assert.equal(result.peerPractice, true, text);
+    assert.equal(result.qualified, false, text);
+    assert.equal(result.demand, false, text);
   }
   for (const text of ["Offering: Spanish | Seeking: Japanese, English is my native language", "Offering: Spanish | Seeking: French or English speakers",
     "Offering: Spanish | Seeking: Italian (Priority), German, Japanese", "Offering: Spanish | Seeking: Japanese, English (native)",
@@ -131,7 +133,7 @@ test("SYNTHETIC people asking which is better for exam preparation count while p
 });
 
 test("SYNTHETIC don't want to refuses lessons only when it names learning or buying", () => {
-  for (const text of ["Offering: Chinese | Seeking: English. I'm looking for a long-term English language partner. I don't want to give up.",
+  for (const text of ["I'm looking for a long-term English language partner. I don't want to give up.",
     "I need an English tutor before my visa interview. I don't want to miss my chance.", "Looking for an English speaking partner. I don’t want to be shy anymore."])
     assert.equal(request(text).qualified, true, text);
   for (const text of ["I don't want to learn English.", "I don't want to take English classes again.", "I don't want to speak English with anyone."])

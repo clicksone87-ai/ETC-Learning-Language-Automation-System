@@ -15,6 +15,15 @@ export function mentionsEnglishExam(text: string) {
   return exam.test(normalize(text));
 }
 
+// A score report, appointment or admission question does not request preparation.
+// Check one sentence at a time so a separate request for a tutor can still count.
+export function examAdministration(sentence: string) {
+  if (!exam.test(sentence)) return false;
+  return /\b(?:registr(?:ation|ar)|register(?:ing)?|reschedul\w*|book(?:ed|ing)? (?:a |the |my )?(?:ielts|toefl|pte|oet|test|exam)|appointments?|slots?|deadlines?|refunds?|certificates?|transcripts?|score reports?|results?|score release|exam fees?|test fees?|test dates?|exam dates?|admissions?|scholarships?|eligibility|requirements?|minimum (?:band|score)|accepted by|validity|valid for|expir\w*|recheck\w*|remark\w*|eor|test (?:centres?|centers?|venues?|locations?)|when (?:do|will|can) .{0,25}(?:arrive|receive|get|come out)|where (?:can|do) i (?:take|sit|give)|where to (?:take|sit|give))\b/.test(sentence) ||
+    (/\b(?:score|scores|band)\b/.test(sentence) && !/\b(?:improv\w*|increas\w*|boost\w*|tutor\w*|coach\w*|teacher\w*|practi[cs]\w*|lessons?|prepar\w*|train\w*|courses?|study partners?|speaking partners?)\b/.test(sentence)) ||
+    /\b(?:resultados?|inscripcion|inscricao|matricula|admissao|admision|risultati|iscrizione|inscription|resultats?)\b|نتيجة|نتائج|التسجيل|成绩查询|考试报名/.test(sentence);
+}
+
 // Pick the language from the requester's words, never the exam, place or query.
 const requests: [string, RegExp, RegExp][] = [
   ["es", /\b(?:necesito|necesitamos|busco|buscamos|estoy buscando|quiero|quisiera|me gustaria|me (?:pueden|podrian) recomendar|me recomiendan|alguien (?:me )?(?:recomienda|puede|conoce)|como (?:me )?puedo)\b/, /\b(?:profesora?|profe|tutora?|clases?|cursos?|companero|companera|ayuda|ayudarme|prepar\w*|practicar|estudiar|entrenar)\b/],
@@ -58,9 +67,12 @@ const exclusions = [
 
 export function examRequest(text: string): { lang: string; matched: string } | undefined {
   const t = normalize(text);
-  if (!exam.test(t) || exclusions.some(rule => rule.test(t))) return;
+  if (!exam.test(t)) return;
+  const content = t.split(/[.!?。！？؟۔।;\n]/u).filter(sentence => !examAdministration(sentence)).join(". ");
+  if (exclusions.some(rule => rule.test(content))) return;
   for (const part of t.split(/[.!?。！？؟۔।;\n]/u)) {
     const sentence = part.trim();
+    if (examAdministration(sentence)) continue;
     // Generic rhetorical headlines are common in tutor advertisements.
     if (/^(?:need|looking for|lf|seeking)\b/.test(sentence) && t.includes(sentence + "?")) continue;
     const match = exam.exec(sentence);
