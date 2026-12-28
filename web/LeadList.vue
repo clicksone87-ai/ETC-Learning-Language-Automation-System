@@ -246,7 +246,9 @@ async function copy(c: Channel) {
 const draftState = (c: Channel, lead: Lead) =>
   !lead.service ? "Review service" : !c.draft ? "Waiting for draft" :
   c.draft.status === "Pending" ? "Awaiting review" : ({
-    "In Gmail": "Saved to Gmail",
+    "In Gmail": c.draft.presence === "Sent match" ? "Matching email in Sent" :
+      c.draft.presence === "Missing" ? "Draft no longer found" :
+      c.draft.presence === "Drafts" ? "In Gmail Drafts" : "Saved to Gmail",
     Queued: "Saving to Gmail…",
     Failed: "Gmail save failed",
     Sent: "Sent",
@@ -267,7 +269,7 @@ const draftState = (c: Channel, lead: Lead) =>
     </div>
     <div v-if="tab === 'email'" class="note">
       <Brand name="Gmail" :size="20" />
-      <p v-if="gmail && autoApprove">Eligible email drafts are saved to Gmail automatically. Check the save status, then review and send from Gmail yourself.</p>
+      <p v-if="gmail && autoApprove">This list shows permitted email contacts. Only unsent drafts appear in Gmail Drafts. Check each status before sending manually.</p>
       <p v-else-if="gmail">Gmail is configured. Review each draft here. After approval, check its save status before opening Gmail. Nothing is sent automatically.</p>
       <p v-else>Gmail is not connected. Review local drafts here and open approved messages in Gmail manually.</p>
     </div>
@@ -429,11 +431,14 @@ const draftState = (c: Channel, lead: Lead) =>
               <Brand name="WhatsApp" :size="16" /> Open WhatsApp
             </a>
             <template v-else-if="c.channel === 'Email'">
-              <a v-if="c.draft.gmail === 'In Gmail'" class="btn" href="https://mail.google.com/mail/u/0/#drafts" target="_blank" rel="noopener noreferrer"><Brand name="Gmail" :size="16" /> Open Gmail drafts</a>
+              <a v-if="c.draft.presence === 'Sent match' || c.draft.presence === 'Missing'" class="btn" href="https://mail.google.com/mail/u/0/#sent" target="_blank" rel="noopener noreferrer"><Brand name="Gmail" :size="16" /> Check Sent</a>
+              <a v-else-if="c.draft.gmail === 'In Gmail'" class="btn" href="https://mail.google.com/mail/u/0/#drafts" target="_blank" rel="noopener noreferrer"><Brand name="Gmail" :size="16" /> Open Gmail drafts</a>
               <a v-else-if="c.draft.gmail !== 'Queued'" class="btn" :href="c.link" target="_blank" rel="noopener noreferrer"><Brand name="Gmail" :size="16" /> Open in Gmail</a>
               <button v-if="gmail && (c.draft.gmail === 'Failed' || c.draft.gmail === 'Not connected')" class="ghost" :disabled="busy" @click="act('gmailRetry', { id: c.draft.id }, false)"><RotateCcw /> Retry save</button>
               <button v-if="c.draft.gmail === 'In Gmail'" class="ghost" :disabled="busy" @click="act('gmailSent', { id: c.draft.id })"><Send /> Mark as sent</button>
-              <small v-if="c.draft.gmail === 'In Gmail'" class="muted">Gmail confirmed the save. If the draft is gone, check Sent before preparing another reply.</small>
+              <small v-if="c.draft.presence === 'Sent match'" class="muted">A message with this recipient and subject appears in Sent. Verify it before marking the lead contacted.</small>
+              <small v-else-if="c.draft.presence === 'Missing'" class="muted">The saved draft is missing. Check Sent and Trash before preparing another message.</small>
+              <small v-else-if="c.draft.gmail === 'In Gmail'" class="muted">Mailbox status is checked periodically. Check Sent before preparing another reply.</small>
             </template>
             <template v-else>
               <button class="ghost" @click="copy(c)"><component :is="copied === c.id ? Check : Copy" /> {{ copied === c.id ? "Copied" : "Copy message" }}</button>

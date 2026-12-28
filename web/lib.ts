@@ -70,6 +70,7 @@ export type Channel = {
     status: "Pending" | "Approved" | "Rejected" | "Logged" | "Revoked";
     correction: string | null;
     gmail: string | null;
+    presence: "Drafts" | "Sent match" | "Missing" | null;
     error: string | null;
   };
 };
@@ -102,7 +103,7 @@ export const tabs = [
   ["overview", "Overview"],
   ["leads", "Leads"],
   ["whatsapp", "WhatsApp"],
-  ["dm", "Social DMs"],
+  ["dm", "Replies & DMs"],
   ["email", "Gmail drafts"],
   ["contacted", "Contacted"],
 ] as const;
@@ -124,6 +125,8 @@ export type Dashboard = {
     whatsapp: number;
     email: number;
     dm: number;
+    replies: number;
+    socialTotal: number;
     contacted: number;
   };
   byCountry: { country: string; leads: number }[];

@@ -34,7 +34,7 @@ These examples illustrate learner interest. A match still needs review before it
 | **Search** | The scheduler rotates searches across 77 languages, covering the main language of every country, while the host is awake. Languages that find nothing for two weeks are searched less often. Availability depends on access, quotas and provider health. |
 | **Understand** | Match learner, guardian and team requests while filtering offers, recruitment and unrelated subjects |
 | **Collect** | Keep contact evidence separate from consent. A profile alone requires review. |
-| **Draft** | A free AI model reads the whole post first. Adverts and teachers and listings and articles are archived with no reply. For a real learner it writes a reply in their language for the contact they posted or for their own social media post. Email drafts go to Gmail Drafts when connected. Post and WhatsApp replies wait in the dashboard to copy. |
+| **Draft** | Choose an approved reply for the learner’s language, goal and channel. Check contact evidence and opt-outs before saving. Eligible email goes to Gmail Drafts when connected. Post and WhatsApp replies stay in the dashboard. |
 | **Wait** | Nothing is sent. You open Gmail and press Send yourself |
 
 ### Who counts as a lead
@@ -68,7 +68,7 @@ flowchart LR
   end
   subgraph Act["3 · Act"]
     C1[Keep the posted contact<br/>or reply on the post]
-    C2[AI writes the reply<br/>in their language]
+    C2[Choose a localized reply<br/>for the learner’s goal]
     C3[Check permission and approval]
   end
   A1 & A2 & A3 & A4 & A5 --> B1 --> B2 --> B3 --> C1 --> C2 --> C3
@@ -156,15 +156,15 @@ Treat forum questions and tender notices as leads for review. Use only the state
 
 | Route | Used for |
 |---|---|
-| Gemini · Groq · OpenRouter free tiers | Check that the post comes from a learner and then write the reply in their language. A reply with a link or a price or in the wrong language is replaced |
-| Offline rule writer | Approved wording for all 77 languages. Used when no AI service is set up or a held draft waited 12 hours |
+| Gemini · Groq · OpenRouter free tiers | An optional review checks redacted public excerpts for learner intent. The separate writing step selects from approved localized replies without receiving the original post. |
+| Offline rule writer | Approved wording for all 77 languages. Available offline. If a cloud writer is required and configured, the worker retries for up to 12 hours before using this fallback. |
 
 ---
 
 ## Rules it always keeps
 
-- **Manual sending.** Gmail Drafts holds only email drafts and each one is addressed to the learner. Post and WhatsApp replies stay in the dashboard where you copy them and open the post or chat. A withdrawn draft is removed from Gmail Drafts again. Nothing is sent for you.
-- **Contact review.** Keep permission evidence for each channel. For child lessons, verify the adult parent or guardian and their permission. A minor’s own post cannot authorize a draft.
+- **Manual sending.** Gmail Drafts holds only email drafts and each one is addressed to the learner. Post and WhatsApp replies stay in the dashboard where you copy them and open the post or chat. Mailbox checks distinguish drafts still present, possible matches in Sent and missing drafts. A Sent match prevents a duplicate save. Check Sent yourself before marking a contact. Cleanup targets withdrawn drafts by their application message ID. Sending stays manual.
+- **Contact review.** Keep permission evidence for each channel. Ignore contact details in comments or disconnected search fragments. For child lessons, verify the adult parent or guardian and their permission. A minor’s own post cannot authorize a draft.
 - **Opt-outs.** Suppressed contacts stay blocked, including recognized aliases of the same profile. A grant on one request does not grant permission on another.
 - **Fresh posts only.** Up to 7 days for social posts and 14 days for web pages.
 - **Free tiers only.** Configure free allowances and check the provider account before enabling a route. Keep paid usage disabled at the provider.

@@ -47,7 +47,7 @@ function changed(message = "") {
 const counts = computed<Partial<Record<Tab, number>>>(() => {
   const t = dash.value?.totals;
   if (!t) return {};
-  return { leads: t.open, whatsapp: t.whatsapp, dm: t.dm, email: t.email, contacted: t.contacted };
+  return { leads: t.open, whatsapp: t.whatsapp, dm: t.socialTotal, email: t.email, contacted: t.contacted };
 });
 const countries = computed(() => dash.value?.byCountry.map(({ country, leads }) => ({ name: country, leads })) ?? []);
 const maxDay = computed(() => Math.max(1, ...(dash.value?.byDay ?? []).map((day) => day.leads)));
@@ -92,7 +92,7 @@ onMounted(() => {
   addEventListener("hashchange", onHash);
   addEventListener("online", connect);
   addEventListener("offline", offline);
-  // Expiry, suppression and edits in other windows may have no live event.
+  // Expiry and changes missed during a disconnect still need a refresh.
   timer = window.setInterval(changed, 30000);
   connect();
 });
@@ -174,7 +174,7 @@ onUnmounted(() => {
         <a href="#leads" class="kpi"><CalendarClock /><span>New today · PKT</span><strong>{{ dash.totals.today }}</strong></a>
         <a href="#whatsapp" class="kpi"><Brand name="WhatsApp" :size="20" /><span>WhatsApp permitted</span><strong>{{ dash.totals.whatsapp }}</strong></a>
         <a href="#email" class="kpi"><Brand name="Gmail" :size="20" /><span>Email permitted</span><strong>{{ dash.totals.email }}</strong></a>
-        <a href="#dm" class="kpi"><Globe2 /><span>Social DMs permitted</span><strong>{{ dash.totals.dm }}</strong></a>
+        <a href="#dm" class="kpi"><Globe2 /><span>Post replies / DMs</span><strong>{{ dash.totals.replies }} / {{ dash.totals.dm }}</strong></a>
         <a href="#contacted" class="kpi"><CheckCircle2 /><span>Contacted</span><strong>{{ dash.totals.contacted }}</strong></a>
       </div>
       <div v-else-if="!error" class="kpis">
