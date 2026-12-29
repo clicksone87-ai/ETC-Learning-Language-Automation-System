@@ -2,7 +2,10 @@
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot)
 New-Item -ItemType Directory -Path ".work/catalogue" -Force | Out-Null
-docker compose -f resources/compose.yml up -d --build
+# Build the shared image before Compose starts the services that use it.
+docker compose -f resources/compose.yml build cache
+if ($LASTEXITCODE) { throw "Could not build the research library image" }
+docker compose -f resources/compose.yml up -d --no-build
 if ($LASTEXITCODE) { throw "Could not start the research library" }
 for ($i=0; $i -lt 30; $i++) {
   try {
